@@ -22,7 +22,7 @@ commit `c49ed15`, branch `hack-impred`, Rocq 9.0.1). Then run `make`.
     `irr` / `irr_sim` (irrelevance), `LR_escape` (reducible types normalize),
     `substitution`, `prop_pi`, `set_pi`, `set_pred`.
 - `theories/PredTest.v`: examples and sanity checks.
-- `theories/Codes.v`: groundwork for `PROP : U`, not yet used by `LR`. Dependent
+- `theories/Codes.v`: groundwork for `PROP : U`, used by `LR.v`. Dependent
   codes for semantic types (small induction-recursion, encoded by indexing codes
   by their values), casts, and the relation between the values of two codes.
   - `laws`: equivalence, symmetry, transitivity and coherence of casts.
@@ -30,6 +30,15 @@ commit `c49ed15`, branch `hack-impred`, Rocq 9.0.1). Then run `make`.
   - `El_iff`: decoding small codes into large ones preserves the relations.
   - `PROP_U`, `PiUX_ok`, `PiNT_ok`: `PROP : U`, and products whose codomain has
     no fixed kind.
+- `theories/LR.v`: the logical relation over dependent codes. `LR so G r A V c`
+  is a graph in `Prop`: the type `A` of sort `so` has code `c`. At sort `prop` a
+  product is collapsed to a code without values.
+  - `renaming`, `LR_sim`: transport along weakenings, renamings, equivalent codes
+    and related environments.
+  - `irr`, `irr_sim`: two codes of the same type are equivalent.
+  - `lrPi_free`, `LR_escape`.
+- `theories/LRTest.v`: `PROP_in_U`, `pi_PROP`, `pi_U`, `pi_elim` (a codomain
+  defined by large elimination), `U_pred`, `U_not_in_U`.
 
 ## Limits
 
@@ -39,5 +48,5 @@ commit `c49ed15`, branch `hack-impred`, Rocq 9.0.1). Then run `make`.
   the rules.
 - `PROP : U` is not supported by `Pred.v`: kinds are simple types, while it needs
   the kind of a codomain to depend on the value of the argument. `Codes.v`
-  addresses this, but `LR` and substitution remain to be done
-  on top of it.
+  and `LR.v` address this, but substitution remains to be done there.
+- In `LR.v` there is no cumulativity: a type of sort `prop` is not one of sort `set`.

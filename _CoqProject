@@ -4,3 +4,5 @@
 theories/Pred.v
 theories/PredTest.v
 theories/Codes.v
+theories/LR.v
+theories/LRTest.v

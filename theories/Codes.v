@@ -115,6 +115,7 @@ Record leaf := {
   Ld : forall D, LV D;
   Lr : forall D X, X ⊑ D -> LV D -> LV X;
   Lr_id : forall D v, Lr D D hid v = v;
+  Lr_comp : forall D X Y (u : X ⊑ D) (y : Y ⊑ X) v, Lr X Y y (Lr D X u v) = Lr D Y (y ∘ u) v;
   LE : forall D, term -> LV D -> term -> LV D -> Prop;
   L_sym : forall D t v t' v', LE D t v t' v' -> LE D t' v' t v;
   L_trans : forall D t v t' v' t'' v'', LE D t v t' v' -> LE D t' v' t'' v'' -> LE D t v t'' v'';
@@ -122,6 +123,8 @@ Record leaf := {
   Lr_d : forall D X (u : X ⊑ D), Lr D X u (Ld D) = Ld X;
   L_esc : forall D t v t' v', LE D t v t' v' -> cv t t';
   L_ne : forall D t t', Pred.N0r t t' -> LE D t (Ld D) t' (Ld D);
+  L_mix : forall D t v t' v2, LE D t v t v2 -> LE D t v t' v -> LE D t' v t' v2;
+  L_mix2 : forall D t v t' v', LE D t v t' v' -> LE D t v t' v;
   L_exp : forall D t t1 v t' t1' v', [t ⤳* t1] -> [t' ⤳* t1'] -> LE D t1 v t1' v' -> LE D t v t' v' }.
 
 Section Codes.
@@ -481,8 +484,93 @@ induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa Vf f IHf]; intros G' V' c' D 
   split; [exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K1 R1 R2 Q1)|split; [exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K2 R1 R2 Q2)|split;
     [exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K3 R1 R2 Q3)|exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K4 R1 R2 Q4)]]].
 Qed.
+
+(** ** Symmetry and transitivity without a handle *)
+Lemma q_sym {G V} (c : code G V) {G' V'} (c' : code G' V') {D} {w : D ⊑ G} {w' : D ⊑ G'} : c ≈[w, w'] c' -> c' ≈[w', w] c.
+Proof. intros H; exact (l_eq (laws c) H (l_eq2 (laws c) H H)). Qed.
+Lemma q_l {G V} (c : code G V) {G' V'} (c' : code G' V') {D} {w : D ⊑ G} {w' : D ⊑ G'} : Eq (rl c _ _ c') D w w' -> Eq (rl c _ _ c) D w w.
+Proof. intros H; exact (l_eq2 (laws c) H H). Qed.
+Lemma q_r {G V} (c : code G V) {G' V'} (c' : code G' V') {D} {w : D ⊑ G} {w' : D ⊑ G'} : Eq (rl c _ _ c') D w w' -> Eq (rl c' _ _ c') D w' w'.
+Proof. intros H; exact (l_eq (laws c) H H). Qed.
+Lemma q_trans {G1 V1} (c1 : code G1 V1) {G2 V2} (c2 : code G2 V2) {G3 V3} (c3 : code G3 V3) {D} {w1 : D ⊑ G1} {w2 : D ⊑ G2} {w3 : D ⊑ G3} :
+  Eq (rl c1 _ _ c2) D w1 w2 -> Eq (rl c2 _ _ c3) D w2 w3 -> Eq (rl c1 _ _ c3) D w1 w3.
+Proof. intros H H'; exact (l_eq (laws c2) (q_sym _ _ H) H'). Qed.
+Lemma e_sym {G V} (c : code G V) {G' V'} (c' : code G' V') {D} {w : D ⊑ G} {w' : D ⊑ G'} {t v t' v'} : Eq (rl c _ _ c') D w w' ->
+  E (rl c _ _ c') D w w' t v t' v' -> E (rl c' _ _ c) D w' w t' v' t v.
+Proof. intros H; exact (l_sym (laws c) (q_l _ _ H) H). Qed.
+Lemma e_trans {G1 V1} (c1 : code G1 V1) {G2 V2} (c2 : code G2 V2) {G3 V3} (c3 : code G3 V3) {D} {w1 : D ⊑ G1} {w2 : D ⊑ G2} {w3 : D ⊑ G3} {t v t' v' t'' v''} :
+  Eq (rl c1 _ _ c2) D w1 w2 -> Eq (rl c2 _ _ c3) D w2 w3 ->
+  E (rl c1 _ _ c2) D w1 w2 t v t' v' -> E (rl c2 _ _ c3) D w2 w3 t' v' t'' v'' -> E (rl c1 _ _ c3) D w1 w3 t v t'' v''.
+Proof. intros H H'; exact (l_trans (laws c2) (q_sym _ _ H) (q_l _ _ H') H'). Qed.
+Lemma e_l {G V} (c : code G V) {G' V'} (c' : code G' V') {D} {w : D ⊑ G} {w' : D ⊑ G'} {t v t' v'} : Eq (rl c _ _ c') D w w' ->
+  E (rl c _ _ c') D w w' t v t' v' -> E (rl c _ _ c) D w w t v t v.
+Proof. intros H K; exact (e_trans _ _ _ H (q_sym _ _ H) K (e_sym _ _ H K)). Qed.
+Lemma e_r {G V} (c : code G V) {G' V'} (c' : code G' V') {D} {w : D ⊑ G} {w' : D ⊑ G'} {t v t' v'} : Eq (rl c _ _ c') D w w' ->
+  E (rl c _ _ c') D w w' t v t' v' -> E (rl c' _ _ c') D w' w' t' v' t' v'.
+Proof. intros H K; exact (e_trans _ _ _ (q_sym _ _ H) H (e_sym _ _ H K) K). Qed.
+(* values can be moved along an equivalence *)
+Lemma e_to {G V} (c : code G V) {G' V'} (c' : code G' V') {D} {w : D ⊑ G} {w' : D ⊑ G'} {t v} : Eq (rl c _ _ c') D w w' ->
+  E (rl c _ _ c) D w w t v t v -> exists v', E (rl c _ _ c') D w w' t v t v'.
+Proof. intros H K; eexists; exact (l_cl (laws c) (q_l _ _ H) H K). Qed.
+Lemma e_from {G V} (c : code G V) {G' V'} (c' : code G' V') {D} {w : D ⊑ G} {w' : D ⊑ G'} {t v'} : Eq (rl c _ _ c') D w w' ->
+  E (rl c' _ _ c') D w' w' t v' t v' -> exists v, E (rl c _ _ c') D w w' t v t v'.
+Proof. intros H K; eexists; exact (l_cr (laws c) (q_l _ _ H) H K). Qed.
+
+(** ** Terms and values are related independently *)
+Theorem mix2 {G V} (c : code G V) : forall G' V' (c' : code G' V') D (w : D ⊑ G) (w' : D ⊑ G') t v t' v', c ≈[w, w'] c' ->
+  E (rl c _ _ c') D w w' t v t' v' -> E (rl c _ _ c) D w w t v t' v.
+Proof.
+induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa Vf f IHf]; intros G' V' c' D w w' t g t' g' He H; destruct c' as [G' P'|G'|G' so'|G' l'|G' G0' w0' so' Va' a' Vf' f']; try contradiction.
+- destruct H as [H _]; exact (conj H H).
+- destruct H as [_ H]; exact (conj eq_refl H).
+- destruct H as (H1&H2&_&_); split; [exact H1|split; [exact H2|split; [exact H2|split; auto]]].
+- exact (L_mix2 L _ _ _ _ _ H).
+- pose proof (e_l _ _ He H) as Hg; pose proof He as (e&Ha&Hf); subst so'.
+  intros X u b1 x1 b2 x2 Hb Y y; pose proof (Eq_rst _ _ _ _ _ _ _ _ u Ha) as Ha'.
+  destruct (e_to a a' Ha' (e_r _ _ (q_l _ _ Ha') Hb)) as [x2' K].
+  destruct (Hg X u _ _ _ _ Hb Y y) as (A1&A2&A3&A4), (H X u _ _ _ _ K Y y) as (B1&B2&B3&B4), (Hf X u _ _ _ _ K Y y) as (C1&C2&C3&C4).
+  destruct (proj2 (proj2 (q_l _ _ He)) X u _ _ _ _ Hb Y y) as (F1&F2&F3&F4); cbv zeta in *.
+  pose proof (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ C1 B1) as M; pose proof (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ C3 B3) as M'.
+  split; [exact (e_trans _ _ _ F1 (q_l _ _ C1) A1 M)|split; [exact (e_trans _ _ _ F2 (q_l _ _ C3) A2 M')|split;
+    [exact (e_trans _ _ _ F3 (q_l _ _ C1) A3 M)|exact (e_trans _ _ _ F4 (q_l _ _ C3) A4 M')]]].
+Qed.
+Theorem mix {G V} (c : code G V) : forall G' V' (c' : code G' V') D (w : D ⊑ G) (w' : D ⊑ G') t v t' v', c ≈[w, w'] c' ->
+  E (rl c _ _ c') D w w' t v t v' -> E (rl c _ _ c) D w w t v t' v -> E (rl c _ _ c') D w w' t' v t' v'.
+Proof.
+induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa Vf f IHf]; intros G' V' c' D w w' t g t' g' He H H'; destruct c' as [G' P'|G'|G' so'|G' l'|G' G0' w0' so' Va' a' Vf' f']; try contradiction.
+- pose proof (e_r _ _ (q_l _ _ He) H') as [K _]; split; [exact K|exact (proj1 (proj2 (proj2 He) D hid _ _) K)].
+- destruct H as [e _], (e_r _ _ (q_l _ _ He) H') as [_ K]; exact (conj e K).
+- destruct H as (_&H), (e_r _ _ (q_l _ _ He) H') as [K _]; exact (conj K H).
+- exact (L_mix L _ _ _ _ _ H H').
+- pose proof (e_r _ _ (q_l _ _ He) H') as Hg; pose proof He as (e&Ha&Hf); subst so'.
+  intros X u b1 x1 b2 x2 Hb Y y; pose proof (Eq_rst _ _ _ _ _ _ _ _ u Ha) as Ha'; pose proof (q_l _ _ Ha') as Hl.
+  destruct (e_from a a' Ha' (e_r _ _ Ha' Hb)) as [x K].
+  pose proof (e_trans _ _ _ Ha' (q_sym _ _ Ha') Hb (e_sym _ _ Ha' K)) as Hb'; pose proof (e_l _ _ Ha' K) as K0.
+  destruct (Hg X u _ _ _ _ Hb' Y y) as (A1&_&A3&_), (H X u _ _ _ _ K Y y) as (B1&B2&_), (H' X u _ _ _ _ K0 Y y) as (D1&_), (Hf X u _ _ _ _ K Y y) as (C1&C2&_).
+  destruct (proj2 (proj2 (q_l _ _ He)) X u _ _ _ _ Hb' Y y) as (F1&_&F3&_); cbv zeta in *.
+  pose proof (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ C1 B1 D1) as M; pose proof (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ C2 B2 D1) as M'.
+  split; [exact (e_trans _ _ _ F1 C1 A1 M)|split; [exact (e_trans _ _ _ F1 C2 A1 M')|split; [exact (e_trans _ _ _ F3 C1 A3 M)|exact (e_trans _ _ _ F3 C2 A3 M')]]].
+Qed.
+(* default values of equivalent codes correspond *)
+Theorem E_dv {G V} (c : code G V) : forall G' V' (c' : code G' V') D (w : D ⊑ G) (w' : D ⊑ G') t t', c ≈[w, w'] c' ->
+  E (rl c _ _ c) D w w t (dv c D w) t' (dv c D w) -> E (rl c _ _ c') D w w' t (dv c D w) t' (dv c' D w').
+Proof.
+induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa Vf f IHf]; intros G' V' c' D w w' t t' He H; destruct c' as [G' P'|G'|G' so'|G' l'|G' G0' w0' so' Va' a' Vf' f']; try contradiction; try exact H.
+- destruct H as [K _]; split; [exact K|exact (proj1 (proj2 (proj2 He) D hid _ _) K)].
+- pose proof He as (e&Ha&Hf); subst so'.
+  intros X u b1 x1 b2 x2 Hb Y y; pose proof (Eq_rst _ _ _ _ _ _ _ _ u Ha) as Ha'.
+  destruct (e_from a a' Ha' (e_r _ _ Ha' Hb)) as [x K].
+  pose proof (e_trans _ _ _ Ha' (q_sym _ _ Ha') Hb (e_sym _ _ Ha' K)) as Hb'; pose proof (e_l _ _ Ha' K) as K0.
+  destruct (H X u _ _ _ _ Hb' Y y) as (A1&_&A3&_), (H X u _ _ _ _ K0 Y y) as (D1&_), (Hf X u _ _ _ _ K Y y) as (C1&C2&_).
+  destruct (proj2 (proj2 (q_l _ _ He)) X u _ _ _ _ Hb' Y y) as (F1&_&F3&_).
+  cbn [dv] in *; cbv zeta in *; rewrite !rv_dv in *.
+  pose proof (e_r _ _ F1 A1) as Q.
+  pose proof (IHf _ _ _ _ _ _ _ _ _ _ _ _ C1 Q) as M; pose proof (IHf _ _ _ _ _ _ _ _ _ _ _ _ C2 Q) as M'.
+  split; [exact (e_trans _ _ _ F1 C1 A1 M)|split; [exact (e_trans _ _ _ F1 C2 A1 M')|split; [exact (e_trans _ _ _ F3 C1 A3 M)|exact (e_trans _ _ _ F3 C2 A3 M')]]].
+Qed.
 End Codes.
 Arguments Eq {G V G' V'}. Arguments E {G V G' V'}.
+Arguments mix {L G V} c {G' V'} c' {D w w' t v t' v'}. Arguments mix2 {L G V} c {G' V'} c' {D w w' t v t' v'}. Arguments E_dv {L G V} c {G' V'} c' {D w w' t t'}.
 Arguments l_eq {L G V c} _ {D w G1 V1 c1 w1 G2 V2 c2 w2}. Arguments l_eq2 {L G V c} _ {D w G1 V1 c1 w1 G2 V2 c2 w2}.
 
 (** * Two levels *)
@@ -494,6 +582,8 @@ refine {| lf := Empty_set; LV := fun _ => unit; Ld := fun _ => tt; Lr := fun _ _
 - intros D X u t _ t' _; apply cv_Rh.
 - auto.
 - intros D; apply Pred.N0_esc.
+- intros D t [] t' [] _ H; exact (cv_trans _ _ _ (cv_sym _ _ H) H).
+- auto.
 - intros D t t1 _ t' t1' _; apply Pred.cv_exp.
 Defined.
 Notation scode := (code no_leaf).
@@ -522,6 +612,7 @@ refine {| lf := unit; LV := Uval; Ld := fun D => mkU (cS no_leaf D N0);
   Lr := fun D X u v => mkU (rc u (Uc v));
   LE := fun D t S t' S' => cv t t' /\ Eq (rl no_leaf (Uc S) _ _ (Uc S')) D hid hid |}.
 - intros D [V c]; destruct c; reflexivity.
+- intros D X Y u y [V c]; destruct c; reflexivity.
 - intros D t S t' S' [H K]; split; [now apply cv_sym|now apply Eq_sym].
 - intros D t S t' S' t'' S'' [H K] [H' K']; split; [exact (cv_trans _ _ _ H H')|].
   exact (l_eq (laws _ (Uc S')) (Eq_sym _ _ _ _ _ _ _ _ _ _ K) K').
@@ -530,6 +621,8 @@ refine {| lf := unit; LV := Uval; Ld := fun D => mkU (cS no_leaf D N0);
 - reflexivity.
 - intros D t S t' S' H; exact (proj1 H).
 - intros D t t' H; split; [now apply Pred.N0_esc|split; [apply N0_cand|split; [apply N0_cand|split; auto]]].
+- intros D t S t' S2 [_ K] [H _]; exact (conj (cv_trans _ _ _ (cv_sym _ _ H) H) K).
+- intros D t S t' S' [H K]; exact (conj H (l_eq2 (laws _ (Uc S)) K K)).
 - intros D t t1 S t' t1' S' Hr Hr' [H K]; split; [exact (Pred.cv_exp _ _ _ _ Hr Hr' H)|exact K].
 Defined.
 Notation bcode := (code U_leaf).

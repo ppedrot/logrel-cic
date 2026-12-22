@@ -39,6 +39,13 @@ commit `c49ed15`, branch `hack-impred`, Rocq 9.0.1). Then run `make`.
   - `lrPi_free`, `LR_escape`.
 - `theories/LRTest.v`: `PROP_in_U`, `pi_PROP`, `pi_U`, `pi_elim` (a codomain
   defined by large elimination), `U_pred`, `U_not_in_U`.
+- `theories/Subst.v`: the substitution lemma for `LR.v`.
+  - `HS`: codes at which a variable may be substituted, hereditarily; `HS_wf`:
+    all well-formed codes are such, by induction on the code.
+  - `substitution`, `substitution_VAL`, `substitution_iff`, `application`.
+  - `reflect`, `VAL_var`: neutral terms, hence variables, are valid.
+- `theories/SubstTest.v`: `app_PROP` (`x PROP` for `x : forall (X : U), X`),
+  `elim_zero`.
 
 ## Limits
 
@@ -47,6 +54,6 @@ commit `c49ed15`, branch `hack-impred`, Rocq 9.0.1). Then run `make`.
 - No fundamental lemma yet. It has to provide the stability premises (`STB`) of
   the rules.
 - `PROP : U` is not supported by `Pred.v`: kinds are simple types, while it needs
-  the kind of a codomain to depend on the value of the argument. `Codes.v`
-  and `LR.v` address this, but substitution remains to be done there.
+  the kind of a codomain to depend on the value of the argument. `Codes.v`,
+  `LR.v` and `Subst.v` address this.
 - In `LR.v` there is no cumulativity: a type of sort `prop` is not one of sort `set`.

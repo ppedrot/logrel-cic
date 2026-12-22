@@ -1,6 +1,6 @@
 (* Declarative typing for the toy: products over both sorts, natural numbers and empty
-   types with elimination into both sorts, and two predicative
-   universe codes, U and PROP, with PROP : U. The rules follow LogRel.DeclarativeTyping, except that
+   types with elimination into both sorts, and two universes,
+   U, predicative, and PROP, impredicative, with PROP : U. The rules follow LogRel.DeclarativeTyping, except that
    application and eta also have the formation of the product as premises. *)
 From LogRel Require Import Utils Syntax.All.
 
@@ -23,7 +23,10 @@ with wfE : context -> sort -> term -> term -> Type :=
 | tmVar Γ n A s : [ ⊢ Γ ] -> in_ctx Γ n A s -> [ Γ ⊢ tRel n : A @ s ]
 | tmProp Γ : [ ⊢ Γ ] -> [ Γ ⊢ tSort prop : tSort set @ set ]
 | tmNat Γ : [ ⊢ Γ ] -> [ Γ ⊢ tNat : tSort set @ set ]
-| tmProd Γ A sA B sB : [ Γ ⊢ A : tSort sA @ set ] -> [ (Γ ,, A @ sA) ⊢ B : tSort sB @ set ] -> [ Γ ⊢ tProd A sA B : tSort sB @ set ]
+(* U is predicative: the domain must be small *)
+| tmProdSet Γ A sA B : [ Γ ⊢ A : tSort sA @ set ] -> [ (Γ ,, A @ sA) ⊢ B : tSort set @ set ] -> [ Γ ⊢ tProd A sA B : tSort set @ set ]
+(* PROP is impredicative: the domain is any type, possibly large *)
+| tmProdProp Γ A sA B : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B : tSort prop @ set ] -> [ Γ ⊢ tProd A sA B : tSort prop @ set ]
 | tmLam Γ A sA B sB t : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ t : B @ sB ] -> [ Γ ⊢ tLambda A sA t : tProd A sA B @ sB ]
 | tmApp Γ f a A sA B sB : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] ->
     [ Γ ⊢ f : tProd A sA B @ sB ] -> [ Γ ⊢ a : A @ sA ] -> [ Γ ⊢ tApp f a sA : B[a..] @ sB ]
@@ -45,8 +48,10 @@ with cvE : context -> sort -> term -> term -> term -> Type :=
     [ Γ ⊢ tApp (tLambda A sA t) a sA ≡ t[a..] : B[a..] @ sB ]
 | cqEta Γ f A sA B sB : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ f : tProd A sA B @ sB ] ->
     [ Γ ⊢ tLambda A sA (tApp (ren_term shift f) (tRel 0) sA) ≡ f : tProd A sA B @ sB ]
-| cqProd Γ A B C D sA sB : [ Γ ⊢ A : tSort sA @ set ] -> [ Γ ⊢ A ≡ B : tSort sA @ set ] -> [ (Γ ,, A @ sA) ⊢ C ≡ D : tSort sB @ set ] ->
-    [ Γ ⊢ tProd A sA C ≡ tProd B sA D : tSort sB @ set ]
+| cqProdSet Γ A B C D sA : [ Γ ⊢ A : tSort sA @ set ] -> [ Γ ⊢ A ≡ B : tSort sA @ set ] -> [ (Γ ,, A @ sA) ⊢ C ≡ D : tSort set @ set ] ->
+    [ Γ ⊢ tProd A sA C ≡ tProd B sA D : tSort set @ set ]
+| cqProdProp Γ A B C D sA : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ A ≡ B @ sA ] -> [ (Γ ,, A @ sA) ⊢ C ≡ D : tSort prop @ set ] ->
+    [ Γ ⊢ tProd A sA C ≡ tProd B sA D : tSort prop @ set ]
 | cqApp Γ f g a b A sA B sB : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] ->
     [ Γ ⊢ f ≡ g : tProd A sA B @ sB ] -> [ Γ ⊢ a ≡ b : A @ sA ] -> [ Γ ⊢ tApp f a sA ≡ tApp g b sA : B[a..] @ sB ]
 | cqLam Γ t u A A' A'' sA B sB : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ A ≡ A'' @ sA ] -> [ (Γ ,, A @ sA) ⊢ t ≡ u : B @ sB ] ->

@@ -12,7 +12,7 @@ Lemma ctxX : [ ⊢ (ε ,, tSort prop @ set ,, tRel 0 @ prop) ]. Proof. construct
 (* its type quantifies over PROP and is in PROP *)
 Lemma IdT_ty : [ ε ⊢ IdT : tSort prop @ set ].
 Proof.
-apply tmProd; [apply tmProp; constructor|]; apply tmProd; [exact X_ty|].
+apply tmProdProp; [apply PROP_ty; constructor|]; apply tmProdProp; [apply tyUniv, X_ty|].
 exact (tmVar _ _ _ _ ctxX (in_there _ _ _ _ _ (in_here ε (tSort prop) set))).
 Qed.
 Lemma idt_ty : [ ε ⊢ idt : IdT @ prop ].
@@ -21,14 +21,14 @@ Lemma self_ty : [ ε ⊢ tApp (tApp idt IdT set) idt prop : IdT @ prop ].
 Proof.
 assert (H : [ ε ⊢ tApp idt IdT set : Imp IdT @ prop ]).
 { refine (tmApp _ _ _ (tSort prop) set (Imp (tRel 0)) prop _ _ idt_ty IdT_ty); [apply PROP_ty; constructor|].
-  apply tyUniv; apply tmProd; [exact X_ty|]; exact (tmVar _ _ _ _ ctxX (in_there _ _ _ _ _ (in_here ε (tSort prop) set))). }
+  apply tyUniv; apply tmProdProp; [apply tyUniv, X_ty|]; exact (tmVar _ _ _ _ ctxX (in_there _ _ _ _ _ (in_here ε (tSort prop) set))). }
 assert (K : [ ε ⊢ IdT @ prop ]) by exact (tyUniv _ _ _ IdT_ty).
 refine (tmApp _ _ _ IdT prop (ren_term shift IdT) prop K _ H idt_ty).
 assert (C : [ ⊢ (ε ,, IdT @ prop) ]) by (constructor; [constructor|exact K]).
-apply tyUniv; apply tmProd; [now apply tmProp|].
+apply tyUniv; apply tmProdProp; [now apply PROP_ty|].
 assert (C1 : [ ⊢ (ε ,, IdT @ prop ,, tSort prop @ set) ]) by (constructor; [exact C|now apply PROP_ty]).
 assert (V : [ (ε ,, IdT @ prop ,, tSort prop @ set) ⊢ tRel 0 : tSort prop @ set ]) by exact (tmVar _ _ _ _ C1 (in_here _ (tSort prop) set)).
-apply tmProd; [exact V|]; refine (tmVar _ _ _ _ _ (in_there _ _ _ _ _ (in_here _ (tSort prop) set))); constructor; [exact C1|now apply tyUniv].
+apply tmProdProp; [exact (tyUniv _ _ _ V)|]; refine (tmVar _ _ _ _ _ (in_there _ _ _ _ _ (in_here _ (tSort prop) set))); constructor; [exact C1|now apply tyUniv].
 Qed.
 Theorem self_norm : exists v, inhabited (isNf (tApp (tApp idt IdT set) idt prop) v). Proof. exact (norm_tm _ _ _ _ self_ty). Qed.
 Print Assumptions self_norm.
@@ -81,3 +81,22 @@ etransitivity; [exact (redalg_one_step natElimSucc)|]; etransitivity; [exact (re
 etransitivity; [exact (redalg_one_step BRed)|]; exact (redalg_one_step natElimZero).
 Qed.
 Print Assumptions ind_norm. Print Assumptions ind_1.
+
+(* Quantification over the large type U, in PROP: forall X : U, X -> False -> False *)
+Definition BigT := tProd (tSort set) set (tProd (tRel 0) set EE).
+Definition big := tLambda (tSort set) set (tLambda (tRel 0) set ide).
+Lemma ctxU : [ ⊢ (ε ,, tSort set @ set) ]. Proof. constructor; [|apply tySort]; constructor. Qed.
+Lemma XU_ty : [ (ε ,, tSort set @ set) ⊢ tRel 0 @ set ].
+Proof. apply tyUniv; exact (tmVar _ _ _ _ ctxU (in_here ε (tSort set) set)). Qed.
+Lemma ctxUX : [ ⊢ (ε ,, tSort set @ set ,, tRel 0 @ set) ]. Proof. constructor; [exact ctxU|exact XU_ty]. Qed.
+Lemma BigT_ty : [ ε ⊢ BigT : tSort prop @ set ].
+Proof.
+apply tmProdProp; [apply tySort; constructor|]; apply tmProdProp; [exact XU_ty|].
+assert (E : [ (ε ,, tSort set @ set ,, tRel 0 @ set) ⊢ tEmpty prop @ prop ]) by (constructor; exact ctxUX).
+apply tmProdProp; [exact E|]; apply tmEmpty; constructor; [exact ctxUX|exact E].
+Qed.
+Lemma big_ty : [ ε ⊢ big : BigT @ prop ].
+Proof. apply tmLam; [apply tySort; constructor|]; apply tmLam; [exact XU_ty|exact (ide_ty _ ctxUX)]. Qed.
+Theorem BigT_norm : exists v, inhabited (isNf BigT v). Proof. exact (norm_tm _ _ _ _ BigT_ty). Qed.
+Theorem big_norm : exists v, inhabited (isNf big v). Proof. exact (norm_tm _ _ _ _ big_ty). Qed.
+Print Assumptions BigT_norm. Print Assumptions big_norm.

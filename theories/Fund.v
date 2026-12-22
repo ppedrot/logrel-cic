@@ -102,14 +102,16 @@ Proof.
 refine (tm_code s (fun G r => match s return uV s G with set => mkU (cS no_leaf G (@N0 G)) | prop => @N0 G end) _).
 intros G r Hr; pose proof (ty_ok (ty_empty Γ s) _ _ Hr) as H; destruct s; exact H.
 Defined.
-(* impredicativity: at sort PROP the domain is arbitrary, and the code is the relation of the product *)
-Definition tm_prod {Γ sA sB A C B D} (eA : ETm Γ set A C (tSort sA)) (eB : ETm (Γ ,, A @ sA) set B D (tSort sB)) : ETm Γ set (tProd A sA B) (tProd C sA D) (tSort sB).
+Definition tm_prod_set {Γ sA A C B D} (eA : ETm Γ set A C (tSort sA)) (eB : ETm (Γ ,, A @ sA) set B D (tSort set)) : ETm Γ set (tProd A sA B) (tProd C sA D) (tSort set).
 Proof.
-destruct sB.
-- refine (tm_code set (fun G r => mkU (cP no_leaf G G hid sA _ (Uc (sm sA (smf eA G r))) _ (fun X w b v => Uc (sm set (smf eB X (bnd (tyc (univ_ty eA)) r X w b v)))))) _).
-  intros G r Hr; exact (ty_ok (ty_pi (univ_ty eA) (univ_ty eB)) _ _ Hr).
-- refine (tm_code prop (fun G r => sqr (Pi sA (tyc (univ_ty eA)) (tyc (univ_ty eB)) r)) _).
-  intros G r Hr; exact (ty_ok (ty_pi (univ_ty eA) (univ_ty eB)) _ _ Hr).
+refine (tm_code set (fun G r => mkU (cP no_leaf G G hid sA _ (Uc (sm sA (smf eA G r))) _ (fun X w b v => Uc (sm set (smf eB X (bnd (tyc (univ_ty eA)) r X w b v)))))) _).
+intros G r Hr; exact (ty_ok (ty_pi (univ_ty eA) (univ_ty eB)) _ _ Hr).
+Defined.
+(* impredicativity: the domain is any type, as the code is only the relation of the product *)
+Definition tm_prod_prop {Γ sA A C B D} (eA : ETy Γ sA A C) (eB : ETm (Γ ,, A @ sA) set B D (tSort prop)) : ETm Γ set (tProd A sA B) (tProd C sA D) (tSort prop).
+Proof.
+refine (tm_code prop (fun G r => sqr (Pi sA (tyc eA) (tyc (univ_ty eB)) r)) _).
+intros G r Hr; exact (ty_ok (ty_pi eA (univ_ty eB)) _ _ Hr).
 Defined.
 
 (* numerals *)
@@ -148,7 +150,8 @@ apply (typing_r IdE (fun Γ s A => ETy Γ s A A) (fun Γ s t A => ETm Γ s t t A
 - now apply tm_var.
 - apply tm_prop.
 - apply tm_nat.
-- now apply tm_prod.
+- now apply tm_prod_set.
+- now apply tm_prod_prop.
 - eapply tm_lam; eassumption.
 - eapply tm_app; eassumption.
 - apply tm_zero.
@@ -164,7 +167,8 @@ apply (typing_r IdE (fun Γ s A => ETy Γ s A A) (fun Γ s t A => ETm Γ s t t A
 - eapply ty_trans; eassumption.
 - eapply tm_beta; eassumption.
 - eapply tm_eta; eassumption.
-- now apply tm_prod.
+- now apply tm_prod_set.
+- now apply tm_prod_prop.
 - eapply tm_app; eassumption.
 - eapply tm_lam; eassumption.
 - now apply tm_succ.

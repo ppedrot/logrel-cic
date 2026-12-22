@@ -50,7 +50,7 @@ Qed.
 Definition Fls := tProd (tSort prop) set (tRel 0).
 Lemma Fls_ty : [ ε ⊢ Fls : tSort prop @ set ].
 Proof.
-assert (H : [ ε ⊢ tSort prop : tSort set @ set ]) by (apply tmProp; constructor); refine (tmProd _ _ _ _ prop H _).
+refine (tmProdProp _ _ _ _ (tySort _ prop cNil) _).
 exact (tmVar (ε ,, tSort prop @ set) 0 (tSort prop) set (cCons _ _ _ cNil (tySort _ prop cNil)) (in_here ε (tSort prop) set)).
 Qed.
 Theorem consistency t : [ ε ⊢ t : Fls @ prop ] -> False.

@@ -22,6 +22,13 @@ commit `c49ed15`, branch `hack-impred`, Rocq 9.0.1). Then run `make`.
     `irr` / `irr_sim` (irrelevance), `LR_escape` (reducible types normalize),
     `substitution`, `prop_pi`, `set_pi`, `set_pred`.
 - `theories/PredTest.v`: examples and sanity checks.
+- `theories/Codes.v`: groundwork for `PROP : U`, not yet used by `LR`. Dependent
+  codes for semantic types (small induction-recursion, encoded by indexing codes
+  by their values), casts, and the relation between the values of two codes.
+  - `laws`: equivalence, symmetry, transitivity and coherence of casts.
+  - `El_iff`: decoding small codes into large ones preserves the relations.
+  - `PROP_U`, `PiUX_ok`, `PiNT_ok`: `PROP : U`, and products whose codomain has
+    no fixed kind.
 
 ## Limits
 
@@ -29,5 +36,7 @@ commit `c49ed15`, branch `hack-impred`, Rocq 9.0.1). Then run `make`.
   applications, `tNatElim`).
 - No fundamental lemma yet. It has to provide the stability premises (`STB`) of
   the rules.
-- `PROP : U` is not supported: kinds are simple types, while it needs the kind
-  of a codomain to depend on the value of the argument.
+- `PROP : U` is not supported by `Pred.v`: kinds are simple types, while it needs
+  the kind of a codomain to depend on the value of the argument. `Codes.v`
+  addresses this, but escape, neutrals, `LR` and substitution remain to be done
+  on top of it.

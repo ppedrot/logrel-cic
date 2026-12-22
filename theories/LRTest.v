@@ -3,12 +3,6 @@ From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Pred.
 From ImpredToy Require Import Codes LR.
 
-(* every type of sort PROP has a code without values *)
-Definition isS {G V} (c : bcode G V) := match c with cS _ _ _ => True | _ => False end.
-Lemma isS_Q G P V (c : bcode G V) : Q (cS U_leaf G P) c -> isS c. Proof. intros H; destruct c; try exact I; exact H. Qed.
-Lemma prop_cS G r A V (c : bcode G V) : LR prop G r A V c -> isS c.
-Proof. intros H; remember prop as so; induction H; try discriminate; subst; auto; eapply isS_Q; eassumption. Qed.
-
 (* PROP is an element of U *)
 Theorem PROP_in_U G (r : env G) : VAL G r (tSort prop) _ (cL U_leaf G tt) (mkU (cT no_leaf G prop)) /\ STB r (tSort prop) (cL U_leaf G tt) (mkU (cT no_leaf G prop)).
 Proof.

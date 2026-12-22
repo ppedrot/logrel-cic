@@ -46,13 +46,32 @@ commit `c49ed15`, branch `hack-impred`, Rocq 9.0.1). Then run `make`.
   - `reflect`, `VAL_var`: neutral terms, hence variables, are valid.
 - `theories/SubstTest.v`: `app_PROP` (`x PROP` for `x : forall (X : U), X`),
   `elim_zero`.
+- `theories/Valid.v`: valid terms (`Vd`), pairs of convertible valid terms
+  (`V2`), casts between codes, closure under anti-reduction.
+- `theories/Sem.v`, `theories/Rules.v`, `theories/Nat.v`: valid environments
+  (`VE`), semantic types and terms (`ETy`, `ETm`: total families of codes and
+  values, whose properties are in `Prop`), and one semantic rule per typing rule.
+  - The value of `tNatElim` is by recursion on the numeral. The predecessor is
+    given by a term, `prd`, as values are total functions.
+- `theories/Typing.v`: declarative typing and conversion, with `PROP : U`.
+- `theories/Fund.v`: `fundamental`, the fundamental lemma. Consequences:
+  - `norm_tm`, `norm_ty`: well-typed terms and types have a deep normal form, at
+    both sorts; `conv_tm`, `conv_ty`: convertible ones have equal normal forms, up
+    to eta and annotations (`eqNf`).
+  - `consistency`, `consistency_set`: `forall X : PROP, X` and `forall X : U, X`
+    are not inhabited in the empty context.
+- `theories/FundTest.v`: the polymorphic identity on `PROP`, applied to its own
+  type.
 
 ## Limits
 
 - Types covered: `tSort`, `tNat`, `tProd`, and neutrals (variables,
   applications, `tNatElim`).
-- No fundamental lemma yet. It has to provide the stability premises (`STB`) of
-  the rules.
+- In `Typing.v`, application and eta have the formation of the product as extra
+  premises, unlike in `logrel-quote`. The equivalence with the rules without them
+  is not proved.
+- No typing-level results: subject reduction, injectivity of products and
+  decidability are not addressed.
 - `PROP : U` is not supported by `Pred.v`: kinds are simple types, while it needs
   the kind of a codomain to depend on the value of the argument. `Codes.v`,
   `LR.v` and `Subst.v` address this.

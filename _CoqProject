@@ -8,3 +8,10 @@ theories/LR.v
 theories/LRTest.v
 theories/Subst.v
 theories/SubstTest.v
+theories/Valid.v
+theories/Sem.v
+theories/Rules.v
+theories/Nat.v
+theories/Typing.v
+theories/Fund.v
+theories/FundTest.v

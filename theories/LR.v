@@ -755,3 +755,9 @@ induction 1 as [so G r A o A' V c Hred _ IH|G r V c _|G r V c _|G r V c _|s' G r
 - intros D w r' H; destruct (NE_ok _ _ _ _ _ _ HN Hr) as [_ [_ K]]; exact (proj1 (K D w r' H)).
 - intros D w r' H; destruct (NE_ok _ _ _ _ _ _ HN Hr) as [_ [_ K]]; exact (proj1 (K D w r' H)).
 Qed.
+
+(* every type of sort PROP has a code without values *)
+Definition isS {G V} (c : bcode G V) := match c with cS _ _ _ => True | _ => False end.
+Lemma isS_Q G P V (c : bcode G V) : Q (cS U_leaf G P) c -> isS c. Proof. intros H; destruct c; try exact I; exact H. Qed.
+Lemma prop_cS G r A V (c : bcode G V) : LR prop G r A V c -> isS c.
+Proof. intros H; remember prop as so; induction H; try discriminate; subst; auto; eapply isS_Q; eassumption. Qed.

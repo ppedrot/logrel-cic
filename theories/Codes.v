@@ -69,6 +69,10 @@ Proof. intros H H' D w t t'; split; intros K; [apply H', H, K|apply H, H', K]. Q
 Lemma eqr_rst D G (w : D ⊑ G) (P Q : rel G) : eqr P Q -> eqr (rst w P) (rst w Q). Proof. intros H X u; apply H. Qed.
 Definition N0 {G} : rel G := fun _ _ t t' => Pred.N0r t t'.
 
+Lemma N0_cand G : cand (@N0 G).
+Proof.
+constructor; unfold N0; intros D w; [apply Pred.N0_sym|apply Pred.N0_trans|intros X u t t'; apply Pred.N0_ren|apply Pred.N0_whne|apply Pred.N0_exp|apply Pred.N0_esc].
+Qed.
 (** * Numerals carry a value, on which families of codes can be computed *)
 Inductive num := vZ | vS (n : num) | vN.
 Fixpoint nrel (v : num) (t t' : term) : Prop := match v with
@@ -84,6 +88,17 @@ Proof.
 induction v as [|v IH|]; cbn; intros t t' t''; [intros [H _] [_ H']; now split| |apply Pred.N0_trans].
 intros (m&m'&H&[H']&K) (n&n'&[L]&L'&M); exists m, n'; split; [exact H|split; [exact L'|]].
 pose proof (Pred.wh_det _ _ _ H' L ltac:(constructor) ltac:(constructor)) as e; injection e; intros; subst; now apply (IH _ n).
+Qed.
+Lemma nrel_exp v t t1 t' t1' : [t ⤳* t1] -> [t' ⤳* t1'] -> nrel v t1 t1' -> nrel v t t'.
+Proof.
+intros H H'; destruct v; cbn; [intros [[K] [K']]|intros (m&m'&[K]&[K']&L); exists m, m'|now apply Pred.N0_exp].
+- split; constructor; now etransitivity.
+- split; [constructor; now etransitivity|split; [constructor; now etransitivity|exact L]].
+Qed.
+Lemma nrel_esc v : forall t t', nrel v t t' -> cv t t'.
+Proof.
+intros t t' H; apply Pred.natr_esc; revert t t' H; induction v as [|v IH|]; cbn; intros t t';
+  [intros [[H] [H']]; now apply Pred.nZ|intros (m&m'&[H]&[H']&K); eapply Pred.nS; eauto|apply Pred.nNe].
 Qed.
 Lemma Rh_red D G (w : D ⊑ G) t u : [t ⤳* u] -> [Rh w t ⤳* Rh w u]. Proof. apply Pred.R_red. Qed.
 Lemma nrel_mono v D G (w : D ⊑ G) : forall t t', nrel v t t' -> nrel v (Rh w t) (Rh w t').
@@ -103,7 +118,11 @@ Record leaf := {
   LE : forall D, term -> LV D -> term -> LV D -> Prop;
   L_sym : forall D t v t' v', LE D t v t' v' -> LE D t' v' t v;
   L_trans : forall D t v t' v' t'' v'', LE D t v t' v' -> LE D t' v' t'' v'' -> LE D t v t'' v'';
-  L_mono : forall D X (u : X ⊑ D) t v t' v', LE D t v t' v' -> LE X (Rh u t) (Lr D X u v) (Rh u t') (Lr D X u v') }.
+  L_mono : forall D X (u : X ⊑ D) t v t' v', LE D t v t' v' -> LE X (Rh u t) (Lr D X u v) (Rh u t') (Lr D X u v');
+  Lr_d : forall D X (u : X ⊑ D), Lr D X u (Ld D) = Ld X;
+  L_esc : forall D t v t' v', LE D t v t' v' -> cv t t';
+  L_ne : forall D t t', Pred.N0r t t' -> LE D t (Ld D) t' (Ld D);
+  L_exp : forall D t t1 v t' t1' v', [t ⤳* t1] -> [t' ⤳* t1'] -> LE D t1 v t1' v' -> LE D t v t' v' }.
 
 Section Codes.
 Context (L : leaf).
@@ -417,13 +436,66 @@ induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa Vf f IHf].
   + intros D w G1 V1 c1 w1 G2 V2 c2 w2 t v H H'; inv c1; inv c2; intros K; exact K.
 - constructor; [exact (P_eq2 w0 so a f IHa IHf)|exact (P_eq w0 so a f IHa IHf)|exact (P_sym w0 so a f IHa IHf)|exact (P_trans w0 so a f IHa IHf)|exact (P_cl w0 so a f IHa IHf)|exact (P_cr w0 so a f IHa IHf)].
 Qed.
+
+(** ** Escape, neutrals, and closure under expansion *)
+Lemma rv_dv {G V} (c : code G V) D (w : D ⊑ G) X (u : X ⊑ D) : rv c D w X u (dv c D w) = dv c X (u ∘ w).
+Proof. destruct c; try reflexivity; apply Lr_d. Qed.
+Lemma Rh_nxt G t : Rh (of_wk (Pred.nxt G)) t = t⟨↑⟩.
+Proof. unfold Rh; cbn; rewrite Pred.idl; apply Pred.R_nxt. Qed.
+Theorem esc_neu {G V} (c : code G V) : forall G' V' (c' : code G' V') D (w : D ⊑ G) (w' : D ⊑ G'), c ≈[w, w'] c' ->
+  (forall t v t' v', E (rl c _ _ c') D w w' t v t' v' -> cv t t') /\
+  (forall t t', Pred.N0r t t' -> E (rl c _ _ c') D w w' t (dv c D w) t' (dv c' D w')).
+Proof.
+induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa Vf f IHf]; intros G' V' c' D w w' He; destruct c' as [G' P'|G'|G' so'|G' l'|G' G0' w0' so' Va' a' Vf' f']; try contradiction.
+- destruct He as (H1&H2&_); split; [intros t v t' v' [H _]; exact (c_esc _ H1 D hid _ _ H)|].
+  intros t t' [n n' H H' K K' N]; split; [exact (c_exp _ H1 D hid _ _ _ _ H H' (c_ne _ H1 D hid _ _ K K' N))|exact (c_exp _ H2 D hid _ _ _ _ H H' (c_ne _ H2 D hid _ _ K K' N))].
+- split; [intros t v t' v' [_ H]; exact (nrel_esc _ _ _ H)|intros t t' H; exact (conj eq_refl H)].
+- split; [intros t v t' v' [H _]; exact H|intros t t' H; split; [now apply Pred.N0_esc|split; [apply N0_cand|split; [apply N0_cand|split; auto]]]].
+- split; [intros t v t' v'; apply L_esc|intros t t'; apply L_ne].
+- destruct He as (e&Ha&Hf); subst so'; split.
+  + intros t g t' g' H; set (u := of_wk (Pred.nxt D)).
+    pose proof (proj2 (IHa _ _ a' _ _ _ (Eq_rst _ _ _ _ _ _ _ _ u Ha)) _ _ (Pred.N0_var 0)) as H0.
+    destruct (Hf _ u _ _ _ _ H0 _ hid) as (K&_), (H _ u _ _ _ _ H0 _ hid) as (Q&_); cbv zeta in K, Q.
+    apply (IHf _ _ _ _ _ _ _ _ _ _ K) in Q; rewrite !Rh_id in Q; unfold u in Q; rewrite !Rh_nxt in Q.
+    destruct Q as [Q]; constructor; exact (eqNf_eta_tLambda _ _ _ Q).
+  + intros t t' Ht X u b v b' v' Hb Y y; destruct (Hf X u _ _ _ _ Hb Y y) as (K1&K2&K3&K4); cbv zeta in *.
+    assert (HT : Pred.N0r (Rh y (tApp (Rh u t) b so)) (Rh y (tApp (Rh u t') b' so))).
+    { apply Pred.N0_ren, Pred.N0_app; [now apply Pred.N0_ren|]; exact (proj1 (IHa _ _ a' _ _ _ (Eq_rst _ _ _ _ _ _ _ _ u Ha)) _ _ _ _ Hb). }
+    cbn [dv]; rewrite !rv_dv.
+    split; [exact (proj2 (IHf _ _ _ _ _ _ _ _ _ _ K1) _ _ HT)|split; [exact (proj2 (IHf _ _ _ _ _ _ _ _ _ _ K2) _ _ HT)|split;
+      [exact (proj2 (IHf _ _ _ _ _ _ _ _ _ _ K3) _ _ HT)|exact (proj2 (IHf _ _ _ _ _ _ _ _ _ _ K4) _ _ HT)]]].
+Qed.
+Definition escape {G V} (c : code G V) {G' V'} (c' : code G' V') {D w w'} (H : c ≈[w, w'] c') {t v t' v'} := proj1 (esc_neu c _ _ c' D w w' H) t v t' v'.
+Definition neutral {G V} (c : code G V) {G' V'} (c' : code G' V') {D w w'} (H : c ≈[w, w'] c') {t t'} := proj2 (esc_neu c _ _ c' D w w' H) t t'.
+Theorem E_exp {G V} (c : code G V) : forall G' V' (c' : code G' V') D (w : D ⊑ G) (w' : D ⊑ G') t t1 v t' t1' v', c ≈[w, w'] c' ->
+  [t ⤳* t1] -> [t' ⤳* t1'] -> E (rl c _ _ c') D w w' t1 v t1' v' -> E (rl c _ _ c') D w w' t v t' v'.
+Proof.
+induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa Vf f IHf]; intros G' V' c' D w w' t t1 v t' t1' v' He Hr Hr'; destruct c' as [G' P'|G'|G' so'|G' l'|G' G0' w0' so' Va' a' Vf' f']; try contradiction.
+- destruct He as (H1&H2&_); intros [H H']; split; [exact (c_exp _ H1 D hid _ _ _ _ Hr Hr' H)|exact (c_exp _ H2 D hid _ _ _ _ Hr Hr' H')].
+- intros [e H]; split; [exact e|exact (nrel_exp _ _ _ _ _ Hr Hr' H)].
+- intros [H K]; split; [exact (Pred.cv_exp _ _ _ _ Hr Hr' H)|exact K].
+- exact (L_exp L _ _ _ _ _ _ _ Hr Hr').
+- destruct He as (e&Ha&Hf); intros H X u b x b' x' Hb Y y.
+  destruct (Hf X u _ _ _ _ Hb Y y) as (K1&K2&K3&K4), (H X u _ _ _ _ Hb Y y) as (Q1&Q2&Q3&Q4); cbv zeta in *.
+  pose proof (Rh_red _ _ y _ _ (redalg_app (s := so) (u := b) (Rh_red _ _ u _ _ Hr))) as R1; pose proof (Rh_red _ _ y _ _ (redalg_app (s := so') (u := b') (Rh_red _ _ u _ _ Hr'))) as R2.
+  split; [exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K1 R1 R2 Q1)|split; [exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K2 R1 R2 Q2)|split;
+    [exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K3 R1 R2 Q3)|exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K4 R1 R2 Q4)]]].
+Qed.
 End Codes.
 Arguments Eq {G V G' V'}. Arguments E {G V G' V'}.
 Arguments l_eq {L G V c} _ {D w G1 V1 c1 w1 G2 V2 c2 w2}. Arguments l_eq2 {L G V c} _ {D w G1 V1 c1 w1 G2 V2 c2 w2}.
 
 (** * Two levels *)
 Definition no_leaf : leaf.
-Proof. refine {| lf := Empty_set; LV := fun _ => unit; Ld := fun _ => tt; Lr := fun _ _ _ v => v; LE := fun _ _ _ _ _ => True |}; auto; now intros ? []. Defined.
+Proof.
+refine {| lf := Empty_set; LV := fun _ => unit; Ld := fun _ => tt; Lr := fun _ _ _ v => v; LE := fun _ t _ t' _ => cv t t' |}; try reflexivity.
+- intros D t _ t' _; apply cv_sym.
+- intros D t _ t' _ t'' _; apply cv_trans.
+- intros D X u t _ t' _; apply cv_Rh.
+- auto.
+- intros D; apply Pred.N0_esc.
+- intros D t t1 _ t' t1' _; apply Pred.cv_exp.
+Defined.
 Notation scode := (code no_leaf).
 (* restriction of a small code *)
 Definition rc {L D G} (u : D ⊑ G) {V} (c : code L G V) : code L D (fun X y => V X (y ∘ u)) := match c in code _ G V return forall u : D ⊑ G, code L D (fun X y => V X (y ∘ u)) with
@@ -455,6 +527,10 @@ refine {| lf := unit; LV := Uval; Ld := fun D => mkU (cS no_leaf D N0);
   exact (l_eq (laws _ (Uc S')) (Eq_sym _ _ _ _ _ _ _ _ _ _ K) K').
 - intros D X u t [V c] t' [V' c'] [H K]; split; [now apply cv_Rh|]; cbn in *.
   apply (Eq_rc _ _ _ _ _ _ _ _ u _ hid _ hid u); exact (Eq_rst _ _ _ _ _ _ _ _ _ u K).
+- reflexivity.
+- intros D t S t' S' H; exact (proj1 H).
+- intros D t t' H; split; [now apply Pred.N0_esc|split; [apply N0_cand|split; [apply N0_cand|split; auto]]].
+- intros D t t1 S t' t1' S' Hr Hr' [H K]; split; [exact (Pred.cv_exp _ _ _ _ Hr Hr' H)|exact K].
 Defined.
 Notation bcode := (code U_leaf).
 
@@ -495,10 +571,6 @@ Check (fun G (g : (fun D (w : D ⊑ G) => forall X (u : X ⊑ D) (b : term) (S :
 Definition Tn D (v : num) : Uval D := match v with
 | vZ => mkU (cT no_leaf D prop) | vS _ => mkU (cN no_leaf D) | vN => mkU (cS no_leaf D N0) end.
 Definition PiNT G : scode G _ := cP no_leaf G G hid set _ (cN no_leaf G) _ (fun D w b v => Uc (Tn D v)).
-Lemma N0_cand G : cand (@N0 G).
-Proof.
-constructor; unfold N0; intros D w; [apply Pred.N0_sym|apply Pred.N0_trans|intros X u t t'; apply Pred.N0_ren|apply Pred.N0_whne|apply Pred.N0_exp|apply Pred.N0_esc].
-Qed.
 Lemma PiNT_ok G : ok no_leaf (PiNT G).
 Proof.
 split; [reflexivity|split; [exact I|]]; intros X u b v b' v' [e _] Y y; cbn in e; subst v'.
@@ -513,4 +585,22 @@ split; [reflexivity|split; [reflexivity|]]; intros X u b C b' C' (_&H&H'&He) Y y
 pose proof (cand_rst _ _ y _ H) as K; pose proof (cand_rst _ _ y _ H') as K'; pose proof (eqr_rst _ _ y _ _ He) as Ke.
 split; [exact (conj K (conj K' Ke))|split; [exact (conj K (conj K' Ke))|split; exact (conj K (conj K' Ke))]].
 Qed.
+(* an element of U -> U that is not neutral: the identity *)
+Definition UU G : bcode G _ := cP U_leaf G G hid set _ (cL U_leaf G tt) _ (fun D _ _ _ => cL U_leaf D tt).
+Lemma UU_ok G : ok U_leaf (UU G). Proof. split; [reflexivity|split; [exact I|intros; repeat split]]. Qed.
+Lemma idU G : E (rl U_leaf (UU G) _ _ (UU G)) G hid hid (tLambda U set (tRel 0)) (fun X u b S => S) (tLambda U set (tRel 0)) (fun X u b S => S).
+Proof.
+intros X u b S b' S' Hb Y y.
+assert (Hr : forall c, [Rh y (tApp (Rh u (tLambda U set (tRel 0))) c set) ⤳* Rh y c]) by (intros c; apply Rh_red, redalg_one_step; exact BRed).
+pose proof (L_exp U_leaf Y _ _ _ _ _ _ (Hr b) (Hr b') (L_mono U_leaf _ _ y _ _ _ _ Hb)) as K.
+split; [exact K|split; [exact K|split; exact K]].
+Qed.
+(* reducible elements normalize, at large codes whose codomain has no fixed kind *)
+Lemma PiUX_esc G t g : E (rl U_leaf (PiUX G) _ _ (PiUX G)) G hid hid t g t g -> cv t t.
+Proof. exact (escape U_leaf (PiUX G) (PiUX G) (PiUX_ok G)). Qed.
+(* a variable of type Pi (X : U), X, applied to PROP, is a proposition: that of neutrals *)
+Lemma PiUX_var G n : E (rl U_leaf (PiUX G) _ _ (PiUX G)) G hid hid (tRel n) (dv U_leaf (PiUX G) G hid) (tRel n) (dv U_leaf (PiUX G) G hid).
+Proof. exact (neutral U_leaf (PiUX G) (PiUX G) (PiUX_ok G) (Pred.N0_var n)). Qed.
+Check (fun G => eq_refl : dv U_leaf (PiUX G) G hid G hid (tSort prop) (mkU (cT no_leaf G prop)) = @N0 G).
+Print Assumptions esc_neu. Print Assumptions E_exp. Print Assumptions idU. Print Assumptions PiUX_var.
 Print Assumptions laws. Print Assumptions El_iff. Print Assumptions PROP_U. Print Assumptions PiUX_ok. Print Assumptions PiNT_ok. Print Assumptions PiPX_ok.

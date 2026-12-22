@@ -26,6 +26,7 @@ commit `c49ed15`, branch `hack-impred`, Rocq 9.0.1). Then run `make`.
   codes for semantic types (small induction-recursion, encoded by indexing codes
   by their values), casts, and the relation between the values of two codes.
   - `laws`: equivalence, symmetry, transitivity and coherence of casts.
+  - `esc_neu`, `E_exp`: escape, neutrals, closure under weak-head expansion.
   - `El_iff`: decoding small codes into large ones preserves the relations.
   - `PROP_U`, `PiUX_ok`, `PiNT_ok`: `PROP : U`, and products whose codomain has
     no fixed kind.
@@ -38,5 +39,5 @@ commit `c49ed15`, branch `hack-impred`, Rocq 9.0.1). Then run `make`.
   the rules.
 - `PROP : U` is not supported by `Pred.v`: kinds are simple types, while it needs
   the kind of a codomain to depend on the value of the argument. `Codes.v`
-  addresses this, but escape, neutrals, `LR` and substitution remain to be done
+  addresses this, but `LR` and substitution remain to be done
   on top of it.

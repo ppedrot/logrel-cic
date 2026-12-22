@@ -34,4 +34,5 @@ theories/Nat.v
 theories/Empty.v
 theories/Typing.v
 theories/Fund.v
+theories/Main.v
 theories/FundTest.v

@@ -1,6 +1,6 @@
 (* Examples. An impredicative term: the polymorphic identity on PROP, applied to its own type. *)
 From LogRel Require Import Utils Syntax.All.
-From ImpredToy Require Import Typing Fund.
+From ImpredToy Require Import Typing Main.
 Notation Imp A := (tProd A prop (ren_term shift A)).
 Definition IdT := tProd (tSort prop) set (Imp (tRel 0)).
 Definition idt := tLambda (tSort prop) set (tLambda (tRel 0) prop (tRel 0)).

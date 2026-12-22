@@ -70,7 +70,8 @@ generated `allfv` lemmas for binders of two variables.
 - `theories/Empty.v`: the same for `tEmpty`, whose eliminator has a motive of any
   sort.
 - `theories/Typing.v`: declarative typing and conversion, with `PROP : U`.
-- `theories/Fund.v`: `fundamental`, the fundamental lemma. Consequences:
+- `theories/Fund.v`: `fundamental`, the fundamental lemma.
+- `theories/Main.v`: its consequences.
   - `norm_tm`, `norm_ty`: well-typed terms and types have a deep normal form, at
     both sorts; `conv_tm`, `conv_ty`: convertible ones have equal normal forms, up
     to eta and annotations (`eqNf`).

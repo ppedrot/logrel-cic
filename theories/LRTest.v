@@ -1,7 +1,7 @@
 (* Types of the new logical relation, and predicativity of U. *)
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Pred.
-From ImpredToy Require Import Codes LR.
+From ImpredToy Require Import Codes AccRel LR Subst Irr.
 
 (* PROP is an element of U *)
 Theorem PROP_in_U G (r : env G) : VAL G r (tSort prop) _ (cL U_leaf G tt) (mkU (cT no_leaf G prop)) /\ STB r (tSort prop) (cL U_leaf G tt) (mkU (cT no_leaf G prop)).

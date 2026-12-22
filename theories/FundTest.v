@@ -100,3 +100,87 @@ Proof. apply tmLam; [apply tySort; constructor|]; apply tmLam; [exact XU_ty|exac
 Theorem BigT_norm : exists v, inhabited (isNf BigT v). Proof. exact (norm_tm _ _ _ _ BigT_ty). Qed.
 Theorem big_norm : exists v, inhabited (isNf big v). Proof. exact (norm_tm _ _ _ _ big_ty). Qed.
 Print Assumptions BigT_norm. Print Assumptions big_norm.
+
+(* Accessibility: 0 is accessible for the empty order, and the proof can be eliminated into N *)
+Definition NR := tLambda tNat set (tLambda tNat set (tEmpty prop)).
+Definition acc0F := tLambda tNat set (tLambda (accRel set NR (tRel 0) tZero) prop (tEmptyElim prop (tAcc set tNat NR (tRel 2)) (tRel 0))).
+Definition acc0 := tAccIntro set tNat NR tZero acc0F.
+Definition accB := tLambda tNat set (tLambda (accInvTy set tNat NR (tRel 0)) prop (tLambda (accIhTy set tNat NR tNat (tRel 1)) set (tSucc tZero))).
+Lemma N_ty Γ : [ ⊢ Γ ] -> [ Γ ⊢ tNat @ set ]. Proof. now constructor. Qed.
+Lemma N_ctx Γ : [ ⊢ Γ ] -> [ ⊢ (Γ ,, tNat @ set) ]. Proof. intros H; constructor; [exact H|now apply N_ty]. Qed.
+Lemma NR1_ty Γ : [ ⊢ Γ ] -> [ Γ ⊢ tLambda tNat set (tEmpty prop) : tProd tNat set (tSort prop) @ set ].
+Proof. intros H; apply tmLam; [now apply N_ty|]; constructor; now apply N_ctx. Qed.
+Lemma NR_ty Γ : [ ⊢ Γ ] -> [ Γ ⊢ NR : accRelTy set tNat @ set ].
+Proof. intros H; refine (tmLam _ _ _ (tProd tNat set (tSort prop)) _ _ _ _); [now apply N_ty|]; apply NR1_ty; now apply N_ctx. Qed.
+Lemma NN_ty Γ : [ ⊢ Γ ] -> [ Γ ⊢ tProd tNat set (tSort prop) @ set ]. Proof. intros H; apply tyProd; [now apply N_ty|apply PROP_ty; now apply N_ctx]. Qed.
+Lemma NRa_ty Γ x y : [ ⊢ Γ ] -> [ Γ ⊢ x : tNat @ set ] -> [ Γ ⊢ y : tNat @ set ] -> [ Γ ⊢ accRel set NR y x : tSort prop @ set ].
+Proof.
+intros H Hx Hy; refine (tmApp _ _ _ tNat set (tSort prop) set (N_ty _ H) (PROP_ty _ (N_ctx _ H)) _ Hx).
+exact (tmApp _ _ _ tNat set (tProd tNat set (tSort prop)) set (N_ty _ H) (NN_ty _ (N_ctx _ H)) (NR_ty _ H) Hy).
+Qed.
+Lemma NRa_cv Γ x y : [ ⊢ Γ ] -> [ Γ ⊢ x : tNat @ set ] -> [ Γ ⊢ y : tNat @ set ] -> [ Γ ⊢ accRel set NR y x ≡ tEmpty prop @ prop ].
+Proof.
+intros H Hx Hy; apply ceUniv; pose proof (N_ctx _ H) as H1.
+refine (cqTrans _ _ (tApp (tLambda tNat set (tEmpty prop)) x set) _ _ _ _ _).
+- refine (cqApp _ _ _ _ _ tNat set (tSort prop) set (N_ty _ H) (PROP_ty _ H1) _ (cqRefl _ _ _ _ Hx)).
+  exact (cqBeta _ y (tLambda tNat set (tEmpty prop)) tNat set (tProd tNat set (tSort prop)) set (N_ty _ H) (NR1_ty _ H1) Hy).
+- refine (cqBeta _ x (tEmpty prop) tNat set (tSort prop) set (N_ty _ H) _ Hx); now constructor.
+Qed.
+Lemma acc_ty Γ x : [ ⊢ Γ ] -> [ Γ ⊢ x : tNat @ set ] -> [ Γ ⊢ tAcc set tNat NR x @ prop ].
+Proof. intros H Hx; apply tyUniv, tmAcc; [now apply N_ty|now apply NR_ty|exact Hx]. Qed.
+Lemma v0 Γ : [ ⊢ Γ ] -> [ (Γ ,, tNat @ set) ⊢ tRel 0 : tNat @ set ]. Proof. intros H; exact (tmVar _ 0 tNat set (N_ctx _ H) (in_here Γ tNat set)). Qed.
+Lemma v1 Γ B s : [ ⊢ (Γ ,, tNat @ set ,, B @ s) ] -> [ (Γ ,, tNat @ set ,, B @ s) ⊢ tRel 1 : tNat @ set ].
+Proof. intros H; exact (tmVar _ 1 tNat set H (in_there _ _ _ _ _ (in_here Γ tNat set))). Qed.
+Lemma rel_ctx Γ x : [ ⊢ Γ ] -> [ Γ ⊢ x : tNat @ set ] -> [ (Γ ,, tNat @ set) ⊢ ren_term shift x : tNat @ set ] -> [ ⊢ (Γ ,, tNat @ set ,, accRel set NR (tRel 0) (ren_term shift x) @ prop) ].
+Proof. intros H Hx Hx'; constructor; [now apply N_ctx|]; apply tyUniv, NRa_ty; [now apply N_ctx|exact Hx'|now apply v0]. Qed.
+Lemma inv_ty Γ x : [ ⊢ Γ ] -> [ Γ ⊢ x : tNat @ set ] -> [ (Γ ,, tNat @ set) ⊢ ren_term shift x : tNat @ set ] -> [ Γ ⊢ accInvTy set tNat NR x @ prop ].
+Proof.
+intros H Hx Hx'; pose proof (rel_ctx _ _ H Hx Hx') as C; apply tyProd; [now apply N_ty|]; apply tyProd; [now inversion C|].
+apply acc_ty; [exact C|now apply v1].
+Qed.
+Lemma ih_ty Γ x : [ ⊢ Γ ] -> [ Γ ⊢ x : tNat @ set ] -> [ (Γ ,, tNat @ set) ⊢ ren_term shift x : tNat @ set ] -> [ Γ ⊢ accIhTy set tNat NR tNat x @ set ].
+Proof.
+intros H Hx Hx'; pose proof (rel_ctx _ _ H Hx Hx') as C; apply tyProd; [now apply N_ty|]; apply tyProd; [now inversion C|now apply N_ty].
+Qed.
+Lemma acc0F_ty : [ ε ⊢ acc0F : accInvTy set tNat NR tZero @ prop ].
+Proof.
+assert (C : [ ⊢ ε ]) by constructor; pose proof (rel_ctx ε tZero C (tmZero _ C) (tmZero _ (N_ctx _ C))) as C2.
+apply tmLam; [now apply N_ty|]; apply tmLam; [now inversion C2|].
+assert (C3 : [ ⊢ (ε ,, tNat @ set ,, accRel set NR (tRel 0) tZero @ prop ,, tEmpty prop @ prop) ]) by (constructor; [exact C2|now constructor]).
+refine (tmEmptyElim _ prop (tAcc set tNat NR (tRel 2)) (tRel 0) prop (acc_ty _ _ C3 (tmVar _ 2 tNat set C3 (in_there _ _ _ _ _ (in_there _ _ _ _ _ (in_here ε tNat set))))) _).
+refine (tmConv _ _ _ _ _ (tmVar _ 0 _ prop C2 (in_here _ (accRel set NR (tRel 0) tZero) prop)) _).
+exact (NRa_cv _ tZero (tRel 1) C2 (tmZero _ C2) (v1 _ _ _ C2)).
+Qed.
+Lemma acc0_ty : [ ε ⊢ acc0 : tAcc set tNat NR tZero @ prop ].
+Proof. assert (C : [ ⊢ ε ]) by constructor; exact (tmAccIntro _ _ _ _ _ _ (N_ty _ C) (NR_ty _ C) (tmZero _ C) acc0F_ty). Qed.
+Lemma accB_ty Γ : [ ⊢ Γ ] -> [ Γ ⊢ accB : elimAccHypTy set set tNat NR tNat @ set ].
+Proof.
+intros C; pose proof (N_ctx _ C) as C1; pose proof (N_ctx _ C1) as C1'.
+apply tmLam; [now apply N_ty|].
+assert (I1 : [ (Γ ,, tNat @ set) ⊢ accInvTy set tNat NR (tRel 0) @ prop ]) by exact (inv_ty _ (tRel 0) C1 (v0 _ C) (v1 _ _ _ C1')).
+apply tmLam; [exact I1|]; assert (C2 : [ ⊢ (Γ ,, tNat @ set ,, accInvTy set tNat NR (tRel 0) @ prop) ]) by now constructor.
+assert (I2 : [ (Γ ,, tNat @ set ,, accInvTy set tNat NR (tRel 0) @ prop) ⊢ accIhTy set tNat NR tNat (tRel 1) @ set ]).
+{ refine (ih_ty _ (tRel 1) C2 (v1 _ _ _ C2) _); exact (tmVar _ 2 tNat set (N_ctx _ C2) (in_there _ _ _ _ _ (in_there _ _ _ _ _ (in_here Γ tNat set)))). }
+apply tmLam; [exact I2|]; apply tmSucc, tmZero; now constructor.
+Qed.
+Lemma accel_ty : [ ε ⊢ tAccElim set set tNat NR tNat accB tZero acc0 : tNat @ set ].
+Proof.
+assert (C : [ ⊢ ε ]) by constructor; exact (tmAccElim _ set set _ _ tNat _ _ _ (N_ty _ C) (NR_ty _ C) (N_ty _ (N_ctx _ C)) (accB_ty _ C) (tmZero _ C) acc0_ty).
+Qed.
+Theorem accel_red : [ tAccElim set set tNat NR tNat accB tZero acc0 ⤳* tSucc tZero ].
+Proof.
+etransitivity; [exact (redalg_one_step accElimIntro)|]; unfold accRed.
+etransitivity; [exact (redalg_app (redalg_app (redalg_one_step BRed)))|]; etransitivity; [exact (redalg_app (redalg_one_step BRed))|exact (redalg_one_step BRed)].
+Qed.
+Theorem accel_norm : exists v, inhabited (isNf (tAccElim set set tNat NR tNat accB tZero acc0) v). Proof. exact (norm_tm _ _ _ _ accel_ty). Qed.
+Theorem acc0_norm : exists v, inhabited (isNf acc0 v). Proof. exact (norm_tm _ _ _ _ acc0_ty). Qed.
+(* elimination of a variable: normalizing, but stuck *)
+Definition accv := tLambda (tAcc set tNat NR tZero) prop (tAccElim set set tNat NR tNat accB tZero (tRel 0)).
+Lemma accv_ty : [ ε ⊢ accv : tProd (tAcc set tNat NR tZero) prop tNat @ set ].
+Proof.
+assert (C : [ ⊢ ε ]) by constructor; pose proof (acc_ty _ _ C (tmZero _ C)) as A; assert (C1 : [ ⊢ (ε ,, tAcc set tNat NR tZero @ prop) ]) by now constructor.
+apply tmLam; [exact A|].
+exact (tmAccElim _ set set _ _ tNat _ _ _ (N_ty _ C1) (NR_ty _ C1) (N_ty _ (N_ctx _ C1)) (accB_ty _ C1) (tmZero _ C1) (tmVar _ 0 _ prop C1 (in_here ε (tAcc set tNat NR tZero) prop))).
+Qed.
+Theorem accv_norm : exists v, inhabited (isNf accv v). Proof. exact (norm_tm _ _ _ _ accv_ty). Qed.
+Print Assumptions accel_norm. Print Assumptions accv_norm.

@@ -1,6 +1,6 @@
 (* Declarative typing for the toy: products over both sorts, natural numbers and empty
-   types with elimination into both sorts, and two universes,
-   U, predicative, and PROP, impredicative, with PROP : U. The rules follow LogRel.DeclarativeTyping, except that
+   types with elimination into both sorts, accessibility, a proposition, with elimination
+   into both sorts, and two universes, U, predicative, and PROP, impredicative, with PROP : U. The rules follow LogRel.DeclarativeTyping, except that
    application and eta also have the formation of the product as premises. *)
 From LogRel Require Import Utils Syntax.All.
 
@@ -36,6 +36,13 @@ with wfE : context -> sort -> term -> term -> Type :=
     [ Γ ⊢ n : tNat @ set ] -> [ Γ ⊢ tNatElim s P a b n : P[n..] @ s ]
 | tmEmpty Γ s : [ ⊢ Γ ] -> [ Γ ⊢ tEmpty s : tSort s @ set ]
 | tmEmptyElim Γ s P e s' : [ (Γ ,, tEmpty s @ s) ⊢ P @ s' ] -> [ Γ ⊢ e : tEmpty s @ s ] -> [ Γ ⊢ tEmptyElim s P e : P[e..] @ s' ]
+(* accessibility is a proposition, whatever the size of its type; its arguments are parameters,
+   and as in Rocq it can be eliminated into any sort *)
+| tmAcc Γ sA A R x : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ R : accRelTy sA A @ set ] -> [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ tAcc sA A R x : tSort prop @ set ]
+| tmAccIntro Γ sA A R x f : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ R : accRelTy sA A @ set ] -> [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ f : accInvTy sA A R x @ prop ] ->
+    [ Γ ⊢ tAccIntro sA A R x f : tAcc sA A R x @ prop ]
+| tmAccElim Γ sA s A R P F x p : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ R : accRelTy sA A @ set ] -> [ (Γ ,, A @ sA) ⊢ P @ s ] -> [ Γ ⊢ F : elimAccHypTy sA s A R P @ s ] ->
+    [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ p : tAcc sA A R x @ prop ] -> [ Γ ⊢ tAccElim sA s A R P F x p : P[x..] @ s ]
 | tmConv Γ t A B s : [ Γ ⊢ t : A @ s ] -> [ Γ ⊢ A ≡ B @ s ] -> [ Γ ⊢ t : B @ s ]
 with cvT : context -> sort -> term -> term -> Type :=
 | ceProd Γ A B C D sA sB : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ A ≡ B @ sA ] -> [ (Γ ,, A @ sA) ⊢ C ≡ D @ sB ] -> [ Γ ⊢ tProd A sA C ≡ tProd B sA D @ sB ]
@@ -65,6 +72,15 @@ with cvE : context -> sort -> term -> term -> term -> Type :=
     [ Γ ⊢ tNatElim s P a b (tSucc n) ≡ tApp (tApp b n set) (tNatElim s P a b n) s : P[(tSucc n)..] @ s ]
 | cqEmptyElim Γ s P P' e e' s' : [ (Γ ,, tEmpty s @ s) ⊢ P ≡ P' @ s' ] -> [ Γ ⊢ e ≡ e' : tEmpty s @ s ] ->
     [ Γ ⊢ tEmptyElim s P e ≡ tEmptyElim s P' e' : P[e..] @ s' ]
+| cqAcc Γ sA A A' R R' x x' : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ R ≡ R' : accRelTy sA A @ set ] -> [ Γ ⊢ x ≡ x' : A @ sA ] ->
+    [ Γ ⊢ tAcc sA A R x ≡ tAcc sA A' R' x' : tSort prop @ set ]
+| cqAccIntro Γ sA A A' R R' x x' f f' : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ R ≡ R' : accRelTy sA A @ set ] -> [ Γ ⊢ x ≡ x' : A @ sA ] -> [ Γ ⊢ f ≡ f' : accInvTy sA A R x @ prop ] ->
+    [ Γ ⊢ tAccIntro sA A R x f ≡ tAccIntro sA A' R' x' f' : tAcc sA A R x @ prop ]
+| cqAccElim Γ sA s A A' R R' P P' F F' x x' p p' : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ R ≡ R' : accRelTy sA A @ set ] -> [ (Γ ,, A @ sA) ⊢ P ≡ P' @ s ] ->
+    [ Γ ⊢ F ≡ F' : elimAccHypTy sA s A R P @ s ] -> [ Γ ⊢ x ≡ x' : A @ sA ] -> [ Γ ⊢ p ≡ p' : tAcc sA A R x @ prop ] ->
+    [ Γ ⊢ tAccElim sA s A R P F x p ≡ tAccElim sA s A' R' P' F' x' p' : P[x..] @ s ]
+| cqAccBeta Γ sA s A R P F x f : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ R : accRelTy sA A @ set ] -> [ (Γ ,, A @ sA) ⊢ P @ s ] -> [ Γ ⊢ F : elimAccHypTy sA s A R P @ s ] ->
+    [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ f : accInvTy sA A R x @ prop ] -> [ Γ ⊢ tAccElim sA s A R P F x (tAccIntro sA A R x f) ≡ accRed sA s A R P F x f : P[x..] @ s ]
 | cqRefl Γ t A s : [ Γ ⊢ t : A @ s ] -> [ Γ ⊢ t ≡ t : A @ s ]
 | cqConv Γ t u A B s : [ Γ ⊢ t ≡ u : A @ s ] -> [ Γ ⊢ A ≡ B @ s ] -> [ Γ ⊢ t ≡ u : B @ s ]
 | cqSym Γ t u A s : [ Γ ⊢ t ≡ u : A @ s ] -> [ Γ ⊢ u ≡ t : A @ s ]

@@ -1,7 +1,7 @@
 (* Semantic rules: natural numbers and their eliminator. *)
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Pred.
-From ImpredToy Require Import Codes LR Subst Valid Sem Rules.
+From ImpredToy Require Import Codes AccRel LR Subst Irr Valid Sem Rules.
 Import Pred (cv, cv_sym, cv_trans).
 
 (** * Convertibility of instances *)
@@ -242,7 +242,7 @@ Lemma KK_succ G (r : env G) (Hr : VE Γ r) b v0 Hb x (IH : KK Hr (prd b) v0 (prd
 Proof.
 intros r1 y n n' Hr1 e Hn Hn' Hnn Hbn; pose proof (Cn_wf _ _ Hr _ _ Hb) as Hc.
 pose proof Hnn as (m&m'&[Rm]&[Rm']&Hm); assert (Hb' : nrel (vS v0) b (tSucc m)) by exact (nrel_trans _ _ _ _ Hbn (nrel_exp _ _ _ _ _ Rm ltac:(reflexivity) (succ_nrel _ _ _ (nl _ _ _ Hm)))).
-refine (V2_red2 _ _ _ _ (Some (m, v0)) (Some (m', v0)) _ _ _ _ _ Hr1 Hc _ (rS _ _ _ _ _ _ _ _ Hn (inhabits Rm)) (rS _ _ _ _ _ _ _ _ Hn' (inhabits Rm')) (elim_step _ _ Hr _ _ Hb _ IH _ _ _ Hr1 e Hb')).
+refine (V2_red2 _ _ _ _ (Some (numE (m, v0))) (Some (numE (m', v0))) _ _ _ _ _ Hr1 Hc _ (rS _ _ _ _ _ _ _ _ Hn (inhabits Rm)) (rS _ _ _ _ _ _ _ _ Hn' (inhabits Rm')) (elim_step _ _ Hr _ _ Hb _ IH _ _ _ Hr1 e Hb')).
 apply sim_cons; [exact (okN _ _ _ _ Hm)|exact Hr1].
 Qed.
 Lemma Cz_Q G (r : env G) (Hr : VE Γ r) b (Hb : nrel vZ b b) : Q (pc0 (tmc eZ G r Hr)) (Cn Hr b vZ Hb).
@@ -310,14 +310,14 @@ intros G r Hr; pose proof (nv_V2 _ _ e _ _ Hr) as N; pose proof (proj1 (V2_succ 
 set (Hb := succ_nrel _ _ _ (nv_ok _ _ e _ _ Hr)); set (v0 := nv e G r Hr) in *; pose proof (Cn_wf _ _ Hr _ _ Hb) as Hc; split.
 - pose proof (Cn_LR _ r (fun k => k) (tSucc n) _ _ P HP (proj1 Hr) Hr Hb (proj2 NS) Hb) as H; rewrite upid in H; exact H.
 - pose proof (proj1 (elim_step G r Hr (inst r (tSucc n)) v0 Hb _ (proj2_sig (natS Hr v0 _ (prd_nrel _ _ Hb))) r (fun k => k) (inst r n) (proj1 Hr) eq_refl Hb)) as H.
-  assert (R : red r (wkE s (fun k => k) P hz hs (tSucc n)) (Some (inst r n, v0)) (stp s (ren_term (upRen_term_term (fun k => k)) P) (ren_term (fun k => k) hz) (ren_term (fun k => k) hs)))
+  assert (R : red r (wkE s (fun k => k) P hz hs (tSucc n)) (Some (numE (inst r n, v0))) (stp s (ren_term (upRen_term_term (fun k => k)) P) (ren_term (fun k => k) hz) (ren_term (fun k => k) hs)))
     by (constructor; [exact (proj2 NS)|constructor; reflexivity]).
   pose proof (Vd_red _ _ _ _ _ _ _ _ (proj1 Hr) Hc R H) as L; pose proof (Vd_subst _ _ _ _ _ _ _ _ _ _ (proj1 Hr) (I : wf (cN U_leaf G)) Hc H1 H) as M.
   assert (e1 : (stp s (ren_term (upRen_term_term (fun k => k)) P) (ren_term (fun k => k) hz) (ren_term (fun k => k) hs))[n..] = tApp (tApp hs n set) (tNatElim s P hz hs n) s).
   { rewrite upid; rewrite (rinstId'_term hz : ren_term (fun k => k) hz = hz), (rinstId'_term hs : ren_term (fun k => k) hs = hs); unfold stp; cbn.
     rewrite !Pred.shf_one; f_equal; f_equal; rewrite renSubst_term; rewrite <- (instId'_term P) at 2; apply ext_term; intros [|k]; reflexivity. }
   destruct (red_inst _ _ _ _ _ R) as [R1].
-  assert (e2 : inst (ext (Some (inst r n, v0)) r) (stp s (ren_term (upRen_term_term (fun k => k)) P) (ren_term (fun k => k) hz) (ren_term (fun k => k) hs)) = inst r (tApp (tApp hs n set) (tNatElim s P hz hs n) s)).
+  assert (e2 : inst (ext (Some (numE (inst r n, v0))) r) (stp s (ren_term (upRen_term_term (fun k => k)) P) (ren_term (fun k => k) hz) (ren_term (fun k => k) hs)) = inst r (tApp (tApp hs n set) (tNatElim s P hz hs n) s)).
   { rewrite <- e1; unfold inst; rewrite substSubst_term; apply ext_term; intros [|k]; reflexivity. }
   rewrite e2 in R1; rewrite e1 in M; rewrite wkE_id in L, R1.
   split; [exact L|split; [exact M|]]; refine (E_exp _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hc R1 _ (proj1 (proj2 M))); reflexivity.

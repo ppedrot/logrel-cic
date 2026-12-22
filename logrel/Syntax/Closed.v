@@ -38,6 +38,11 @@ match t with
 | tBoxElim A P h t =>
   andb (is_closedn n A)
     (andb (is_closedn (S n) P) (andb (is_closedn n h) (is_closedn n t)))
+| tAcc _ A R x => andb (is_closedn n A) (andb (is_closedn n R) (is_closedn n x))
+| tAccIntro _ A R x f => andb (is_closedn n A) (andb (is_closedn n R) (andb (is_closedn n x) (is_closedn n f)))
+| tAccElim _ _ A R P F x p =>
+  andb (is_closedn n A) (andb (is_closedn n R) (andb (is_closedn (S n) P)
+    (andb (is_closedn n F) (andb (is_closedn n x) (is_closedn n p)))))
 end.
 
 Definition closedn n (t : term) := is_true (is_closedn n t).

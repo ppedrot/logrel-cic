@@ -195,6 +195,23 @@ Proof.
 intros * ? [] [] [] []; split; eauto using dredalg_boxElim, dnf, dne, dne_dnf_whne, dredalg_whne.
 Qed.
 
+Lemma isNf_tAcc : forall sA A A₀ R R₀ x x₀, isNf A A₀ -> isNf R R₀ -> isNf x x₀ -> isNf (tAcc sA A R x) (tAcc sA A₀ R₀ x₀).
+Proof.
+intros * [] [] []; split; eauto using dredalg_acc, dnf.
+Qed.
+
+Lemma isNf_tAccIntro : forall sA A R x f f₀, isNf f f₀ -> isNf (tAccIntro sA A R x f) (tAccIntro sA A R x f₀).
+Proof.
+intros * []; split; eauto using dredalg_accIntro, dnf.
+Qed.
+
+Lemma isNf_tAccElim : forall sA s A R P P₀ F F₀ x x₀ p p₀,
+  whne p -> isNf P P₀ -> isNf F F₀ -> isNf x x₀ -> isNf p p₀ ->
+  isNf (tAccElim sA s A R P F x p) (tAccElim sA s A R P₀ F₀ x₀ p₀).
+Proof.
+intros * ? [] [] [] []; split; eauto using dredalg_accElim, dnf, dne, dne_dnf_whne, dredalg_whne.
+Qed.
+
 Lemma isNf_eta_tLambda : forall s t t₀,
   isNf (eta_expand s t) t₀ -> ∑ r₀, isNf t r₀ × ((∑ A, r₀ = tLambda A s t₀) + (eta_expand s r₀ = t₀)).
 Proof.
@@ -226,7 +243,7 @@ repeat match goal with [ H : bigstep _ _ _ |- _ ] => apply bigstep_dredalg in H 
   match goal with [H : [ tRel 0 ⇶* ?v ] |- _] =>
     assert (tRel 0 = v) by eauto using dred_dnf, dnf, dne; subst v
   end.
-  inversion Hnf as [| | | | | | | | | | | | |? Hne]; subst; inversion Hne; subst.
+  inversion Hnf as [| | | | | | | | | | | | | | |? Hne]; subst; inversion Hne; subst.
   assert (dne w₀) by eauto using dne_ren_rev.
   exists w₀; split; [split|]; [|eauto using dnf|right; reflexivity].
   etransitivity; [|tea].
@@ -399,6 +416,25 @@ Lemma eqNf_tBoxElim : forall A A' P P' h h' t t', whne t -> whne t' ->
 Proof.
 intros * ?? [A₀ A₁] [P₀ P₁] [h₀ h₁] [t₀ t₁]; exists (tBoxElim A₀ P₀ h₀ t₀) (tBoxElim A₁ P₁ h₁ t₁);
 eauto using isNf_tBoxElim, eqnf_tBoxElim.
+Qed.
+
+Lemma eqNf_tAcc : forall sA A A' R R' x x', eqNf A A' -> eqNf R R' -> eqNf x x' -> eqNf (tAcc sA A R x) (tAcc sA A' R' x').
+Proof.
+intros * [A₀ A₁] [R₀ R₁] [x₀ x₁]; exists (tAcc sA A₀ R₀ x₀) (tAcc sA A₁ R₁ x₁);
+eauto using isNf_tAcc, eqnf_tAcc.
+Qed.
+
+Lemma eqNf_tAccIntro : forall sA A A' R R' x x' f f', eqNf f f' -> eqNf (tAccIntro sA A R x f) (tAccIntro sA A' R' x' f').
+Proof.
+intros * [f₀ f₁]; exists (tAccIntro sA A R x f₀) (tAccIntro sA A' R' x' f₁);
+eauto using isNf_tAccIntro, eqnf_tAccIntro.
+Qed.
+
+Lemma eqNf_tAccElim : forall sA s A A' R R' P P' F F' x x' p p', whne p -> whne p' ->
+  eqNf P P' -> eqNf F F' -> eqNf x x' -> eqNf p p' -> eqNf (tAccElim sA s A R P F x p) (tAccElim sA s A' R' P' F' x' p').
+Proof.
+intros * ?? [P₀ P₁] [F₀ F₁] [x₀ x₁] [p₀ p₁]; exists (tAccElim sA s A R P₀ F₀ x₀ p₀) (tAccElim sA s A' R' P₁ F₁ x₁ p₁);
+eauto using isNf_tAccElim, eqnf_tAccElim.
 Qed.
 
 Lemma eqNf_refl_l : forall t u, eqNf t u -> eqNf t t.

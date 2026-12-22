@@ -1,7 +1,7 @@
 (* The substitution lemma at work. *)
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Pred.
-From ImpredToy Require Import Codes LR LRTest Subst.
+From ImpredToy Require Import Codes AccRel LR LRTest Subst Irr.
 
 (* x : forall (X : U), X |- x PROP : PROP; its value is a candidate *)
 Theorem app_PROP G (r : env G) t g : okenv r -> VAL G r t _ (PiUX G) g -> STB r t (PiUX G) g ->

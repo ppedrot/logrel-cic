@@ -50,6 +50,9 @@ match t with
 | tBox A => noccurn n A
 | tReturn A t => noccurn n A && noccurn n t
 | tBoxElim A P h t => noccurn n A && noccurn (S n) P && noccurn n h && noccurn n t
+| tAcc _ A R x => noccurn n A && noccurn n R && noccurn n x
+| tAccIntro _ A R x f => noccurn n A && noccurn n R && noccurn n x && noccurn n f
+| tAccElim _ _ A R P F x p => noccurn n A && noccurn n R && noccurn (S n) P && noccurn n F && noccurn n x && noccurn n p
 end.
 
 Lemma noccurn_ren_id : forall n t ρ, (forall m, m <> n -> ρ m = m) -> noccurn n t -> t⟨ρ⟩ = t.
@@ -165,6 +168,9 @@ Fixpoint erase (t : term) := match t with
 | tBox A => tBox (erase A)
 | tReturn A t => tReturn (erase A) (erase t)
 | tBoxElim A P h t => tBoxElim (erase A) (erase P) (erase h) (erase t)
+| tAcc sA A R x => tAcc sA (erase A) (erase R) (erase x)
+| tAccIntro sA A R x f => tAccIntro sA U U U (erase f)
+| tAccElim sA s A R P F x p => tAccElim sA s U U (erase P) (erase F) (erase x) (erase p)
 end.
 
 Definition eqnf t u := erase t = erase u.

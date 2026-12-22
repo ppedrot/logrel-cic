@@ -1,7 +1,7 @@
 (* Closure properties of valid terms, on the way to the fundamental lemma. *)
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Pred.
-From ImpredToy Require Import Codes LR Subst.
+From ImpredToy Require Import Codes AccRel LR Subst Irr.
 Import Pred (cv, cv_sym, cv_trans).
 
 (** * Valid terms, and pairs of convertible valid terms *)
@@ -78,19 +78,6 @@ apply sim_cons; [exact (conj Hd (proj1 H2))|exact Hr].
 Qed.
 
 (** * Anti-reduction *)
-Lemma red_inst G (r : env G) A o A' : red r A o A' -> inhabited ([inst r A ⤳* inst (ext o r) A']).
-Proof.
-induction 1 as [A s t a|f o f' u s H [IH]|s P a b n [[_ [[Hn] _]] _]|s P a b n m v Hn [Hm]]; constructor.
-- replace (inst (ext None r) t[a..]) with ((subst_term (up_term_term (sub r)) t)[(inst r a)..]) by (unfold inst; now asimpl).
-  apply redalg_one_step; constructor.
-- replace (inst (ext o r) (tApp f' (sh o u) s)) with (tApp (inst (ext o r) f') (inst r u) s); [now apply (redalg_app (s := s) (u := inst r u))|].
-  destruct o; [|reflexivity]; cbn; f_equal; unfold inst; rewrite renSubst_term; now apply ext_term.
-- etransitivity; [exact (redalg_natElim Hn)|]; apply redalg_one_step; constructor.
-- etransitivity; [exact (redalg_natElim Hm)|].
-  replace (inst (ext (Some (m, v)) r) _) with (tApp (tApp (inst r b) m set) (tNatElim s (subst_term (up_term_term (sub r)) P) (inst r a) (inst r b) m) s).
-  + apply redalg_one_step; constructor.
-  + unfold inst, stp; cbn; rewrite !renSubst_term; f_equal; f_equal; apply ext_term; intros [|q]; reflexivity.
-Qed.
 Lemma STB_red G (r : env G) t o t' V (c : bcode G V) v : okenv r -> wf c -> red r t o t' -> STB (ext o r) t' c v -> STB r t c v.
 Proof.
 intros Hr Hc Hred [H1 H2]; destruct (red_inst _ _ _ _ _ Hred) as [R1]; split; [exact (E_exp _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hc R1 R1 H1)|].

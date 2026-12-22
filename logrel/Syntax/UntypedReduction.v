@@ -163,6 +163,32 @@ Definition eval_body (eval : bool -> term -> option term)
         Some (tBoxElim A P h t)
       else Some (tBoxElim A P h t)
     else None
+  | tAcc sA A R x =>
+    if deep then
+      let* A := eval true A in
+      let* R := eval true R in
+      let* x := eval true x in
+      Some (tAcc sA A R x)
+    else Some (tAcc sA A R x)
+  | tAccIntro sA A R x f =>
+    if deep then
+      let* f := eval true f in
+      Some (tAccIntro sA A R x f)
+    else Some (tAccIntro sA A R x f)
+  | tAccElim sA s A R P F x t =>
+    let* t := eval false t in
+    if isAccConstructor t then match t with
+    | tAccIntro _ _ _ _ f => eval deep (accRed sA s A R P F x f)
+    | _ => None
+    end else if is_whne t then
+      if deep then
+        let* t := eval true t in
+        let* P := eval true P in
+        let* F := eval true F in
+        let* x := eval true x in
+        Some (tAccElim sA s A R P F x t)
+      else Some (tAccElim sA s A R P F x t)
+    else None
   end.
 
 Fixpoint eval (deep : bool) (t : term) (k : nat) {struct k} : option term :=
@@ -205,6 +231,11 @@ Inductive bigstep : bool -> term -> term -> Set :=
 | bs_boxElim_return : forall A A₀ P h t t₀ r,
   [t ↓ tReturn A₀ t₀] -> [tApp h t₀ prop ↓ r] -> [tBoxElim A P h t ↓ r]
 | bs_boxElim_ne : forall A P h t t₀, [t ↓ t₀] -> whne t₀ -> [tBoxElim A P h t ↓ tBoxElim A P h t₀]
+| bs_acc : forall sA A R x, [tAcc sA A R x ↓ tAcc sA A R x]
+| bs_accIntro : forall sA A R x f, [tAccIntro sA A R x f ↓ tAccIntro sA A R x f]
+| bs_accElim_intro : forall sA s A R P F x p sA₀ A₀ R₀ x₀ f r,
+  [p ↓ tAccIntro sA₀ A₀ R₀ x₀ f] -> [accRed sA s A R P F x f ↓ r] -> [tAccElim sA s A R P F x p ↓ r]
+| bs_accElim_ne : forall sA s A R P F x p p₀, [p ↓ p₀] -> whne p₀ -> [tAccElim sA s A R P F x p ↓ tAccElim sA s A R P F x p₀]
 
 | dbs_rel : forall n, [tRel n ⇊ tRel n]
 | dbs_sort : forall s, [tSort s ⇊ tSort s]
@@ -240,6 +271,12 @@ Inductive bigstep : bool -> term -> term -> Set :=
   [t ↓ tReturn A₀ t₀] -> [tApp h t₀ prop ⇊ r] -> [tBoxElim A P h t ⇊ r]
 | dbs_boxElim_ne : forall A A₀ P P₀ h h₀ t n t₀, [t ↓ n] -> whne n ->
   [A ⇊ A₀] -> [P ⇊ P₀] -> [h ⇊ h₀] -> [n ⇊ t₀] -> [tBoxElim A P h t ⇊ tBoxElim A₀ P₀ h₀ t₀]
+| dbs_acc : forall sA A A₀ R R₀ x x₀, [A ⇊ A₀] -> [R ⇊ R₀] -> [x ⇊ x₀] -> [tAcc sA A R x ⇊ tAcc sA A₀ R₀ x₀]
+| dbs_accIntro : forall sA A R x f f₀, [f ⇊ f₀] -> [tAccIntro sA A R x f ⇊ tAccIntro sA A R x f₀]
+| dbs_accElim_intro : forall sA s A R P F x p sA₀ A₀ R₀ x₀ f r,
+  [p ↓ tAccIntro sA₀ A₀ R₀ x₀ f] -> [accRed sA s A R P F x f ⇊ r] -> [tAccElim sA s A R P F x p ⇊ r]
+| dbs_accElim_ne : forall sA s A R P P₀ F F₀ x x₀ p n p₀, [p ↓ n] -> whne n ->
+  [P ⇊ P₀] -> [F ⇊ F₀] -> [x ⇊ x₀] -> [n ⇊ p₀] -> [tAccElim sA s A R P F x p ⇊ tAccElim sA s A R P₀ F₀ x₀ p₀]
 where "[ t ↓ u ]" := (bigstep false t u)
 and "[ t ⇊ u ]" := (bigstep true t u)
 .
@@ -288,6 +325,10 @@ Qed.
   caseconstr isPairConstructor t
 | H : context [isBoxConstructor ?t] |- _ =>
   caseconstr isBoxConstructor t
+| H : context [isAccConstructor ?t] |- _ =>
+  caseconstr isAccConstructor t
+| |- context [isAccConstructor ?t] =>
+  caseconstr isAccConstructor t
 | |- context [isLambda ?s ?t] =>
   caseconstr (isLambda s) t
 | |- context [isNatConstructor ?t] =>
@@ -353,6 +394,14 @@ all: try now (
   destruct deep; [|congruence].
   repeat expandopt.
   repeat (erewrite IHk; [|Lia.lia|tea]); cbn; congruence.
++ repeat expandopt.
+  erewrite IHk; [|Lia.lia|tea]; cbn [bindopt].
+  caseval.
+  - now eauto.
+  - casenf; [|discriminate].
+    destruct deep; [|congruence].
+    repeat expandopt.
+    repeat (erewrite IHk; [|Lia.lia|tea]); cbn; congruence.
 + repeat expandopt.
   erewrite IHk; [|Lia.lia|tea]; cbn [bindopt].
   caseval.
@@ -619,6 +668,11 @@ Inductive OneRedAlg {deep : bool} : term -> term -> Type :=
 | boxElimSubst {A P h t t'} :
   OneRedAlg (deep := false) t t' ->
   [ tBoxElim A P h t ⤳ tBoxElim A P h t' ]
+| accElimIntro {sA s A R P F x sA' A' R' x' f} :
+  [ tAccElim sA s A R P F x (tAccIntro sA' A' R' x' f) ⤳ accRed sA s A R P F x f ]
+| accElimSubst {sA s A R P F x p p'} :
+  OneRedAlg (deep := false) p p' ->
+  [ tAccElim sA s A R P F x p ⤳ tAccElim sA s A R P F x p' ]
 
 (* Hereditary normal forms *)
 
@@ -703,6 +757,22 @@ Inductive OneRedAlg {deep : bool} : term -> term -> Type :=
   dne t -> dnf A -> [ P ⤳ P' ] -> [ tBoxElim A P h t ⤳ tBoxElim A P' h t ]
 | boxElimBranch {A P h h' t} : deep ->
   dne t -> dnf A -> dnf P -> [ h ⤳ h' ] -> [ tBoxElim A P h t ⤳ tBoxElim A P h' t ]
+| accDom {sA A A' R x} : deep ->
+  [ A ⤳ A' ] -> [ tAcc sA A R x ⤳ tAcc sA A' R x ]
+| accOrd {sA A R R' x} : deep ->
+  dnf A -> [ R ⤳ R' ] -> [ tAcc sA A R x ⤳ tAcc sA A R' x ]
+| accArg {sA A R x x'} : deep ->
+  dnf A -> dnf R -> [ x ⤳ x' ] -> [ tAcc sA A R x ⤳ tAcc sA A R x' ]
+| accIntroArg {sA A R x f f'} : deep ->
+  [ f ⤳ f' ] -> [ tAccIntro sA A R x f ⤳ tAccIntro sA A R x f' ]
+| accElimHead {sA s A R P F x p p'} : deep ->
+  whne p -> [ p ⤳ p' ] -> [ tAccElim sA s A R P F x p ⤳ tAccElim sA s A R P F x p' ]
+| accElimPred {sA s A R P P' F x p} : deep ->
+  dne p -> [ P ⤳ P' ] -> [ tAccElim sA s A R P F x p ⤳ tAccElim sA s A R P' F x p ]
+| accElimBranch {sA s A R P F F' x p} : deep ->
+  dne p -> dnf P -> [ F ⤳ F' ] -> [ tAccElim sA s A R P F x p ⤳ tAccElim sA s A R P F' x p ]
+| accElimArg {sA s A R P F x x' p} : deep ->
+  dne p -> dnf P -> dnf F -> [ x ⤳ x' ] -> [ tAccElim sA s A R P F x p ⤳ tAccElim sA s A R P F x' p ]
 
 where "[ t ⤳ t' ]" := (OneRedAlg t t') : typing_scope.
 
@@ -980,6 +1050,8 @@ all: try now (econstructor; try apply dnf_ren; try apply dne_ren; try apply whne
 all: try now (econstructor; eauto using dnf_ren, upRen_term_term_inj).
 + replace (t[a..]⟨ρ⟩) with (t⟨upRen_term_term ρ⟩)[a⟨ρ⟩..] by now bsimpl.
   now constructor.
++ change (OneRedAlg (deep := deep) (tAccElim sA s A R P F x (tAccIntro sA' A' R' x' f))⟨ρ⟩ (accRed sA s A R P F x f)⟨ρ⟩).
+  rewrite accRed_ren; constructor.
 Qed.
 
 Lemma oredalg_wk (ρ : nat -> nat) (t u : term) :
@@ -1054,6 +1126,11 @@ intros deep t u ρ Hρ Hr.
 remember t⟨ρ⟩ as t' eqn:Ht.
 remember u⟨ρ⟩ as u' eqn:Hu.
 revert t u ρ Ht Hu Hρ; induction Hr; intros t₀ u₀ ρ Ht Hu Hρ.
+all: try match type of Hu with accRed _ _ _ _ _ _ _ _ = _ =>
+  destruct t₀ as [| | | | | | | | | | | | | | | | | | | | | | |? ? ? ? ? ? ? q]; cbn in Ht; try discriminate Ht;
+  destruct q; try discriminate Ht; injection Ht; intros; subst;
+  rewrite <- accRed_ren in Hu; apply ren_inj_inv in Hu; [|exact Hρ]; subst; constructor
+end.
 all: repeat match goal with H : ?l = ?t⟨?ρ⟩ |- _ =>
 (*   lazymatch l with qTotal _ _ _ _ => fail | _ => idtac end; *)
   destruct t; cbn in *; try discriminate; [idtac];
@@ -1142,6 +1219,25 @@ Ltac unren t := lazymatch t with
   let a := unren a in
   let b := unren b in
   constr:(tPair A B a b)
+| tAcc ?sA ?A ?R ?x =>
+  let A := unren A in
+  let R := unren R in
+  let x := unren x in
+  constr:(tAcc sA A R x)
+| tAccIntro ?sA ?A ?R ?x ?f =>
+  let A := unren A in
+  let R := unren R in
+  let x := unren x in
+  let f := unren f in
+  constr:(tAccIntro sA A R x f)
+| tAccElim ?sA ?s ?A ?R ?P ?F ?x ?p =>
+  let A := unren A in
+  let R := unren R in
+  let P := unren P in
+  let F := unren F in
+  let x := unren x in
+  let p := unren p in
+  constr:(tAccElim sA s A R P F x p)
 | _ => t
 end.
 
@@ -1163,6 +1259,7 @@ all: let t := lazymatch goal with |- ∑ n, ?t = _ => t end in
      try (let t := unren t in now eexists t).
 + assert (Hrw : forall t u, t⟨upRen_term_term ρ⟩[(u⟨ρ⟩)..] = (t[u..])⟨ρ⟩) by now asimpl.
   rewrite Hrw; now eexists.
++ eexists; symmetry; apply accRed_ren.
 Qed.
 
 Lemma dredalg_ren_adj : forall deep t u ρ, ren_inj ρ -> @RedClosureAlg deep t⟨ρ⟩ u -> ∑ u', u = u'⟨ρ⟩.
@@ -1244,6 +1341,12 @@ Proof.
 Qed.
 
 Lemma redalg_boxElim {A P h t t'} : [t ⤳* t'] -> [tBoxElim A P h t ⤳* tBoxElim A P h t'].
+Proof.
+  induction 1; [reflexivity|].
+  econstructor; tea; now constructor.
+Qed.
+
+Lemma redalg_accElim {sA s A R P F x t t'} : [t ⤳* t'] -> [tAccElim sA s A R P F x t ⤳* tAccElim sA s A R P F x t'].
 Proof.
   induction 1; [reflexivity|].
   econstructor; tea; now constructor.
@@ -1542,6 +1645,39 @@ transitivity (tBoxElim A P h t₀);
     constructor; eauto.
 Qed.
 
+Lemma dredalg_acc : forall sA A A₀ R R₀ x x₀,
+  [A ⇶* A₀] -> dnf A₀ -> [R ⇶* R₀] -> dnf R₀ -> [x ⇶* x₀] ->
+  [tAcc sA A R x ⇶* tAcc sA A₀ R₀ x₀].
+Proof.
+intros sA A A₀ R R₀ x x₀ HRA HA HRR HR HRx.
+transitivity (tAcc sA A₀ R x); [|transitivity (tAcc sA A₀ R₀ x)].
+- clear - HRA; induction HRA; [constructor|econstructor; [|now eauto]; now constructor].
+- clear - HA HRR; induction HRR; [constructor|econstructor; [|now eauto]; now constructor].
+- clear - HA HR HRx; induction HRx; [constructor|econstructor; [|now eauto]; now constructor].
+Qed.
+
+Lemma dredalg_accIntro : forall sA A R x f f₀, [f ⇶* f₀] -> [tAccIntro sA A R x f ⇶* tAccIntro sA A R x f₀].
+Proof.
+intros * HR; induction HR; [constructor|econstructor; [|tea]; now constructor].
+Qed.
+
+Lemma dredalg_accElim : forall sA s A R P P₀ F F₀ x x₀ p p₀,
+  whne p -> [p ⇶* p₀] -> dne p₀ ->
+  [P ⇶* P₀] -> dnf P₀ -> [F ⇶* F₀] -> dnf F₀ -> [x ⇶* x₀] ->
+  [tAccElim sA s A R P F x p ⇶* tAccElim sA s A R P₀ F₀ x₀ p₀].
+Proof.
+intros sA s A R P P₀ F F₀ x x₀ p p₀ Hp HRp Hne HRP HP HRF HF HRx.
+transitivity (tAccElim sA s A R P F x p₀);
+  [|transitivity (tAccElim sA s A R P₀ F x p₀);
+    [|transitivity (tAccElim sA s A R P₀ F₀ x p₀)]].
+- clear - HRp Hp; induction HRp; [constructor|].
+  assert (whne t') by now eapply dred_whne.
+  econstructor; [|now eauto]; now constructor.
+- clear - HRP Hne; induction HRP; [constructor|econstructor; [|now eauto]; constructor; eauto].
+- clear - HRF Hne HP; induction HRF; [constructor|econstructor; [|now eauto]; constructor; eauto].
+- clear - HRx Hne HP HF; induction HRx; [constructor|econstructor; [|now eauto]; constructor; eauto].
+Qed.
+
 (** Step-indexed normalization coincides with reduction *)
 
 Lemma dred_bigstep : forall deep t u r, OneRedAlg (deep := deep) t u ->
@@ -1596,7 +1732,7 @@ Lemma bigstep_dredalg : forall deep t r, bigstep deep t r -> RedClosureAlg (deep
 Proof.
 induction 1; eauto using @RedClosureAlg, @OneRedAlg, gred_trans, gred_red,
   redalg_app, redalg_natElim, redalg_natEmpty, redalg_fst, redalg_snd, redalg_idElim,
-  redalg_boxElim,
+  redalg_boxElim, redalg_accElim, dredalg_acc, dredalg_accIntro,
   dredalg_prod, dredalg_lambda, dredalg_app, dredalg_succ,
   dredalg_sig, dredalg_pair, dredalg_fst, dredalg_snd, dredalg_id, dredalg_refl, dredalg_box, dredalg_return,
   bigstep_dnf, bigstep_whne_dne.
@@ -1610,6 +1746,8 @@ induction 1; eauto using @RedClosureAlg, @OneRedAlg, gred_trans, gred_red,
   eauto using gred_red, bigstep_dnf, bigstep_whne_dne, redalg_idElim.
 + etransitivity; [|apply dredalg_boxElim; eauto using bigstep_dnf, bigstep_whne_dne].
   eauto using gred_red, bigstep_dnf, bigstep_whne_dne, redalg_boxElim.
++ etransitivity; [|apply dredalg_accElim; eauto using bigstep_dnf, bigstep_whne_dne].
+  eauto using gred_red, bigstep_dnf, bigstep_whne_dne, redalg_accElim.
 Qed.
 
 Lemma eval_dredalg : forall k deep t r, eval deep t k = Some r -> RedClosureAlg (deep := deep) t r.

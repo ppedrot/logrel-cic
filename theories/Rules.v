@@ -1,7 +1,7 @@
 (* Semantic rules: application, eta, universes. *)
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Pred.
-From ImpredToy Require Import Codes LR Subst Valid Sem.
+From ImpredToy Require Import Codes AccRel LR Subst Irr Valid Sem.
 Import Pred (cv, cv_sym, cv_trans).
 
 (** * Propositions have no values: moving between a product and its collapse *)

@@ -1,7 +1,7 @@
 (* Semantic rules: the empty type, at both sorts, and its eliminator into both sorts. *)
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Pred.
-From ImpredToy Require Import Codes LR Subst Valid Sem Rules Nat.
+From ImpredToy Require Import Codes AccRel LR Subst Irr Valid Sem Rules Nat.
 Import Pred (cv, cv_sym, cv_trans).
 
 Definition caE {Γ} : cfam Γ := fun G _ _ => mkCd (cE G).

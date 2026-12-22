@@ -129,6 +129,35 @@ Qed.
 Lemma elimBoxHypTy_cod A P a : P[tReturn A⟨↑⟩ (tRel 0)]⇑[a..] = P[(tReturn A a)..].
 Proof. now asimpl. Qed.
 
+(** Accessibility. In all these, [A : sA] is the domain and [R : A -> A -> PROP] the order *)
+Notation accRel sA R y x := (tApp (tApp R y sA) x sA) (only parsing).
+Definition accRelTy sA A := tProd A sA (tProd A⟨↑⟩ sA PROP).
+(** Type of the argument of [tAccIntro sA A R x] *)
+Definition accInvTy sA A R x :=
+  tProd A sA (tProd (accRel sA R⟨↑⟩ (tRel 0) x⟨↑⟩) prop (tAcc sA A⟨↑⟩⟨↑⟩ R⟨↑⟩⟨↑⟩ (tRel 1))).
+(** Type of the recursive calls at [x], for the motive [P] *)
+Definition accIhTy sA A R P x :=
+  tProd A sA (tProd (accRel sA R⟨↑⟩ (tRel 0) x⟨↑⟩) prop P⟨↑⟩).
+(** Type of the branch of [tAccElim sA s A R P] *)
+Definition elimAccHypTy sA s A R P :=
+  tProd A sA (tProd (accInvTy sA A⟨↑⟩ R⟨↑⟩ (tRel 0)) prop
+    (tProd (accIhTy sA A⟨↑⟩⟨↑⟩ R⟨↑⟩⟨↑⟩ P⟨upRen_term_term ↑⟩⟨upRen_term_term ↑⟩ (tRel 1)) s P⟨↑⟩⟨↑⟩)).
+(** The recursive calls, and the reduct of [tAccElim sA s A R P F x (tAccIntro _ _ _ _ f)] *)
+Definition accIh sA s A R P F x f :=
+  tLambda A sA (tLambda (accRel sA R⟨↑⟩ (tRel 0) x⟨↑⟩) prop
+    (tAccElim sA s A⟨↑⟩⟨↑⟩ R⟨↑⟩⟨↑⟩ P⟨upRen_term_term ↑⟩⟨upRen_term_term ↑⟩ F⟨↑⟩⟨↑⟩ (tRel 1)
+      (tApp (tApp f⟨↑⟩⟨↑⟩ (tRel 1) sA) (tRel 0) prop))).
+Definition accRed sA s A R P F x f := tApp (tApp (tApp F x sA) f prop) (accIh sA s A R P F x f) s.
+
+Lemma accRed_ren sA s A R P F x f ρ :
+  (accRed sA s A R P F x f)⟨ρ⟩ = accRed sA s A⟨ρ⟩ R⟨ρ⟩ P⟨upRen_term_term ρ⟩ F⟨ρ⟩ x⟨ρ⟩ f⟨ρ⟩.
+Proof.
+assert (E : forall t ρ, t⟨ρ⟩⟨↑⟩ = t⟨↑⟩⟨upRen_term_term ρ⟩) by (intros; cbn; rewrite !renRen_term; now apply extRen_term).
+assert (E' : forall t ρ, t⟨upRen_term_term ρ⟩⟨upRen_term_term ↑⟩ = t⟨upRen_term_term ↑⟩⟨upRen_term_term (upRen_term_term ρ)⟩)
+  by (intros; cbn; rewrite !renRen_term; apply extRen_term; now intros [|]).
+unfold accRed, accIh; rewrite (E' P ρ), (E' _ (upRen_term_term ρ)), !(fun t => E t ρ), !(fun t => E t (upRen_term_term ρ)); reflexivity.
+Qed.
+
 Definition ren_inj (ρ : nat -> nat) := forall m n, ρ m = ρ n -> m = n.
 
 Lemma shift_inj : ren_inj ↑.

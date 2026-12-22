@@ -1,7 +1,7 @@
 (* Semantic judgements, and the rules for products. *)
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Pred.
-From ImpredToy Require Import Codes LR Subst Valid.
+From ImpredToy Require Import Codes AccRel LR Subst Irr Valid.
 Import Pred (cv, cv_sym, cv_trans).
 
 (** * Valid environments *)

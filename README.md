@@ -17,9 +17,13 @@ generated `allfv` lemmas for binders of two variables.
 
 - `logrel/`: the syntax, reduction and normal forms of `logrel-quote`, under the
   logical name `LogRel`. Copy of the 18 files needed, from commit `c49ed15` (branch
-  `hack-impred`); see `logrel/LICENSE` (MIT). One change: `tNatElim` and
-  `elimSuccHypTy` take the sort of the motive as first argument, as the successor
-  rule applies the step to a recursive call, and applications carry a sort.
+  `hack-impred`); see `logrel/LICENSE` (MIT). Two changes:
+  - `tNatElim` and `elimSuccHypTy` take the sort of the motive as first argument, as
+    the successor rule applies the step to a recursive call, and applications carry a sort.
+  - Accessibility: `tAcc sA A R x`, `tAccIntro sA A R x f` and
+    `tAccElim sA s A R P F x p`, with their types and reduct (`accInvTy`, `elimAccHypTy`,
+    `accRed`) in `Extra.v`. Equality of normal forms ignores the annotations `A`, `R` and
+    `x` of `tAccIntro`, and `A` and `R` of `tAccElim`.
 - `theories/Pred.v`: the model.
   - `LR G r A k s` is an inductive graph: in the environment `r`, the type `A`
     has kind `k` and semantics `s`. Environments give each variable a term and a
@@ -44,26 +48,37 @@ generated `allfv` lemmas for binders of two variables.
   - `El_iff`: decoding small codes into large ones preserves the relations.
   - `PROP_U`, `PiUX_ok`, `PiNT_ok`: `PROP : U`, and products whose codomain has
     no fixed kind.
-- `theories/AccRec.v`: prototype for an accessibility predicate in `PROP`, not used
-  elsewhere, and with a stand-in for its constructor. `accV`: recursion on an
-  accessibility proof, with values in any type; `accV_ok`: this value is valid.
+- `theories/AccRel.v`: the relation of accessibility proofs (`AccC`), an inductive
+  predicate: neutral proofs, or introductions whose arguments are related.
+  - `AccC_eq`: it depends on the type, the order and the index only up to equivalence;
+    `AccRel_cand`: it is a candidate.
+  - `dom`: the domain of the recursion on a proof. It is a proposition with a single
+    constructor, hence can be eliminated into `Type`. `AccC_dom`: it contains all related proofs.
 - `theories/LR.v`: the logical relation over dependent codes. `LR so G r A V c`
   is a graph in `Prop`: the type `A` of sort `so` has code `c`. At sort `prop` a
   product is collapsed to a code without values.
   - `renaming`, `LR_sim`: transport along weakenings, renamings, equivalent codes
     and related environments.
-  - `irr`, `irr_sim`: two codes of the same type are equivalent. `irr_sort` also
-    shows that the sort of a type is unique: `tEmptyElim` does not mention the sort
-    of its motive.
-  - The code of `tEmpty`, at both sorts, is the relation of neutral terms.
-  - `lrPi_free`, `LR_escape`.
+  - The code of `tEmpty`, at both sorts, is the relation of neutral terms; that of
+    `tAcc` is `AccRel`, for the order and the index given by their values.
+  - Reducing `tAccElim` on an introduction binds its argument in the environment,
+    with a candidate which contains it (`accE`). This candidate is not unique, so
+    reduction is only deterministic up to its choice.
+  - `LR_escape`.
 - `theories/LRTest.v`: `PROP_in_U`, `pi_PROP`, `pi_U`, `pi_elim` (a codomain
   defined by large elimination), `U_pred`, `U_not_in_U`.
 - `theories/Subst.v`: the substitution lemma for `LR.v`.
   - `HS`: codes at which a variable may be substituted, hereditarily; `HS_wf`:
     all well-formed codes are such, by induction on the code.
-  - `substitution`, `substitution_VAL`, `substitution_iff`, `application`.
+  - `substitution`, `substitution_VAL`, `application`.
   - `reflect`, `VAL_var`: neutral terms, hence variables, are valid.
+- `theories/Irr.v`: irrelevance.
+  - `irr`, `irr_sim`: two codes of the same type are equivalent. `irr_sort` also
+    shows that the sort of a type is unique: `tEmptyElim` does not mention the sort
+    of its motive.
+  - `SH`, `LR_sh`: the candidates bound by reduction can be shrunk. Two derivations
+    that choose different ones are compared at their intersection.
+  - `lrPi_free`, `substitution_iff`.
 - `theories/SubstTest.v`: `app_PROP` (`x PROP` for `x : forall (X : U), X`),
   `elim_zero`.
 - `theories/Valid.v`: valid terms (`Vd`), pairs of convertible valid terms
@@ -79,9 +94,19 @@ generated `allfv` lemmas for binders of two variables.
     is given by a term, `prd`.
 - `theories/Empty.v`: the same for `tEmpty`, whose eliminator has a motive of any
   sort.
+- `theories/Acc.v`, `theories/AccElim.v`, `theories/AccRules.v`: the same for `tAcc`,
+  a proposition for any type `A`, with a motive of any sort.
+  - `inv_LR`, `br_LR`: codes of the type of the argument of `tAccIntro`, and of the
+    branch of `tAccElim`. `ll_V2`: validity of a `tLambda` in a given environment.
+  - `KA_ex`: every related proof has a correct value for its elimination, by recursion
+    on `dom`. As for `tNatElim`, values are built together with their correctness
+    (`KA`), as the branch is only defined on valid values.
+  - `KB`, `tm_accBeta`: it is also the value of the reduct.
 - `theories/Typing.v`: declarative typing and conversion, with `PROP : U`.
   - Products in `U` need a small domain (`tmProdSet`), those in `PROP` accept any
     type as domain, for instance `U` itself (`tmProdProp`).
+  - `tAcc` has the rules of `Acc` in Rocq: it is in `PROP`, and its eliminator has a
+    motive of any sort. The motive does not depend on the proof.
   - `typing_closed`: well-typed terms are well scoped.
 - `theories/Fund.v`: `fundamental`, the fundamental lemma.
 - `theories/Main.v`: its consequences.
@@ -94,13 +119,14 @@ generated `allfv` lemmas for binders of two variables.
   - `canonicity`: a closed natural number has a numeral as deep normal form.
 - `theories/FundTest.v`: the polymorphic identity on `PROP`, applied to its own
   type; `False` in `PROP` eliminated into `U`; an induction on
-  `tNat` with a motive in `PROP`; a proposition quantifying over `U`.
+  `tNat` with a motive in `PROP`; a proposition quantifying over `U`; an accessibility
+  proof for the empty order on `tNat`, eliminated into `tNat`, and the same for a variable.
 
 ## Limits
 
-- Types covered: `tSort`, `tNat`, `tEmpty`, `tProd`, and neutrals (variables,
-  applications, `tNatElim`, `tEmptyElim`). `Pred.v` does not cover `tEmpty`,
-  nor motives of `tNatElim` in `PROP`.
+- Types covered: `tSort`, `tNat`, `tEmpty`, `tProd`, `tAcc`, and neutrals (variables,
+  applications, `tNatElim`, `tEmptyElim`, `tAccElim`). `Pred.v` does not cover `tEmpty`
+  and `tAcc`, nor motives of `tNatElim` in `PROP`.
 - In `Typing.v`, application and eta have the formation of the product as extra
   premises, unlike in `logrel-quote`. The equivalence with the rules without them
   is not proved.

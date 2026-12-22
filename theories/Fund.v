@@ -1,7 +1,7 @@
 (* The fundamental lemma. *)
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Pred.
-From ImpredToy Require Import Codes LR Subst Valid Sem Rules Nat Empty Typing.
+From ImpredToy Require Import Codes AccRel LR Subst Irr Valid Sem Rules Nat Empty Acc AccElim AccRules Typing.
 Import Pred (cv, cv_sym, cv_trans).
 
 (** * Types *)
@@ -120,6 +120,10 @@ refine (tm_code prop (fun G r Hr => sqr (Pi (fun G r H => proj1 (ty_ok eA G r H)
 intros G r Hr; exact (ty_ok (ty_pi eA (univ_ty eB)) _ _ Hr).
 Defined.
 
+(* accessibility is in PROP, even on a large type *)
+Definition tm_acc {Γ sA A A' R R' x x'} (eA : ETy Γ sA A A') (eR : ETm Γ set R R' (accRelTy sA A)) (ex : ETm Γ sA x x' A) : ETm Γ set (tAcc sA A R x) (tAcc sA A' R' x') (tSort prop).
+Proof. exact (tm_code prop (fun G r Hr => aW eA eR ex Hr) (fun G r Hr => acc_ok eA eR ex Hr)). Defined.
+
 (* numerals *)
 Definition tm_zero Γ : ETm Γ set tZero tZero tNat.
 Proof. refine {| tmc := fun G r _ => mkPt (cN U_leaf G) vZ |}; intros G r Hr; split; [exact (HN _ _ _ Hr)|apply V2_zero]. Defined.
@@ -142,6 +146,8 @@ pose proof (proj1 (ty_ok e _ _ Hr)) as HA; pose proof (Q_rst _ _ _ _ _ _ u (LR_w
 Defined.
 
 (** * Fundamental lemma *)
+(* the common premises of the rules of accessibility *)
+Ltac accr k := match goal with eA : ETy ?G ?sA ?A _, eR : ETm ?G set _ _ (accRelTy ?sA ?A), ex : ETm ?G ?sA _ _ ?A |- _ => k eA eR ex end.
 Theorem fundamental : (forall Γ, [ ⊢ Γ ] -> IdE Γ) * ((forall Γ s A, [ Γ ⊢ A @ s ] -> ETy Γ s A A) * ((forall Γ s t A, [ Γ ⊢ t : A @ s ] -> ETm Γ s t t A) *
   ((forall Γ s A B, [ Γ ⊢ A ≡ B @ s ] -> ETy Γ s A B) * (forall Γ s t u A, [ Γ ⊢ t ≡ u : A @ s ] -> ETm Γ s t u A)))).
 Proof.
@@ -165,6 +171,9 @@ apply (typing_r IdE (fun Γ s A => ETy Γ s A A) (fun Γ s t A => ETm Γ s t t A
 - eapply elim_tm; eassumption.
 - apply tm_empty.
 - eapply empty_elim; eassumption.
+- now apply tm_acc.
+- accr ltac:(fun eA eR ex => match goal with ef : ETm _ prop _ _ (accInvTy _ _ _ _) |- _ => exact (tm_accIntro eA eR ex _ _ _ _ _ _ ef) end).
+- accr ltac:(fun eA eR ex => match goal with eP : ETy (_ ,, _ @ _) _ _ _, eF : ETm _ _ _ _ (elimAccHypTy _ _ _ _ _), ep : ETm _ prop _ _ (tAcc _ _ _ _) |- _ => exact (tm_accElim eA eR ex eP eF ep) end).
 - eapply tm_conv; eassumption.
 - now apply ty_pi.
 - assumption.
@@ -182,6 +191,10 @@ apply (typing_r IdE (fun Γ s A => ETy Γ s A A) (fun Γ s t A => ETm Γ s t t A
 - eapply elim_zero; eassumption.
 - eapply elim_succ; eassumption.
 - eapply empty_elim; eassumption.
+- now apply tm_acc.
+- accr ltac:(fun eA eR ex => match goal with ef : ETm _ prop _ _ (accInvTy _ _ _ _) |- _ => exact (tm_accIntro eA eR ex _ _ _ _ _ _ ef) end).
+- accr ltac:(fun eA eR ex => match goal with eP : ETy (_ ,, _ @ _) _ _ _, eF : ETm _ _ _ _ (elimAccHypTy _ _ _ _ _), ep : ETm _ prop _ _ (tAcc _ _ _ _) |- _ => exact (tm_accElim eA eR ex eP eF ep) end).
+- accr ltac:(fun eA eR ex => match goal with eP : ETy (_ ,, _ @ _) _ _ _, eF : ETm _ _ _ _ (elimAccHypTy _ _ _ _ _), ef : ETm _ prop _ _ (accInvTy _ _ _ _) |- _ => exact (tm_accBeta eA eR ex eP eF ef) end).
 - assumption.
 - eapply tm_conv; eassumption.
 - now apply tm_sym.

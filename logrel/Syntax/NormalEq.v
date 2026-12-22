@@ -148,6 +148,23 @@ Proof.
 unfold eqnf; cbn; now intros -> -> -> ->.
 Qed.
 
+Lemma eqnf_tAcc {sA A A' R R' x x'} : eqnf A A' -> eqnf R R' -> eqnf x x' -> eqnf (tAcc sA A R x) (tAcc sA A' R' x').
+Proof.
+unfold eqnf; cbn; now intros -> -> ->.
+Qed.
+
+Lemma eqnf_tAccIntro {sA A A' R R' x x' f f'} : eqnf f f' -> eqnf (tAccIntro sA A R x f) (tAccIntro sA A' R' x' f').
+Proof.
+unfold eqnf; cbn; now intros ->.
+Qed.
+
+Lemma eqnf_tAccElim {sA s A A' R R' P P' F F' x x' p p'} :
+  eqnf P P' -> eqnf F F' -> eqnf x x' -> eqnf p p' ->
+  eqnf (tAccElim sA s A R P F x p) (tAccElim sA s A' R' P' F' x' p').
+Proof.
+unfold eqnf; cbn; now intros -> -> -> ->.
+Qed.
+
 Lemma Symmetric_eqnf : forall t u, eqnf t u -> eqnf u t.
 Proof.
 intros; now symmetry.

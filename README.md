@@ -70,6 +70,7 @@ generated `allfv` lemmas for binders of two variables.
 - `theories/Empty.v`: the same for `tEmpty`, whose eliminator has a motive of any
   sort.
 - `theories/Typing.v`: declarative typing and conversion, with `PROP : U`.
+  `typing_closed`: well-typed terms are well scoped.
 - `theories/Fund.v`: `fundamental`, the fundamental lemma.
 - `theories/Main.v`: its consequences.
   - `norm_tm`, `norm_ty`: well-typed terms and types have a deep normal form, at
@@ -78,6 +79,7 @@ generated `allfv` lemmas for binders of two variables.
   - `consistency`, `consistency_set`: `forall X : PROP, X` and `forall X : U, X`
     are not inhabited in the empty context. `consistency_empty`: neither is
     `tEmpty s`, at both sorts.
+  - `canonicity`: a closed natural number has a numeral as deep normal form.
 - `theories/FundTest.v`: the polymorphic identity on `PROP`, applied to its own
   type; `False` in `PROP` eliminated into `U`; an induction on
   `tNat` with a motive in `PROP`.

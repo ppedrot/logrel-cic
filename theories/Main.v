@@ -1,4 +1,5 @@
-(* Main results: normalisation, convertibility and consistency, from the fundamental lemma. *)
+(* Main results: normalisation, convertibility, consistency and canonicity, from the fundamental lemma. *)
+From Stdlib Require Import ConstructiveEpsilon.
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Pred.
 From ImpredToy Require Import Codes LR Subst Valid Sem Rules Nat Empty Typing Fund.
@@ -88,4 +89,31 @@ apply (closed0_whne n); [|exact W].
 assert (Hc : closed0 (tApp (inst r t) b set)) by (assert (C : closedn 0 (inst r t)) by (apply closed_sub; intros m; reflexivity); unfold closed0, closedn, is_true in *; cbn; now rewrite C).
 exact (reds_closed _ _ R Hc).
 Qed.
-Print Assumptions norm_tm. Print Assumptions consistency. Print Assumptions consistency_set. Print Assumptions consistency_empty.
+(** * Canonicity *)
+(* evaluation is a function, so that normal forms can be extracted from their mere existence *)
+Lemma nf_ex t v : inhabited ([t ⇊ v]) -> [t ⇊ v].
+Proof.
+intros H; assert (Hk : exists k, eval true t k <> None) by (destruct H as [H]; destruct (bigstep_eval _ _ _ H) as [k e]; exists k; rewrite e; discriminate).
+apply constructive_indefinite_ground_description_nat in Hk; [|intros k; destruct (eval true t k); [left; discriminate|now right]].
+destruct Hk as [k Hk]; destruct (eval true t k) as [u|] eqn:e; [|now destruct Hk]; apply eval_bigstep in e.
+assert (E : u = v) by (destruct H as [H]; exact (bigstep_det _ _ _ _ e H)); now subst.
+Qed.
+Fixpoint to_nat (v : num) : nat := match v with vZ => 0 | vS v => S (to_nat v) | vN => 0 end.
+(* a closed term related to itself at a numeral is not neutral *)
+Lemma nrel_closed v : forall t, closed0 t -> nrel v t t -> inhabited ([t ⇊ qNat (to_nat v)]).
+Proof.
+assert (K : forall t t' u, [t ⤳* t'] -> [t' ⇊ u] -> [t ⇊ u]).
+{ intros t t' u R H; destruct (isNf_exp _ _ _ R (Build_isNf _ _ (bigstep_dredalg _ _ _ H) (bigstep_dnf _ _ H))); now apply dredalg_bigstep. }
+induction v as [|v IH|]; intros t Ht H; cbn [to_nat qNat].
+- destruct H as [[R] _]; constructor; refine (K _ _ _ R _); constructor.
+- destruct H as (m&m'&[R]&[R']&H); pose proof (Pred.wh_det _ _ _ R R' ltac:(constructor) ltac:(constructor)) as e; injection e; intros; subst m'.
+  destruct (IH m (reds_closed _ _ R Ht) H) as [IH']; constructor; refine (K _ _ _ R _); now constructor.
+- destruct H as [n _ R _ W _ _]; destruct (closed0_whne n (reds_closed _ _ R Ht) W).
+Qed.
+Theorem canonicity t : [ ε ⊢ t : tNat @ set ] -> ∑ n : nat, [t ⇊ qNat n].
+Proof.
+intros H; destruct (Datatypes.fst fundamental _ cNil) as (G&r&Hr&Hn); set (e := Datatypes.fst (Datatypes.snd (Datatypes.snd fundamental)) _ _ _ _ H).
+exists (to_nat (nv e G r)); apply nf_ex; apply nrel_closed; [exact (Datatypes.fst (Datatypes.snd (Datatypes.snd typing_closed)) _ _ _ _ H)|].
+destruct (nv_V2 _ _ e _ _ Hr) as (_&_&_&K); now rewrite (inst_id _ _ _ Hn) in K.
+Qed.
+Print Assumptions norm_tm. Print Assumptions consistency. Print Assumptions consistency_set. Print Assumptions consistency_empty. Print Assumptions canonicity.

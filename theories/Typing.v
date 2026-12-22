@@ -77,3 +77,14 @@ Lemma wf_ctx : (forall Γ, [ ⊢ Γ ] -> [ ⊢ Γ ]) * ((forall Γ s A, [ Γ ⊢
 Proof.
 apply (typing_r (fun Γ => [ ⊢ Γ ]) (fun Γ _ _ => [ ⊢ Γ ]) (fun Γ _ _ _ => [ ⊢ Γ ]) (fun Γ _ _ _ => [ ⊢ Γ ]) (fun Γ _ _ _ _ => [ ⊢ Γ ])); intros; try assumption; now constructor.
 Qed.
+
+(* well-typed terms are well scoped *)
+Lemma in_ctx_length Γ n A s : in_ctx Γ n A s -> n < length Γ.
+Proof. induction 1; cbn; [apply PeanoNat.Nat.lt_0_succ|now apply -> PeanoNat.Nat.succ_lt_mono]. Qed.
+Lemma typing_closed : (forall Γ, [ ⊢ Γ ] -> True) * ((forall Γ s A, [ Γ ⊢ A @ s ] -> closedn (length Γ) A) * ((forall Γ s t A, [ Γ ⊢ t : A @ s ] -> closedn (length Γ) t) *
+  ((forall Γ s A B, [ Γ ⊢ A ≡ B @ s ] -> True) * (forall Γ s t u A, [ Γ ⊢ t ≡ u : A @ s ] -> True)))).
+Proof.
+apply (typing_r (fun Γ => True) (fun Γ _ A => closedn (length Γ) A) (fun Γ _ t _ => closedn (length Γ) t) (fun _ _ _ _ => True) (fun _ _ _ _ _ => True)); intros; try exact I;
+  unfold closedn, is_true in *; cbn in *; rewrite ?Bool.andb_true_iff; repeat split; try assumption.
+eapply PeanoNat.Nat.ltb_lt, in_ctx_length; eassumption.
+Qed.

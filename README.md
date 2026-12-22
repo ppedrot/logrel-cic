@@ -39,7 +39,10 @@ Needs Rocq 9.0 (tested with 9.0.1) with `rocq-stdlib`, `rocq-equations` and
   product is collapsed to a code without values.
   - `renaming`, `LR_sim`: transport along weakenings, renamings, equivalent codes
     and related environments.
-  - `irr`, `irr_sim`: two codes of the same type are equivalent.
+  - `irr`, `irr_sim`: two codes of the same type are equivalent. `irr_sort` also
+    shows that the sort of a type is unique: `tEmptyElim` does not mention the sort
+    of its motive.
+  - The code of `tEmpty`, at both sorts, is the relation of neutral terms.
   - `lrPi_free`, `LR_escape`.
 - `theories/LRTest.v`: `PROP_in_U`, `pi_PROP`, `pi_U`, `pi_elim` (a codomain
   defined by large elimination), `U_pred`, `U_not_in_U`.
@@ -57,20 +60,23 @@ Needs Rocq 9.0 (tested with 9.0.1) with `rocq-stdlib`, `rocq-equations` and
   values, whose properties are in `Prop`), and one semantic rule per typing rule.
   - The value of `tNatElim` is by recursion on the numeral. The predecessor is
     given by a term, `prd`, as values are total functions.
+- `theories/Empty.v`: the same for `tEmpty`, whose eliminator has a motive of any
+  sort.
 - `theories/Typing.v`: declarative typing and conversion, with `PROP : U`.
 - `theories/Fund.v`: `fundamental`, the fundamental lemma. Consequences:
   - `norm_tm`, `norm_ty`: well-typed terms and types have a deep normal form, at
     both sorts; `conv_tm`, `conv_ty`: convertible ones have equal normal forms, up
     to eta and annotations (`eqNf`).
   - `consistency`, `consistency_set`: `forall X : PROP, X` and `forall X : U, X`
-    are not inhabited in the empty context.
+    are not inhabited in the empty context. `consistency_empty`: neither is
+    `tEmpty s`, at both sorts.
 - `theories/FundTest.v`: the polymorphic identity on `PROP`, applied to its own
-  type.
+  type; `False` in `PROP` eliminated into `U`.
 
 ## Limits
 
-- Types covered: `tSort`, `tNat`, `tProd`, and neutrals (variables,
-  applications, `tNatElim`).
+- Types covered: `tSort`, `tNat`, `tEmpty`, `tProd`, and neutrals (variables,
+  applications, `tNatElim`, `tEmptyElim`). `Pred.v` does not cover `tEmpty`.
 - In `Typing.v`, application and eta have the formation of the product as extra
   premises, unlike in `logrel-quote`. The equivalence with the rules without them
   is not proved.

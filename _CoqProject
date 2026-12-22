@@ -31,6 +31,7 @@ theories/Valid.v
 theories/Sem.v
 theories/Rules.v
 theories/Nat.v
+theories/Empty.v
 theories/Typing.v
 theories/Fund.v
 theories/FundTest.v

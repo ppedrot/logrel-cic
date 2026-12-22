@@ -1,7 +1,7 @@
 (* The fundamental lemma, normalisation and consistency. *)
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Pred.
-From ImpredToy Require Import Codes LR Subst Valid Sem Rules Nat Typing.
+From ImpredToy Require Import Codes LR Subst Valid Sem Rules Nat Empty Typing.
 Import Pred (cv, cv_sym, cv_trans).
 
 (** * Types *)
@@ -97,6 +97,11 @@ Definition tm_prop Γ : ETm Γ set (tSort prop) (tSort prop) (tSort set).
 Proof. refine (tm_code set (fun G r => mkU (cT no_leaf G prop)) _); intros G r Hr; exact (ty_ok (ty_sort Γ prop) _ _ Hr). Defined.
 Definition tm_nat Γ : ETm Γ set tNat tNat (tSort set).
 Proof. refine (tm_code set (fun G r => mkU (cN no_leaf G)) _); intros G r Hr; exact (ty_ok (ty_nat Γ) _ _ Hr). Defined.
+Definition tm_empty Γ s : ETm Γ set (tEmpty s) (tEmpty s) (tSort s).
+Proof.
+refine (tm_code s (fun G r => match s return uV s G with set => mkU (cS no_leaf G (@N0 G)) | prop => @N0 G end) _).
+intros G r Hr; pose proof (ty_ok (ty_empty Γ s) _ _ Hr) as H; destruct s; exact H.
+Defined.
 (* impredicativity: at sort PROP the domain is arbitrary, and the code is the relation of the product *)
 Definition tm_prod {Γ sA sB A C B D} (eA : ETm Γ set A C (tSort sA)) (eB : ETm (Γ ,, A @ sA) set B D (tSort sB)) : ETm Γ set (tProd A sA B) (tProd C sA D) (tSort sB).
 Proof.
@@ -137,6 +142,7 @@ apply (typing_r IdE (fun Γ s A => ETy Γ s A A) (fun Γ s t A => ETm Γ s t t A
 - now apply id_cons.
 - apply ty_sort.
 - apply ty_nat.
+- apply ty_empty.
 - now apply ty_pi.
 - now apply univ_ty.
 - now apply tm_var.
@@ -148,6 +154,8 @@ apply (typing_r IdE (fun Γ s A => ETy Γ s A A) (fun Γ s t A => ETm Γ s t t A
 - apply tm_zero.
 - now apply tm_succ.
 - eapply elim_tm; eassumption.
+- apply tm_empty.
+- eapply empty_elim; eassumption.
 - eapply tm_conv; eassumption.
 - now apply ty_pi.
 - assumption.
@@ -163,6 +171,7 @@ apply (typing_r IdE (fun Γ s A => ETy Γ s A A) (fun Γ s t A => ETm Γ s t t A
 - eapply elim_tm; eassumption.
 - eapply elim_zero; eassumption.
 - eapply elim_succ; eassumption.
+- eapply empty_elim; eassumption.
 - assumption.
 - eapply tm_conv; eassumption.
 - now apply tm_sym.
@@ -200,6 +209,16 @@ destruct Hc as [[_ Ht] Ha]; exact (closedn_beta _ _ _ Ht Ha).
 Qed.
 Lemma reds_closed t u : [t ⤳* u] -> closed0 t -> closed0 u.
 Proof. induction 1; [auto|intros Hc; eauto using red_closed]. Qed.
+Theorem consistency_empty t s : [ ε ⊢ t : tEmpty s @ s ] -> False.
+Proof.
+intros H; assert (Hb : cv tNat tNat) by (apply Pred.cv_dnf; constructor).
+(* an environment of closed terms *)
+pose (r := (fun _ => Ent tNat (cT U_leaf ε prop) (@N0 ε)) : env ε).
+assert (Hr : VE ε r) by (split; [intros n; exact (conj eq_refl (conj Hb (conj (N0_cand ε) (conj (N0_cand ε) (fun X u t t' => conj (fun k => k) (fun k => k))))))|exact I]).
+destruct (empty_V2 _ _ _ _ (Datatypes.fst (Datatypes.snd (Datatypes.snd fundamental)) _ _ _ _ H) _ _ Hr) as (_&_&K).
+destruct (proj1 K) as [n _ R _ W _ _]; apply (closed0_whne n); [|exact W].
+refine (reds_closed _ _ R _); apply closed_sub; intros m; reflexivity.
+Qed.
 (* falsity, as the product of all propositions *)
 Definition Fls := tProd (tSort prop) set (tRel 0).
 Lemma Fls_ty : [ ε ⊢ Fls : tSort prop @ set ].
@@ -243,4 +262,4 @@ apply (closed0_whne n); [|exact W].
 assert (Hc : closed0 (tApp (inst r t) b set)) by (assert (C : closedn 0 (inst r t)) by (apply closed_sub; intros m; reflexivity); unfold closed0, closedn, is_true in *; cbn; now rewrite C).
 exact (reds_closed _ _ R Hc).
 Qed.
-Print Assumptions fundamental. Print Assumptions norm_tm. Print Assumptions consistency. Print Assumptions consistency_set.
+Print Assumptions fundamental. Print Assumptions norm_tm. Print Assumptions consistency. Print Assumptions consistency_set. Print Assumptions consistency_empty.

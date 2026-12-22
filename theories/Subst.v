@@ -136,6 +136,7 @@ apply LR_mut.
 - intros; now apply lrProp.
 - intros; now apply lrU.
 - intros; now apply lrNat.
+- intros; now apply lrEmp.
 - intros s' G r F so B G0 w0 Va a Vf f V c HF IHF _ IHB Hs He σ r' Hr Hr' H.
   apply (lrPi s' G r' _ so _ G0 w0 _ a _ f); [now apply IHF| |exact Hs|exact He].
   intros D w b v Hv; apply (IHB D w b v Hv); [apply sim_cons; [exact Hv|now apply sim_rst]|apply sim_cons; [exact Hv|now apply sim_rst]|now apply SUB_cons].
@@ -160,6 +161,12 @@ apply LR_mut.
 - intros G r P a b n V0 c0 V c v Hn HL IH Hc He σ r' Hr Hr' H; left.
   assert (He' : EQ (inst r' (subst_term σ (tNatElim P a b n))) c0 (dv0 c0) c v) by (rewrite (SUB_inst _ _ _ _ _ H); exact He).
   refine (neStk _ _ _ _ _ _ _ c0 _ c v (STB_sub _ _ _ _ _ _ (cN U_leaf G) vN Hr Hr' H I Hn) _ _ He').
+  + replace (subst_term (up_term_term σ) P)[(subst_term σ n)..] with (subst_term σ P[n..]) by now asimpl.
+    now apply IH.
+  + exact (CVS_sub _ _ _ _ _ Hr H Hc).
+- intros s' s G r P n V0 c0 V c v Hn HL IH Hc He σ r' Hr Hr' H; left.
+  assert (He' : EQ (inst r' (subst_term σ (tEmptyElim s P n))) c0 (dv0 c0) c v) by (rewrite (SUB_inst _ _ _ _ _ H); exact He).
+  refine (neEmp s' _ _ _ _ _ _ c0 _ c v (STB_sub _ _ _ _ _ _ (cE G) tt Hr Hr' H (wfE G) Hn) _ _ He').
   + replace (subst_term (up_term_term σ) P)[(subst_term σ n)..] with (subst_term σ P[n..]) by now asimpl.
     now apply IH.
   + exact (CVS_sub _ _ _ _ _ Hr H Hc).

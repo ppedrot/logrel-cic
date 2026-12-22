@@ -1,4 +1,4 @@
-(* An impredicative term: the polymorphic identity on PROP, applied to its own type. *)
+(* Examples. An impredicative term: the polymorphic identity on PROP, applied to its own type. *)
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Import Typing Fund.
 Notation Imp A := (tProd A prop (ren_term shift A)).
@@ -32,3 +32,16 @@ apply tmProd; [exact V|]; refine (tmVar _ _ _ _ _ (in_there _ _ _ _ _ (in_here _
 Qed.
 Theorem self_norm : exists v, inhabited (isNf (tApp (tApp idt IdT set) idt prop) v). Proof. exact (norm_tm _ _ _ _ self_ty). Qed.
 Print Assumptions self_norm.
+
+(* a proof of False in PROP can be eliminated into U: ex falso, at a type which computes *)
+Definition exf := tLambda (tEmpty prop) prop (tEmptyElim prop (tSort set) (tRel 0)).
+Lemma exf_ty : [ ε ⊢ exf : tProd (tEmpty prop) prop (tSort set) @ set ].
+Proof.
+assert (E : forall Γ, [ ⊢ Γ ] -> [ Γ ⊢ tEmpty prop @ prop ]) by (intros; now constructor).
+assert (C : [ ⊢ (ε ,, tEmpty prop @ prop) ]) by (constructor; [constructor|apply E; constructor]).
+apply tmLam; [apply E; constructor|].
+refine (tmEmptyElim _ prop (tSort set) (tRel 0) set _ (tmVar _ _ _ _ C (in_here ε (tEmpty prop) prop))).
+apply tySort; constructor; [exact C|now apply E].
+Qed.
+Theorem exf_norm : exists v, inhabited (isNf exf v). Proof. exact (norm_tm _ _ _ _ exf_ty). Qed.
+Print Assumptions exf_norm.

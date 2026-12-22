@@ -1,15 +1,19 @@
 # Impredicative PROP in a logical relation: toy model
 
 A `Prop`-valued logical relation with an impredicative `PROP` and a predicative
-`U`, on the syntax and weak-head reduction of `logrel-quote`. No axioms.
+`U`, on the syntax and weak-head reduction of `logrel-quote`, of which a copy is
+included. No axioms.
 
 ## Build
 
-Expects a built checkout of `logrel-quote` in `../logrel-quote` (tested with
-commit `c49ed15`, branch `hack-impred`, Rocq 9.0.1). Then run `make`.
+Needs Rocq 9.0 (tested with 9.0.1) with `rocq-stdlib`, `rocq-equations` and
+`rocq-smpl`. Then run `make`.
 
 ## Contents
 
+- `logrel/`: the syntax, reduction and normal forms of `logrel-quote`, under the
+  logical name `LogRel`. Unmodified copy of the 18 files needed, from commit
+  `c49ed15` (branch `hack-impred`); see `logrel/LICENSE` (MIT).
 - `theories/Pred.v`: the model.
   - `LR G r A k s` is an inductive graph: in the environment `r`, the type `A`
     has kind `k` and semantics `s`. Environments give each variable a term and a

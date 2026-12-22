@@ -1,5 +1,24 @@
--Q ../logrel-quote/theories LogRel
+-Q logrel LogRel
 -Q theories ImpredToy
+
+logrel/Utils.v
+logrel/Notations.v
+logrel/AutoSubst/core.v
+logrel/AutoSubst/unscoped.v
+logrel/AutoSubst/Ast.v
+logrel/AutoSubst/Extra.v
+logrel/Syntax/BasicAst.v
+logrel/Syntax/Computation.v
+logrel/Syntax/Context.v
+logrel/Syntax/Closed.v
+logrel/Syntax/Erasure.v
+logrel/Syntax/NormalEq.v
+logrel/Syntax/NormalForms.v
+logrel/Syntax/Weakening.v
+logrel/Syntax/UntypedReduction.v
+logrel/Syntax/Sections.v
+logrel/Syntax/Nf.v
+logrel/Syntax/All.v
 
 theories/Pred.v
 theories/PredTest.v

@@ -1,0 +1,9 @@
+*.vo
+*.vos
+*.vok
+*.glob
+.*.aux
+.*.cache
+.CoqMakefile.d
+CoqMakefile
+CoqMakefile.conf

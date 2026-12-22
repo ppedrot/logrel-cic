@@ -1,0 +1,5 @@
+-Q ../logrel-quote/theories LogRel
+-Q theories ImpredToy
+
+theories/Pred.v
+theories/PredTest.v

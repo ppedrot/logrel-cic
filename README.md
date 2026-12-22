@@ -9,6 +9,10 @@ included. No axioms.
 Needs Rocq 9.0 (tested with 9.0.1) with `rocq-stdlib`, `rocq-equations` and
 `rocq-smpl`. Then run `make`.
 
+`make autosubst` regenerates `logrel/AutoSubst/Ast.v` from the signature `Ast.sig`,
+using `autosubst-ocaml` (>= 1.1). It then applies `Ast.patch`, which fixes the
+generated `allfv` lemmas for binders of two variables.
+
 ## Contents
 
 - `logrel/`: the syntax, reduction and normal forms of `logrel-quote`, under the

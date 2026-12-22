@@ -1,0 +1,74 @@
+--- a/Ast.v
++++ b/Ast.v
+@@ -1912,11 +1912,23 @@
+                 end).
+ Qed.
+ 
++Lemma upAllfvRenL_term_term2 (p : nat -> Prop) (xi : nat -> nat) :
++  forall x,
++      upAllfv_term_term (upAllfv_term_term p) (upRen_term_term (upRen_term_term xi) x) ->
++      upAllfv_term_term (upAllfv_term_term (funcomp p xi)) x.
++Proof.
++   intros x.
++   refine (match x with S n' => fun H => upAllfvRenL_term_term p xi _ H | 0 => fun i => i end).
++Qed.
++
++
+ Fixpoint allfvRenL_term (p_term : nat -> Prop) (xi_term : nat -> nat)
+ (s : term) {struct s} :
+ allfv_term p_term (ren_term xi_term s) ->
+ allfv_term (funcomp p_term xi_term) s :=
+-  match s with
++  match s as s return 
++      allfv_term p_term (ren_term xi_term s) ->
++      allfv_term (funcomp p_term xi_term) s  with
+   | tRel s0 => fun H => H
+   | tSort s0 => fun H => conj I I
+   | tProd s0 s1 s2 =>
+@@ -2166,7 +2178,7 @@
+                             end
+               end)
+            (conj
+-              (allfvImpl_term _ _ (upAllfvRenL_term_term p_term xi_term) s2
++              (allfvImpl_term _ _ (upAllfvRenL_term_term2 p_term xi_term) s2
+                  (allfvRenL_term
+                     (upAllfv_term_term (upAllfv_term_term p_term))
+                     (upRen_term_term (upRen_term_term xi_term)) s2
+@@ -2302,11 +2314,27 @@
+                 end).
+ Qed.
+ 
++Lemma upAllfvRenR_term_term2 (p : nat -> Prop) (xi : nat -> nat) :
++  forall x,
++   upAllfv_term_term (upAllfv_term_term (funcomp p xi)) x ->
++   upAllfv_term_term (upAllfv_term_term p) (upRen_term_term (upRen_term_term xi) x).
++Proof.
++exact (fun x => match x with
++                | S n' => fun H => upAllfvRenR_term_term p xi _ H
++                | O => fun i => i
++                end).
++Qed.
++
++
+ Fixpoint allfvRenR_term (p_term : nat -> Prop) (xi_term : nat -> nat)
+ (s : term) {struct s} :
+ allfv_term (funcomp p_term xi_term) s ->
+ allfv_term p_term (ren_term xi_term s) :=
+-  match s with
++  match s 
++   return 
++allfv_term (funcomp p_term xi_term) s ->
++allfv_term p_term (ren_term xi_term s)
++  with
+   | tRel s0 => fun H => H
+   | tSort s0 => fun H => conj I I
+   | tProd s0 s1 s2 =>
+@@ -2561,7 +2589,7 @@
+            (conj
+               (allfvRenR_term (upAllfv_term_term (upAllfv_term_term p_term))
+                  (upRen_term_term (upRen_term_term xi_term)) s2
+-                 (allfvImpl_term _ _ (upAllfvRenR_term_term p_term xi_term)
++                 (allfvImpl_term _ _ (upAllfvRenR_term_term2 p_term xi_term)
+                     s2
+                     match H with
+                     | conj _ H =>

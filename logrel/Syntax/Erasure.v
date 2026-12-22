@@ -38,7 +38,7 @@ match t with
 | tLambda A s t => (noccurn n A) && (noccurn (S n) t)
 | tApp t u s => noccurn n t && noccurn n u
 | tSucc t => noccurn n t
-| tNatElim P hz hs t => noccurn (S n) P && noccurn n hz && noccurn n hs && noccurn n t
+| tNatElim s P hz hs t => noccurn (S n) P && noccurn n hz && noccurn n hs && noccurn n t
 | tEmptyElim _ P t => noccurn (S n) P && noccurn n t
 | tSig A B => (noccurn n A) && (noccurn (S n) B)
 | tPair A B a b => noccurn n A && noccurn (S n) B && noccurn n a && noccurn n b
@@ -148,7 +148,7 @@ Fixpoint erase (t : term) := match t with
   end
 | tApp t u s => tApp (erase t) (erase u) s
 | tSucc t => tSucc (erase t)
-| tNatElim P hz hs t => tNatElim (erase P) (erase hz) (erase hs) (erase t)
+| tNatElim s P hz hs t => tNatElim s (erase P) (erase hz) (erase hs) (erase t)
 | tEmptyElim s P t => tEmptyElim s (erase P) (erase t)
 | tPair A B a b =>
   let a := erase a in

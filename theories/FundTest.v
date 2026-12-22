@@ -45,3 +45,39 @@ apply tySort; constructor; [exact C|now apply E].
 Qed.
 Theorem exf_norm : exists v, inhabited (isNf exf v). Proof. exact (norm_tm _ _ _ _ exf_ty). Qed.
 Print Assumptions exf_norm.
+
+(* Induction with a motive in PROP: forall n : N, False -> False, by recursion on n *)
+Definition EE := tProd (tEmpty prop) prop (tEmpty prop).
+Definition ide := tLambda (tEmpty prop) prop (tRel 0).
+Definition ind := tLambda tNat set (tNatElim prop EE ide (tLambda tNat set (tLambda EE prop (tRel 0))) (tRel 0)).
+Lemma EE_ty Γ : [ ⊢ Γ ] -> [ Γ ⊢ EE @ prop ].
+Proof. intros H; assert (E : [ Γ ⊢ tEmpty prop @ prop ]) by (now constructor); apply tyProd; [exact E|constructor; now constructor]. Qed.
+Lemma ide_ty Γ : [ ⊢ Γ ] -> [ Γ ⊢ ide : EE @ prop ].
+Proof.
+intros H; assert (E : [ Γ ⊢ tEmpty prop @ prop ]) by (now constructor); apply tmLam; [exact E|].
+refine (tmVar _ 0 (tEmpty prop) prop _ (in_here Γ (tEmpty prop) prop)); now constructor.
+Qed.
+Lemma ind_ty : [ ε ⊢ ind : tProd tNat set EE @ prop ].
+Proof.
+assert (C : [ ⊢ (ε ,, tNat @ set) ]) by (constructor; [|apply tyNat]; constructor).
+assert (C2 : [ ⊢ (ε ,, tNat @ set ,, tNat @ set) ]) by (constructor; [exact C|now apply tyNat]).
+apply tmLam; [apply tyNat; constructor|].
+refine (tmElim _ prop EE ide _ (tRel 0) (EE_ty _ C2) (ide_ty _ C) _ (tmVar _ 0 tNat set C (in_here ε tNat set))).
+apply tmLam; [now apply tyNat|]; apply tmLam; [now apply EE_ty|].
+refine (tmVar _ 0 EE prop _ (in_here _ EE prop)); constructor; [exact C2|now apply EE_ty].
+Qed.
+(* it computes: at 1, it reduces to the identity *)
+Lemma ind_1 : [ ε ⊢ tNatElim prop EE ide (tLambda tNat set (tLambda EE prop (tRel 0))) (tSucc tZero) : EE @ prop ].
+Proof.
+assert (C : [ ⊢ ε ]) by constructor; assert (C1 : [ ⊢ (ε ,, tNat @ set) ]) by (constructor; [exact C|now apply tyNat]).
+refine (tmElim _ prop EE ide _ (tSucc tZero) (EE_ty _ C1) (ide_ty _ C) _ (tmSucc _ _ (tmZero _ C))).
+apply tmLam; [now apply tyNat|]; apply tmLam; [now apply EE_ty|].
+refine (tmVar _ 0 EE prop _ (in_here _ EE prop)); constructor; [exact C1|now apply EE_ty].
+Qed.
+Theorem ind_norm : exists v, inhabited (isNf ind v). Proof. exact (norm_tm _ _ _ _ ind_ty). Qed.
+Theorem ind_1_red : [ tNatElim prop EE ide (tLambda tNat set (tLambda EE prop (tRel 0))) (tSucc tZero) ⤳* ide ].
+Proof.
+etransitivity; [exact (redalg_one_step natElimSucc)|]; etransitivity; [exact (redalg_app (redalg_one_step BRed))|].
+etransitivity; [exact (redalg_one_step BRed)|]; exact (redalg_one_step natElimZero).
+Qed.
+Print Assumptions ind_norm. Print Assumptions ind_1.

@@ -747,9 +747,9 @@ Definition sh (o : option term) (t : term) := match o with None => t | Some _ =>
 Inductive red {G} (r : env G) : term -> option term -> term -> Prop :=
 | rBeta A s t a : red r (tApp (tLambda A s t) a s) None (t[a..])
 | rApp f o f' u s : red r f o f' -> red r (tApp f u s) o (tApp f' (sh o u) s)
-| rZ P a b n : NRS r n -> [inst r n ⤳* tZero] -> red r (tNatElim P a b n) None a
-| rS P a b n m : NRS r n -> [inst r n ⤳* tSucc m] -> red r (tNatElim P a b n) (Some m)
-    (tApp (tApp (shf b) (tRel 0) set) (tNatElim (ren_term (upRen_term_term shift) P) (shf a) (shf b) (tRel 0)) set).
+| rZ P a b n : NRS r n -> [inst r n ⤳* tZero] -> red r (tNatElim set P a b n) None a
+| rS P a b n m : NRS r n -> [inst r n ⤳* tSucc m] -> red r (tNatElim set P a b n) (Some m)
+    (tApp (tApp (shf b) (tRel 0) set) (tNatElim set (ren_term (upRen_term_term shift) P) (shf a) (shf b) (tRel 0)) set).
 Lemma red_det G (r : env G) A o A' : red r A o A' -> forall o' A'', red r A o' A'' -> o = o' /\ A' = A''.
 Proof.
 induction 1; intros o' A'' H'; inversion H'; subst; try (split; reflexivity).
@@ -774,7 +774,7 @@ induction 1 as [A s t a|f o f' u s H [IH]|P a b n Hn H|P a b n m Hn H]; construc
   destruct o; [|reflexivity]; cbn; f_equal; unfold inst; rewrite renSubst_term; now apply ext_term.
 - etransitivity; [exact (redalg_natElim H)|]; apply redalg_one_step; constructor.
 - etransitivity; [exact (redalg_natElim H)|].
-  replace (inst (ext (Some m) r) _) with (tApp (tApp (inst r b) m set) (tNatElim (subst_term (up_term_term (sub r)) P) (inst r a) (inst r b) m) set).
+  replace (inst (ext (Some m) r) _) with (tApp (tApp (inst r b) m set) (tNatElim set (subst_term (up_term_term (sub r)) P) (inst r a) (inst r b) m) set).
   + apply redalg_one_step; constructor.
   + unfold inst; cbn; rewrite !renSubst_term; f_equal; f_equal; apply ext_term; intros [|q]; reflexivity.
 Qed.
@@ -809,8 +809,8 @@ intros Hr Hr' H; induction 1 as [A s t a|f o f' u s Hf (o'&IH1&IH2)|P a b n Hn K
   destruct (natr_Z _ _ (STB_rel _ _ w x r r' n Hr H Hn) (R_red _ _ w _ tZero K)) as [L]; constructor; [now apply (NRS_ren _ _ w x r)|exact L].
 - destruct (natr_S _ _ _ (STB_rel _ _ w x r r' n Hr H Hn) (R_red _ _ w _ (tSucc m) K)) as (m'&[L]&Hm).
   exists (Some m'); split; [now constructor|]; cbn [shr].
-  replace (ren_term (upRen_term_term x) (tApp (tApp (shf b) (tRel 0) set) (tNatElim (ren_term (upRen_term_term shift) P) (shf a) (shf b) (tRel 0)) set))
-  with (tApp (tApp (shf (ren_term x b)) (tRel 0) set) (tNatElim (ren_term (upRen_term_term shift) (ren_term (upRen_term_term x) P)) (shf (ren_term x a)) (shf (ren_term x b)) (tRel 0)) set).
+  replace (ren_term (upRen_term_term x) (tApp (tApp (shf b) (tRel 0) set) (tNatElim set (ren_term (upRen_term_term shift) P) (shf a) (shf b) (tRel 0)) set))
+  with (tApp (tApp (shf (ren_term x b)) (tRel 0) set) (tNatElim set (ren_term (upRen_term_term shift) (ren_term (upRen_term_term x) P)) (shf (ren_term x a)) (shf (ren_term x b)) (tRel 0)) set).
   + constructor; [now apply (NRS_ren _ _ w x r)|exact L].
   + cbn; now rewrite !shf_ren, shf_up_ren.
 Qed.
@@ -878,8 +878,8 @@ with NE : forall G, env G -> term -> forall k, sem k G -> val G k -> Prop :=
 | neVar G r n k s v : eqs (es (r n)) (ev (r n)) k s v -> NE G r (tRel n) k s v
 | neApp G r n u so k k' (s : sem (kA so k k') G) f v s' v' : NE G r n (kA so k k') s f -> VAL G r u k (dm s) v -> STB r u (dm s) v ->
     eqs (cd s G idw (inst r u) v) (f G idw (inst r u) v) k' s' v' -> NE G r (tApp n u so) k' s' v'
-| neStk G r P a b n m k (s : sem k G) k' s' v' : NRS r n -> [inst r n ⤳* m] -> whne m -> LR G r P[n..] k s -> CVS r (tNatElim P a b n) ->
-    eqs s (dv k G) k' s' v' -> NE G r (tNatElim P a b n) k' s' v'
+| neStk G r P a b n m k (s : sem k G) k' s' v' : NRS r n -> [inst r n ⤳* m] -> whne m -> LR G r P[n..] k s -> CVS r (tNatElim set P a b n) ->
+    eqs s (dv k G) k' s' v' -> NE G r (tNatElim set P a b n) k' s' v'
 with VAL : forall G, env G -> term -> forall k, sem k G -> val G k -> Prop :=
 | vS G r u s v : VAL G r u kS s v
 | vP G r u so s (C : val G (kT so)) : LR G r u kS C -> VAL G r u (kT so) s C
@@ -891,18 +891,18 @@ Scheme LR_i := Induction for LR Sort Prop with NE_i := Induction for NE Sort Pro
 Combined Scheme LR_mut from LR_i, NE_i, VAL_i.
 
 Lemma R_whne D G (w : D ≤ G) t : whne t -> whne (R w t). Proof. intros H; now apply whne_ren_wl. Qed.
-Lemma N0_elim P a b n P' a' b' n' : N0r n n' -> cv (tNatElim P a b n) (tNatElim P' a' b' n') -> N0r (tNatElim P a b n) (tNatElim P' a' b' n').
+Lemma N0_elim s P a b n P' a' b' n' : N0r n n' -> cv (tNatElim s P a b n) (tNatElim s P' a' b' n') -> N0r (tNatElim s P a b n) (tNatElim s P' a' b' n').
 Proof.
-intros [m m' H H' K K' _] Hc; exists (tNatElim P a b m) (tNatElim P' a' b' m');
+intros [m m' H H' K K' _] Hc; exists (tNatElim s P a b m) (tNatElim s P' a' b' m');
   [now apply redalg_natElim|now apply redalg_natElim|now constructor|now constructor|].
 exact (cv_red _ _ _ _ (redalg_natElim H) (redalg_natElim H') Hc).
 Qed.
-Lemma STB_stk G (r : env G) P a b n m k (s : sem k G) : wf s -> NRS r n -> [inst r n ⤳* m] -> whne m -> CVS r (tNatElim P a b n) -> STB r (tNatElim P a b n) s (dv k G).
+Lemma STB_stk G (r : env G) P a b n m k (s : sem k G) : wf s -> NRS r n -> [inst r n ⤳* m] -> whne m -> CVS r (tNatElim set P a b n) -> STB r (tNatElim set P a b n) s (dv k G).
 Proof.
 intros Hs [Hn1 Hn2] Hm Hw [Hc1 Hc2]; split.
 - apply neu; [exact Hs|]; apply N0_elim; [exact (natr_N _ _ _ Hn1 Hm Hw)|exact Hc1].
 - intros D w r' Hr; rewrite dv_rst; apply neu; [now apply (g_wfr (good _))|].
-  apply (N0_elim _ _ _ (R w (inst r n)) _ _ _ (inst r' n)); [exact (natr_N _ _ _ (Hn2 D w r' Hr) (R_red _ _ w _ _ Hm) (R_whne _ _ w _ Hw))|exact (Hc2 D w r' Hr)].
+  apply (N0_elim _ _ _ _ (R w (inst r n)) _ _ _ (inst r' n)); [exact (natr_N _ _ _ (Hn2 D w r' Hr) (R_red _ _ w _ _ Hm) (R_whne _ _ w _ Hw))|exact (Hc2 D w r' Hr)].
 Qed.
 Lemma STB_var G (r : env G) n : okenv r -> STB r (tRel n) (es (r n)) (ev (r n)).
 Proof. intros Hr; split; [apply Hr|]; intros D w r' H; exact (eqp_E _ _ _ _ _ _ _ _ _ (H n)). Qed.
@@ -1087,7 +1087,7 @@ Lemma NE_inv G r t k s v : NE G r t k s v -> match t with
 | tRel n => eqs (es (r n)) (ev (r n)) k s v
 | tApp n u so => exists k0 (s0 : sem (kA so k0 k) G) f v0, NE G r n (kA so k0 k) s0 f /\ VAL G r u k0 (dm s0) v0 /\ STB r u (dm s0) v0 /\
     eqs (cd s0 G idw (inst r u) v0) (f G idw (inst r u) v0) k s v
-| tNatElim P a b n => exists m k0 (s0 : sem k0 G), inhabited ([inst r n ⤳* m]) /\ inhabited (whne m) /\ LR G r P[n..] k0 s0 /\ eqs s0 (dv k0 G) k s v
+| tNatElim set P a b n => exists m k0 (s0 : sem k0 G), inhabited ([inst r n ⤳* m]) /\ inhabited (whne m) /\ LR G r P[n..] k0 s0 /\ eqs s0 (dv k0 G) k s v
 | _ => False end.
 Proof. destruct 1; [assumption|now exists k, s, f, v|exists m, k, s; auto]. Qed.
 Lemma VAL_inv G r t k s v : VAL G r t k s v -> match k return sem k G -> val G k -> Prop with
@@ -1317,8 +1317,8 @@ induction 1; cbn [shs].
   + now constructor.
   + destruct o; cbn; now rewrite ?shf_sub.
 - constructor; [now apply HN|now rewrite Hi].
-- assert (Eq : subst_term (up_term_term s) (tApp (tApp (shf b) (tRel 0) set) (tNatElim (ren_term (upRen_term_term shift) P) (shf a) (shf b) (tRel 0)) set)
-  = tApp (tApp (shf (subst_term s b)) (tRel 0) set) (tNatElim (ren_term (upRen_term_term shift) (subst_term (up_term_term s) P)) (shf (subst_term s a)) (shf (subst_term s b)) (tRel 0)) set).
+- assert (Eq : subst_term (up_term_term s) (tApp (tApp (shf b) (tRel 0) set) (tNatElim set (ren_term (upRen_term_term shift) P) (shf a) (shf b) (tRel 0)) set)
+  = tApp (tApp (shf (subst_term s b)) (tRel 0) set) (tNatElim set (ren_term (upRen_term_term shift) (subst_term (up_term_term s) P)) (shf (subst_term s a)) (shf (subst_term s b)) (tRel 0)) set).
   { cbn; now rewrite !shf_sub, shf_up_sub. }
   refine (eq_ind_r (fun t => red r' _ _ t) _ Eq); constructor; [now apply HN|now rewrite Hi].
 Qed.

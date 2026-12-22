@@ -16,8 +16,10 @@ generated `allfv` lemmas for binders of two variables.
 ## Contents
 
 - `logrel/`: the syntax, reduction and normal forms of `logrel-quote`, under the
-  logical name `LogRel`. Unmodified copy of the 18 files needed, from commit
-  `c49ed15` (branch `hack-impred`); see `logrel/LICENSE` (MIT).
+  logical name `LogRel`. Copy of the 18 files needed, from commit `c49ed15` (branch
+  `hack-impred`); see `logrel/LICENSE` (MIT). One change: `tNatElim` and
+  `elimSuccHypTy` take the sort of the motive as first argument, as the successor
+  rule applies the step to a recursive call, and applications carry a sort.
 - `theories/Pred.v`: the model.
   - `LR G r A k s` is an inductive graph: in the environment `r`, the type `A`
     has kind `k` and semantics `s`. Environments give each variable a term and a
@@ -62,6 +64,7 @@ generated `allfv` lemmas for binders of two variables.
 - `theories/Sem.v`, `theories/Rules.v`, `theories/Nat.v`: valid environments
   (`VE`), semantic types and terms (`ETy`, `ETm`: total families of codes and
   values, whose properties are in `Prop`), and one semantic rule per typing rule.
+  - The motive of `tNatElim` has any sort.
   - The value of `tNatElim` is by recursion on the numeral. The predecessor is
     given by a term, `prd`, as values are total functions.
 - `theories/Empty.v`: the same for `tEmpty`, whose eliminator has a motive of any
@@ -75,12 +78,14 @@ generated `allfv` lemmas for binders of two variables.
     are not inhabited in the empty context. `consistency_empty`: neither is
     `tEmpty s`, at both sorts.
 - `theories/FundTest.v`: the polymorphic identity on `PROP`, applied to its own
-  type; `False` in `PROP` eliminated into `U`.
+  type; `False` in `PROP` eliminated into `U`; an induction on
+  `tNat` with a motive in `PROP`.
 
 ## Limits
 
 - Types covered: `tSort`, `tNat`, `tEmpty`, `tProd`, and neutrals (variables,
-  applications, `tNatElim`, `tEmptyElim`). `Pred.v` does not cover `tEmpty`.
+  applications, `tNatElim`, `tEmptyElim`). `Pred.v` does not cover `tEmpty`,
+  nor motives of `tNatElim` in `PROP`.
 - In `Typing.v`, application and eta have the formation of the product as extra
   premises, unlike in `logrel-quote`. The equivalence with the rules without them
   is not proved.

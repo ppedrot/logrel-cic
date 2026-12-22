@@ -421,8 +421,8 @@ Proof. now bsimpl. Qed.
 Lemma wk_arr {A B Γ Δ} (ρ : Δ ≤ Γ) : arr A⟨ρ⟩ B⟨ρ⟩ = (arr A B)⟨ρ⟩.
 Proof. now bsimpl. Qed.
 
-Lemma wk_elimSuccHypTy {P Γ Δ} s A (ρ : Δ ≤ Γ) :
-  elimSuccHypTy P⟨wk_up s A ρ⟩ = (elimSuccHypTy P)⟨ρ⟩.
+Lemma wk_elimSuccHypTy {s' P Γ Δ} s A (ρ : Δ ≤ Γ) :
+  elimSuccHypTy s' P⟨wk_up s A ρ⟩ = (elimSuccHypTy s' P)⟨ρ⟩.
 Proof.
   unfold elimSuccHypTy; cbn; f_equal; now bsimpl.
 Qed.

@@ -16,7 +16,7 @@ Inductive term : Type :=
   | tNat : term
   | tZero : term
   | tSucc : term -> term
-  | tNatElim : term -> term -> term -> term -> term
+  | tNatElim : sort -> term -> term -> term -> term -> term
   | tEmpty : sort -> term
   | tEmptyElim : sort -> term -> term -> term
   | tSig : term -> term -> term
@@ -82,18 +82,20 @@ Proof.
 exact (eq_trans eq_refl (ap (fun x => tSucc x) H0)).
 Qed.
 
-Lemma congr_tNatElim {s0 : term} {s1 : term} {s2 : term} {s3 : term}
-  {t0 : term} {t1 : term} {t2 : term} {t3 : term} (H0 : s0 = t0)
-  (H1 : s1 = t1) (H2 : s2 = t2) (H3 : s3 = t3) :
-  tNatElim s0 s1 s2 s3 = tNatElim t0 t1 t2 t3.
+Lemma congr_tNatElim {s0 : sort} {s1 : term} {s2 : term} {s3 : term}
+  {s4 : term} {t0 : sort} {t1 : term} {t2 : term} {t3 : term} {t4 : term}
+  (H0 : s0 = t0) (H1 : s1 = t1) (H2 : s2 = t2) (H3 : s3 = t3) (H4 : s4 = t4)
+  : tNatElim s0 s1 s2 s3 s4 = tNatElim t0 t1 t2 t3 t4.
 Proof.
 exact (eq_trans
          (eq_trans
             (eq_trans
-               (eq_trans eq_refl (ap (fun x => tNatElim x s1 s2 s3) H0))
-               (ap (fun x => tNatElim t0 x s2 s3) H1))
-            (ap (fun x => tNatElim t0 t1 x s3) H2))
-         (ap (fun x => tNatElim t0 t1 t2 x) H3)).
+               (eq_trans
+                  (eq_trans eq_refl (ap (fun x => tNatElim x s1 s2 s3 s4) H0))
+                  (ap (fun x => tNatElim t0 x s2 s3 s4) H1))
+               (ap (fun x => tNatElim t0 t1 x s3 s4) H2))
+            (ap (fun x => tNatElim t0 t1 t2 x s4) H3))
+         (ap (fun x => tNatElim t0 t1 t2 t3 x) H4)).
 Qed.
 
 Lemma congr_tEmpty {s0 : sort} {t0 : sort} (H0 : s0 = t0) :
@@ -222,9 +224,9 @@ Fixpoint ren_term (xi_term : nat -> nat) (s : term) {struct s} : term :=
   | tNat => tNat
   | tZero => tZero
   | tSucc s0 => tSucc (ren_term xi_term s0)
-  | tNatElim s0 s1 s2 s3 =>
-      tNatElim (ren_term (upRen_term_term xi_term) s0) (ren_term xi_term s1)
-        (ren_term xi_term s2) (ren_term xi_term s3)
+  | tNatElim s0 s1 s2 s3 s4 =>
+      tNatElim s0 (ren_term (upRen_term_term xi_term) s1)
+        (ren_term xi_term s2) (ren_term xi_term s3) (ren_term xi_term s4)
   | tEmpty s0 => tEmpty s0
   | tEmptyElim s0 s1 s2 =>
       tEmptyElim s0 (ren_term (upRen_term_term xi_term) s1)
@@ -271,10 +273,10 @@ term :=
   | tNat => tNat
   | tZero => tZero
   | tSucc s0 => tSucc (subst_term sigma_term s0)
-  | tNatElim s0 s1 s2 s3 =>
-      tNatElim (subst_term (up_term_term sigma_term) s0)
-        (subst_term sigma_term s1) (subst_term sigma_term s2)
-        (subst_term sigma_term s3)
+  | tNatElim s0 s1 s2 s3 s4 =>
+      tNatElim s0 (subst_term (up_term_term sigma_term) s1)
+        (subst_term sigma_term s2) (subst_term sigma_term s3)
+        (subst_term sigma_term s4)
   | tEmpty s0 => tEmpty s0
   | tEmptyElim s0 s1 s2 =>
       tEmptyElim s0 (subst_term (up_term_term sigma_term) s1)
@@ -335,12 +337,12 @@ subst_term sigma_term s = s :=
   | tNat => congr_tNat
   | tZero => congr_tZero
   | tSucc s0 => congr_tSucc (idSubst_term sigma_term Eq_term s0)
-  | tNatElim s0 s1 s2 s3 =>
-      congr_tNatElim
-        (idSubst_term (up_term_term sigma_term) (upId_term_term _ Eq_term) s0)
-        (idSubst_term sigma_term Eq_term s1)
+  | tNatElim s0 s1 s2 s3 s4 =>
+      congr_tNatElim (eq_refl s0)
+        (idSubst_term (up_term_term sigma_term) (upId_term_term _ Eq_term) s1)
         (idSubst_term sigma_term Eq_term s2)
         (idSubst_term sigma_term Eq_term s3)
+        (idSubst_term sigma_term Eq_term s4)
   | tEmpty s0 => congr_tEmpty (eq_refl s0)
   | tEmptyElim s0 s1 s2 =>
       congr_tEmptyElim (eq_refl s0)
@@ -412,13 +414,13 @@ ren_term xi_term s = ren_term zeta_term s :=
   | tNat => congr_tNat
   | tZero => congr_tZero
   | tSucc s0 => congr_tSucc (extRen_term xi_term zeta_term Eq_term s0)
-  | tNatElim s0 s1 s2 s3 =>
-      congr_tNatElim
+  | tNatElim s0 s1 s2 s3 s4 =>
+      congr_tNatElim (eq_refl s0)
         (extRen_term (upRen_term_term xi_term) (upRen_term_term zeta_term)
-           (upExtRen_term_term _ _ Eq_term) s0)
-        (extRen_term xi_term zeta_term Eq_term s1)
+           (upExtRen_term_term _ _ Eq_term) s1)
         (extRen_term xi_term zeta_term Eq_term s2)
         (extRen_term xi_term zeta_term Eq_term s3)
+        (extRen_term xi_term zeta_term Eq_term s4)
   | tEmpty s0 => congr_tEmpty (eq_refl s0)
   | tEmptyElim s0 s1 s2 =>
       congr_tEmptyElim (eq_refl s0)
@@ -496,13 +498,13 @@ subst_term sigma_term s = subst_term tau_term s :=
   | tNat => congr_tNat
   | tZero => congr_tZero
   | tSucc s0 => congr_tSucc (ext_term sigma_term tau_term Eq_term s0)
-  | tNatElim s0 s1 s2 s3 =>
-      congr_tNatElim
+  | tNatElim s0 s1 s2 s3 s4 =>
+      congr_tNatElim (eq_refl s0)
         (ext_term (up_term_term sigma_term) (up_term_term tau_term)
-           (upExt_term_term _ _ Eq_term) s0)
-        (ext_term sigma_term tau_term Eq_term s1)
+           (upExt_term_term _ _ Eq_term) s1)
         (ext_term sigma_term tau_term Eq_term s2)
         (ext_term sigma_term tau_term Eq_term s3)
+        (ext_term sigma_term tau_term Eq_term s4)
   | tEmpty s0 => congr_tEmpty (eq_refl s0)
   | tEmptyElim s0 s1 s2 =>
       congr_tEmptyElim (eq_refl s0)
@@ -584,14 +586,14 @@ Fixpoint compRenRen_term (xi_term : nat -> nat) (zeta_term : nat -> nat)
   | tZero => congr_tZero
   | tSucc s0 =>
       congr_tSucc (compRenRen_term xi_term zeta_term rho_term Eq_term s0)
-  | tNatElim s0 s1 s2 s3 =>
-      congr_tNatElim
+  | tNatElim s0 s1 s2 s3 s4 =>
+      congr_tNatElim (eq_refl s0)
         (compRenRen_term (upRen_term_term xi_term)
            (upRen_term_term zeta_term) (upRen_term_term rho_term)
-           (up_ren_ren _ _ _ Eq_term) s0)
-        (compRenRen_term xi_term zeta_term rho_term Eq_term s1)
+           (up_ren_ren _ _ _ Eq_term) s1)
         (compRenRen_term xi_term zeta_term rho_term Eq_term s2)
         (compRenRen_term xi_term zeta_term rho_term Eq_term s3)
+        (compRenRen_term xi_term zeta_term rho_term Eq_term s4)
   | tEmpty s0 => congr_tEmpty (eq_refl s0)
   | tEmptyElim s0 s1 s2 =>
       congr_tEmptyElim (eq_refl s0)
@@ -687,14 +689,14 @@ subst_term tau_term (ren_term xi_term s) = subst_term theta_term s :=
   | tZero => congr_tZero
   | tSucc s0 =>
       congr_tSucc (compRenSubst_term xi_term tau_term theta_term Eq_term s0)
-  | tNatElim s0 s1 s2 s3 =>
-      congr_tNatElim
+  | tNatElim s0 s1 s2 s3 s4 =>
+      congr_tNatElim (eq_refl s0)
         (compRenSubst_term (upRen_term_term xi_term) (up_term_term tau_term)
            (up_term_term theta_term) (up_ren_subst_term_term _ _ _ Eq_term)
-           s0)
-        (compRenSubst_term xi_term tau_term theta_term Eq_term s1)
+           s1)
         (compRenSubst_term xi_term tau_term theta_term Eq_term s2)
         (compRenSubst_term xi_term tau_term theta_term Eq_term s3)
+        (compRenSubst_term xi_term tau_term theta_term Eq_term s4)
   | tEmpty s0 => congr_tEmpty (eq_refl s0)
   | tEmptyElim s0 s1 s2 =>
       congr_tEmptyElim (eq_refl s0)
@@ -808,14 +810,14 @@ ren_term zeta_term (subst_term sigma_term s) = subst_term theta_term s :=
   | tSucc s0 =>
       congr_tSucc
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s0)
-  | tNatElim s0 s1 s2 s3 =>
-      congr_tNatElim
+  | tNatElim s0 s1 s2 s3 s4 =>
+      congr_tNatElim (eq_refl s0)
         (compSubstRen_term (up_term_term sigma_term)
            (upRen_term_term zeta_term) (up_term_term theta_term)
-           (up_subst_ren_term_term _ _ _ Eq_term) s0)
-        (compSubstRen_term sigma_term zeta_term theta_term Eq_term s1)
+           (up_subst_ren_term_term _ _ _ Eq_term) s1)
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s2)
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s3)
+        (compSubstRen_term sigma_term zeta_term theta_term Eq_term s4)
   | tEmpty s0 => congr_tEmpty (eq_refl s0)
   | tEmptyElim s0 s1 s2 =>
       congr_tEmptyElim (eq_refl s0)
@@ -939,14 +941,14 @@ subst_term tau_term (subst_term sigma_term s) = subst_term theta_term s :=
   | tSucc s0 =>
       congr_tSucc
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s0)
-  | tNatElim s0 s1 s2 s3 =>
-      congr_tNatElim
+  | tNatElim s0 s1 s2 s3 s4 =>
+      congr_tNatElim (eq_refl s0)
         (compSubstSubst_term (up_term_term sigma_term)
            (up_term_term tau_term) (up_term_term theta_term)
-           (up_subst_subst_term_term _ _ _ Eq_term) s0)
-        (compSubstSubst_term sigma_term tau_term theta_term Eq_term s1)
+           (up_subst_subst_term_term _ _ _ Eq_term) s1)
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s2)
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s3)
+        (compSubstSubst_term sigma_term tau_term theta_term Eq_term s4)
   | tEmpty s0 => congr_tEmpty (eq_refl s0)
   | tEmptyElim s0 s1 s2 =>
       congr_tEmptyElim (eq_refl s0)
@@ -1113,13 +1115,13 @@ Fixpoint rinst_inst_term (xi_term : nat -> nat) (sigma_term : nat -> term)
   | tNat => congr_tNat
   | tZero => congr_tZero
   | tSucc s0 => congr_tSucc (rinst_inst_term xi_term sigma_term Eq_term s0)
-  | tNatElim s0 s1 s2 s3 =>
-      congr_tNatElim
+  | tNatElim s0 s1 s2 s3 s4 =>
+      congr_tNatElim (eq_refl s0)
         (rinst_inst_term (upRen_term_term xi_term) (up_term_term sigma_term)
-           (rinstInst_up_term_term _ _ Eq_term) s0)
-        (rinst_inst_term xi_term sigma_term Eq_term s1)
+           (rinstInst_up_term_term _ _ Eq_term) s1)
         (rinst_inst_term xi_term sigma_term Eq_term s2)
         (rinst_inst_term xi_term sigma_term Eq_term s3)
+        (rinst_inst_term xi_term sigma_term Eq_term s4)
   | tEmpty s0 => congr_tEmpty (eq_refl s0)
   | tEmptyElim s0 s1 s2 =>
       congr_tEmptyElim (eq_refl s0)
@@ -1370,10 +1372,11 @@ Fixpoint allfv_term (p_term : nat -> Prop) (s : term) {struct s} : Prop :=
   | tNat => True
   | tZero => True
   | tSucc s0 => and (allfv_term p_term s0) True
-  | tNatElim s0 s1 s2 s3 =>
-      and (allfv_term (upAllfv_term_term p_term) s0)
-        (and (allfv_term p_term s1)
-           (and (allfv_term p_term s2) (and (allfv_term p_term s3) True)))
+  | tNatElim s0 s1 s2 s3 s4 =>
+      and True
+        (and (allfv_term (upAllfv_term_term p_term) s1)
+           (and (allfv_term p_term s2)
+              (and (allfv_term p_term s3) (and (allfv_term p_term s4) True))))
   | tEmpty s0 => and True True
   | tEmptyElim s0 s1 s2 =>
       and True
@@ -1444,13 +1447,14 @@ Fixpoint allfvTriv_term (p_term : nat -> Prop) (H_term : forall x, p_term x)
   | tNat => I
   | tZero => I
   | tSucc s0 => conj (allfvTriv_term p_term H_term s0) I
-  | tNatElim s0 s1 s2 s3 =>
-      conj
-        (allfvTriv_term (upAllfv_term_term p_term)
-           (upAllfvTriv_term_term H_term) s0)
-        (conj (allfvTriv_term p_term H_term s1)
+  | tNatElim s0 s1 s2 s3 s4 =>
+      conj I
+        (conj
+           (allfvTriv_term (upAllfv_term_term p_term)
+              (upAllfvTriv_term_term H_term) s1)
            (conj (allfvTriv_term p_term H_term s2)
-              (conj (allfvTriv_term p_term H_term s3) I)))
+              (conj (allfvTriv_term p_term H_term s3)
+                 (conj (allfvTriv_term p_term H_term s4) I))))
   | tEmpty s0 => conj I I
   | tEmptyElim s0 s1 s2 =>
       conj I
@@ -1583,16 +1587,12 @@ allfv_term p_term s -> allfv_term q_term s :=
            | conj HP _ => HP
            end)
         I
-  | tNatElim s0 s1 s2 s3 =>
+  | tNatElim s0 s1 s2 s3 s4 =>
       fun HP =>
-      conj
-        (allfvImpl_term (upAllfv_term_term p_term) (upAllfv_term_term q_term)
-           (upAllfvImpl_term_term H_term) s0
-           match HP with
-           | conj HP _ => HP
-           end)
+      conj I
         (conj
-           (allfvImpl_term p_term q_term H_term s1
+           (allfvImpl_term (upAllfv_term_term p_term)
+              (upAllfv_term_term q_term) (upAllfvImpl_term_term H_term) s1
               match HP with
               | conj _ HP => match HP with
                              | conj HP _ => HP
@@ -1622,7 +1622,24 @@ allfv_term p_term s -> allfv_term q_term s :=
                             end
                         end
                     end)
-                 I)))
+                 (conj
+                    (allfvImpl_term p_term q_term H_term s4
+                       match HP with
+                       | conj _ HP =>
+                           match HP with
+                           | conj _ HP =>
+                               match HP with
+                               | conj _ HP =>
+                                   match HP with
+                                   | conj _ HP =>
+                                       match HP with
+                                       | conj HP _ => HP
+                                       end
+                                   end
+                               end
+                           end
+                       end)
+                    I))))
   | tEmpty s0 => fun HP => conj I I
   | tEmptyElim s0 s1 s2 =>
       fun HP =>
@@ -1994,21 +2011,18 @@ allfv_term (funcomp p_term xi_term) s :=
                                           | conj H _ => H
                                           end)
         I
-  | tNatElim s0 s1 s2 s3 =>
+  | tNatElim s0 s1 s2 s3 s4 =>
       fun H =>
-      conj
-        (allfvImpl_term _ _ (upAllfvRenL_term_term p_term xi_term) s0
-           (allfvRenL_term (upAllfv_term_term p_term)
-              (upRen_term_term xi_term) s0 match H with
-                                           | conj H _ => H
-                                           end))
+      conj I
         (conj
-           (allfvRenL_term p_term xi_term s1
-              match H with
-              | conj _ H => match H with
-                            | conj H _ => H
-                            end
-              end)
+           (allfvImpl_term _ _ (upAllfvRenL_term_term p_term xi_term) s1
+              (allfvRenL_term (upAllfv_term_term p_term)
+                 (upRen_term_term xi_term) s1
+                 match H with
+                 | conj _ H => match H with
+                               | conj H _ => H
+                               end
+                 end))
            (conj
               (allfvRenL_term p_term xi_term s2
                  match H with
@@ -2032,7 +2046,24 @@ allfv_term (funcomp p_term xi_term) s :=
                             end
                         end
                     end)
-                 I)))
+                 (conj
+                    (allfvRenL_term p_term xi_term s4
+                       match H with
+                       | conj _ H =>
+                           match H with
+                           | conj _ H =>
+                               match H with
+                               | conj _ H =>
+                                   match H with
+                                   | conj _ H =>
+                                       match H with
+                                       | conj H _ => H
+                                       end
+                                   end
+                               end
+                           end
+                       end)
+                    I))))
   | tEmpty s0 => fun H => conj I I
   | tEmptyElim s0 s1 s2 =>
       fun H =>
@@ -2402,22 +2433,18 @@ allfv_term p_term (ren_term xi_term s)
                                           | conj H _ => H
                                           end)
         I
-  | tNatElim s0 s1 s2 s3 =>
+  | tNatElim s0 s1 s2 s3 s4 =>
       fun H =>
-      conj
-        (allfvRenR_term (upAllfv_term_term p_term) (upRen_term_term xi_term)
-           s0
-           (allfvImpl_term _ _ (upAllfvRenR_term_term p_term xi_term) s0
-              match H with
-              | conj H _ => H
-              end))
+      conj I
         (conj
-           (allfvRenR_term p_term xi_term s1
-              match H with
-              | conj _ H => match H with
-                            | conj H _ => H
-                            end
-              end)
+           (allfvRenR_term (upAllfv_term_term p_term)
+              (upRen_term_term xi_term) s1
+              (allfvImpl_term _ _ (upAllfvRenR_term_term p_term xi_term) s1
+                 match H with
+                 | conj _ H => match H with
+                               | conj H _ => H
+                               end
+                 end))
            (conj
               (allfvRenR_term p_term xi_term s2
                  match H with
@@ -2441,7 +2468,24 @@ allfv_term p_term (ren_term xi_term s)
                             end
                         end
                     end)
-                 I)))
+                 (conj
+                    (allfvRenR_term p_term xi_term s4
+                       match H with
+                       | conj _ H =>
+                           match H with
+                           | conj _ H =>
+                               match H with
+                               | conj _ H =>
+                                   match H with
+                                   | conj _ H =>
+                                       match H with
+                                       | conj H _ => H
+                                       end
+                                   end
+                               end
+                           end
+                       end)
+                    I))))
   | tEmpty s0 => fun H => conj I I
   | tEmptyElim s0 s1 s2 =>
       fun H =>

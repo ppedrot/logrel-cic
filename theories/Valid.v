@@ -86,14 +86,14 @@ Qed.
 (** * Anti-reduction *)
 Lemma red_inst G (r : env G) A o A' : red r A o A' -> inhabited ([inst r A ⤳* inst (ext o r) A']).
 Proof.
-induction 1 as [A s t a|f o f' u s H [IH]|P a b n [[_ [[Hn] _]] _]|P a b n m v Hn [Hm]]; constructor.
+induction 1 as [A s t a|f o f' u s H [IH]|s P a b n [[_ [[Hn] _]] _]|s P a b n m v Hn [Hm]]; constructor.
 - replace (inst (ext None r) t[a..]) with ((subst_term (up_term_term (sub r)) t)[(inst r a)..]) by (unfold inst; now asimpl).
   apply redalg_one_step; constructor.
 - replace (inst (ext o r) (tApp f' (sh o u) s)) with (tApp (inst (ext o r) f') (inst r u) s); [now apply (redalg_app (s := s) (u := inst r u))|].
   destruct o; [|reflexivity]; cbn; f_equal; unfold inst; rewrite renSubst_term; now apply ext_term.
 - etransitivity; [exact (redalg_natElim Hn)|]; apply redalg_one_step; constructor.
 - etransitivity; [exact (redalg_natElim Hm)|].
-  replace (inst (ext (Some (m, v)) r) _) with (tApp (tApp (inst r b) m set) (tNatElim (subst_term (up_term_term (sub r)) P) (inst r a) (inst r b) m) set).
+  replace (inst (ext (Some (m, v)) r) _) with (tApp (tApp (inst r b) m set) (tNatElim s (subst_term (up_term_term (sub r)) P) (inst r a) (inst r b) m) s).
   + apply redalg_one_step; constructor.
   + unfold inst, stp; cbn; rewrite !renSubst_term; f_equal; f_equal; apply ext_term; intros [|q]; reflexivity.
 Qed.

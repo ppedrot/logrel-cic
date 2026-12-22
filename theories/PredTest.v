@@ -60,7 +60,7 @@ Qed.
 
 (** 3. a type by recursion: X : PROP, x : N |- tNatElim PROP X (fun _ Y => Y) x *)
 Definition stp := tLambda tNat set (tLambda PROP set (tRel 0)).
-Definition S0 := tNatElim PROP (tRel 1) stp (tRel 0).
+Definition S0 := tNatElim set PROP (tRel 1) stp (tRel 0).
 Definition envS {G} n X C (r : env G) := cons (Ent n kS Nr tt) (cons (Ent X (kT prop) tt C) r).
 Lemma envS_ok G n X C (r : env G) : natr n n -> okenv r -> cv X X -> isCand G C -> okenv (envS n X C r).
 Proof. intros Hn Hr HX HC; apply okenv_cons; [split; [apply Nr_wf|exact Hn]|apply okenv_cons; [now apply okE_X|exact Hr]]. Qed.
@@ -74,7 +74,7 @@ apply (neStk _ _ _ _ _ _ (tRel i) (kT prop) (tt : sem (kT prop) G)); [exact (STB
 apply CVS_i; [exact H0|]; intros D w r' H.
 pose proof (eqp_E _ _ _ _ _ _ _ _ _ (H 0)) as Hx; pose proof (eqp_E _ _ _ _ _ _ _ _ _ (H 1)) as [HX' _].
 destruct (natr_N _ _ (tRel (wk_to_ren (wk w) i)) Hx ltac:(reflexivity) ltac:(constructor)) as [m m' R1 R2 W1 W2 Hm].
-eapply (cv_exp _ (tNatElim PROP (R w X) stp m) _ (tNatElim PROP (et (r' 1)) stp m')).
+eapply (cv_exp _ (tNatElim set PROP (R w X) stp m) _ (tNatElim set PROP (et (r' 1)) stp m')).
 - exact (redalg_natElim R1).
 - exact (redalg_natElim R2).
 - assert (D0 : dnf PROP) by constructor; assert (D1 : dnf stp) by (unfold stp; repeat constructor).
@@ -164,7 +164,7 @@ intros Y y a v Ha; exact (LRvarU _ _ 1 _ _ (okE_rst _ _ y _ He) eq_refl).
 Qed.
 (* large elimination into U: x : N |- tNatElim U N (fun _ Y => N -> Y) x, at x := 1 it is N -> N *)
 Definition stU := tLambda tNat set (tLambda U set (tProd tNat set (tRel 1))).
-Definition SU := tNatElim U tNat stU (tRel 0).
+Definition SU := tNatElim set U tNat stU (tRel 0).
 Definition envN {G} n (r : env G) := cons (Ent n kS Nr tt) r.
 Lemma elimU G (r : env G) : okenv r -> exists P, LR G (envN (tSucc tZero) r) SU kS P /\ LR G r (tProd tNat set tNat) kS P.
 Proof.

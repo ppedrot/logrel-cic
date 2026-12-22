@@ -163,12 +163,12 @@ Definition numE {G} (p : term × num) : ent G := Ent (fst p) (cN U_leaf G) (snd 
 Definition ext {G} (o : option (term × num)) (r : env G) : env G := match o with None => r | Some p => cons (numE p) r end.
 Definition oko (o : option (term × num)) := match o with None => True | Some p => nrel (snd p) (fst p) (fst p) end.
 Definition sh (o : option (term × num)) (t : term) := match o with None => t | Some _ => shf t end.
-Definition stp P a b := tApp (tApp (shf b) (tRel 0) set) (tNatElim (ren_term (upRen_term_term shift) P) (shf a) (shf b) (tRel 0)) set.
+Definition stp s P a b := tApp (tApp (shf b) (tRel 0) set) (tNatElim s (ren_term (upRen_term_term shift) P) (shf a) (shf b) (tRel 0)) s.
 Inductive red {G} (r : env G) : term -> option (term × num) -> term -> Prop :=
 | rBeta A s t a : red r (tApp (tLambda A s t) a s) None (t[a..])
 | rApp f o f' u s : red r f o f' -> red r (tApp f u s) o (tApp f' (sh o u) s)
-| rZ P a b n : NRS r n vZ -> red r (tNatElim P a b n) None a
-| rS P a b n m v : NRS r n (vS v) -> inhabited ([inst r n ⤳* tSucc m]) -> red r (tNatElim P a b n) (Some (m, v)) (stp P a b).
+| rZ s P a b n : NRS r n vZ -> red r (tNatElim s P a b n) None a
+| rS s P a b n m v : NRS r n (vS v) -> inhabited ([inst r n ⤳* tSucc m]) -> red r (tNatElim s P a b n) (Some (m, v)) (stp s P a b).
 Lemma NRS_uniq G (r : env G) n v v' : NRS r n v -> NRS r n v' -> v = v'.
 Proof. intros [[_ H] _] [[_ H'] _]; exact (nrel_uniq _ _ _ _ _ H H'). Qed.
 Lemma red_det G (r : env G) A o A' : red r A o A' -> forall o' A'', red r A o' A'' -> o = o' /\ A' = A''.
@@ -186,7 +186,7 @@ intros (n&n'&[H]&[H']&K) L L'; pose proof (Pred.wh_det _ _ _ H L ltac:(construct
 injection e; injection e'; intros; now subst.
 Qed.
 Lemma red_ok G (r : env G) A o A' : red r A o A' -> oko o.
-Proof. induction 1 as [| | |P a b n m v [[_ H] _] [K]]; cbn; auto; exact (nrel_S _ _ _ _ _ H K K). Qed.
+Proof. induction 1 as [| | |s P a b n m v [[_ H] _] [K]]; cbn; auto; exact (nrel_S _ _ _ _ _ H K K). Qed.
 Lemma sim_ext G o (r : env G) : oko o -> okenv r -> okenv (ext o r).
 Proof. intros Ho H; destruct o; [apply sim_cons; [exact (conj I (conj eq_refl Ho))|exact H]|exact H]. Qed.
 Definition shr (o : option (term × num)) x := match o with None => x | Some _ => upRen_term_term x end.
@@ -206,7 +206,7 @@ Qed.
 Lemma red_ren D G (w : D ⊑ G) x r r' A o A' : okenv r -> okenv r' -> REN w x r r' -> red r A o A' ->
   exists o', orel w o o' /\ red r' (ren_term x A) o' (ren_term (shr o x) A').
 Proof.
-intros Hr Hr' H; induction 1 as [A s t a|f o f' u s Hf (o'&IH1&IH2)|P a b n Hn|P a b n m v Hn K].
+intros Hr Hr' H; induction 1 as [A s t a|f o f' u s Hf (o'&IH1&IH2)|s P a b n Hn|s P a b n m v Hn K].
 - exists None; split; [constructor|]; cbn [shr].
   replace (ren_term x t[a..]) with ((ren_term (upRen_term_term x) t)[(ren_term x a)..]) by now asimpl.
   constructor.
@@ -216,7 +216,7 @@ intros Hr Hr' H; induction 1 as [A s t a|f o f' u s Hf (o'&IH1&IH2)|P a b n Hn|P
 - exists None; split; [constructor|]; constructor; now apply (NRS_ren _ _ w x r).
 - pose proof (STB_rel _ _ w x r r' n _ H Hn) as Hv; destruct K as [K]; pose proof Hv as (_&m'&_&[K']&_).
   exists (Some (m', v)); split; [constructor; exact (nrel_S _ _ _ _ _ Hv (Rh_red _ _ w _ (tSucc m) K) K')|]; cbn [shr].
-  replace (ren_term (upRen_term_term x) (stp P a b)) with (stp (ren_term (upRen_term_term x) P) (ren_term x a) (ren_term x b)).
+  replace (ren_term (upRen_term_term x) (stp s P a b)) with (stp s (ren_term (upRen_term_term x) P) (ren_term x a) (ren_term x b)).
   + constructor; [now apply (NRS_ren _ _ w x r)|now constructor].
   + unfold stp; cbn; now rewrite !Pred.shf_ren, Pred.shf_up_ren.
 Qed.
@@ -281,8 +281,8 @@ with NE : forall G, env G -> term -> forall V, bcode G V -> V G hid -> Prop :=
 | neApp G r n u so G0 (w0 : G ⊑ G0) Va (a : bcode G0 Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w), bcode D (Vf D w b v)) g v V (c : bcode G V) v' :
     NE G r n _ (cPi G G0 w0 so a f) g -> VAL G r u _ (rc w0 a) v -> STB r u (rc w0 a) v ->
     EQ (inst r (tApp n u so)) (f G w0 (inst r u) v) (g G hid (inst r u) v) c v' -> NE G r (tApp n u so) V c v'
-| neStk G r P a b n V0 (c0 : bcode G V0) V (c : bcode G V) v : NRS r n vN -> LR set G r P[n..] V0 c0 -> CVS r (tNatElim P a b n) ->
-    EQ (inst r (tNatElim P a b n)) c0 (dv0 c0) c v -> NE G r (tNatElim P a b n) V c v
+| neStk s G r P a b n V0 (c0 : bcode G V0) V (c : bcode G V) v : NRS r n vN -> LR s G r P[n..] V0 c0 -> CVS r (tNatElim s P a b n) ->
+    EQ (inst r (tNatElim s P a b n)) c0 (dv0 c0) c v -> NE G r (tNatElim s P a b n) V c v
 (* the sort [s'] of the motive is not determined by the term: see [irr_sort] *)
 | neEmp s' s G r P e V0 (c0 : bcode G V0) V (c : bcode G V) v : ERS r e -> LR s' G r P[e..] V0 c0 -> CVS r (tEmptyElim s P e) ->
     EQ (inst r (tEmptyElim s P e)) c0 (dv0 c0) c v -> NE G r (tEmptyElim s P e) V c v
@@ -433,11 +433,11 @@ Proof.
 intros Hc H H'; split; [exact (neutral _ _ _ Hc H)|]; intros D w r' Hr; apply T_iff; unfold res; rewrite rv_dv.
 exact (neutral _ _ _ (Eq_rst _ _ _ _ _ _ _ _ _ w Hc) (H' D w r' Hr)).
 Qed.
-Lemma STB_stk G (r : env G) P a b n V (c : bcode G V) : okenv r -> wf c -> NRS r n vN -> CVS r (tNatElim P a b n) -> STB r (tNatElim P a b n) c (dv0 c).
+Lemma STB_stk G (r : env G) s P a b n V (c : bcode G V) : okenv r -> wf c -> NRS r n vN -> CVS r (tNatElim s P a b n) -> STB r (tNatElim s P a b n) c (dv0 c).
 Proof.
 intros Hr Hc [Hn1 Hn2] Hv; apply STB_neu; [exact Hc| |].
-- exact (Pred.N0_elim _ _ _ _ _ _ _ _ (proj2 Hn1) (CVS_i _ _ _ Hr Hv)).
-- intros D w r' H; exact (Pred.N0_elim _ _ _ _ _ _ _ _ (proj2 (Hn2 D w r' H)) (Hv D w r' H)).
+- exact (Pred.N0_elim _ _ _ _ _ _ _ _ _ (proj2 Hn1) (CVS_i _ _ _ Hr Hv)).
+- intros D w r' H; exact (Pred.N0_elim _ _ _ _ _ _ _ _ _ (proj2 (Hn2 D w r' H)) (Hv D w r' H)).
 Qed.
 Lemma N0_empty s P n P' n' : Pred.N0r n n' -> cv (tEmptyElim s P n) (tEmptyElim s P' n') -> Pred.N0r (tEmptyElim s P n) (tEmptyElim s P' n').
 Proof.
@@ -458,10 +458,10 @@ Lemma LR_wf so G r A V (c : bcode G V) : LR so G r A V c -> wf c.
 Proof. induction 1; try assumption; eapply q_r; eassumption. Qed.
 Lemma NE_ok G r t V (c : bcode G V) v : NE G r t V c v -> okenv r -> wf c /\ STB r t c v.
 Proof.
-induction 1 as [G r n V c v H|G r n u so G0 w0 Va a Vf f g v V c v' _ IH _ Hu H|G r P a b n V0 c0 V c v Hn HL Hc H|s' s G r P e V0 c0 V c v Hn HL Hc H]; intros Hr; (split; [exact (q_r _ _ _ (proj1 H))|]).
+induction 1 as [G r n V c v H|G r n u so G0 w0 Va a Vf f g v V c v' _ IH _ Hu H|s G r P a b n V0 c0 V c v Hn HL Hc H|s' s G r P e V0 c0 V c v Hn HL Hc H]; intros Hr; (split; [exact (q_r _ _ _ (proj1 H))|]).
 - exact (STB_eq _ _ _ _ _ _ _ _ _ (STB_var _ _ _ Hr) H).
 - destruct (IH Hr) as [H1 H2]; exact (STB_eq _ _ _ _ _ _ _ _ _ (STB_app _ _ _ _ _ _ _ _ _ _ _ _ _ H1 H2 Hu) H).
-- exact (STB_eq _ _ _ _ _ _ _ _ _ (STB_stk _ _ _ _ _ _ _ _ Hr (LR_wf _ _ _ _ _ _ HL) Hn Hc) H).
+- exact (STB_eq _ _ _ _ _ _ _ _ _ (STB_stk _ _ _ _ _ _ _ _ _ Hr (LR_wf _ _ _ _ _ _ HL) Hn Hc) H).
 - exact (STB_eq _ _ _ _ _ _ _ _ _ (STB_emp _ _ _ _ _ _ _ Hr (LR_wf _ _ _ _ _ _ HL) Hn Hc) H).
 Qed.
 
@@ -537,18 +537,18 @@ apply LR_mut.
     { rewrite inst_x; exact (Hg' D w (fun n => r' (x n)) H). }
     exact (EQ_tm _ _ _ _ _ _ _ _ _ _ _ E2 (app_Q (w ∘ w0) so a f (w ∘ w0) so a f _ _ _ _ (proj1 Hgg) Hb)
       (app_T (w ∘ w0) so a f (w ∘ w0) so a f _ _ _ _ _ _ _ _ Hn' Hb)).
-- intros G r P a b n V0 c0 V c v Hn HL IH Hc He D w x r' V' c' v' Hr Hr' H Hv'; cbn [ren_term].
+- intros s G r P a b n V0 c0 V c v Hn HL IH Hc He D w x r' V' c' v' Hr Hr' H Hv'; cbn [ren_term].
   pose proof (LR_wf _ _ _ _ _ _ HL) as Hs; pose proof (Q_rst _ _ _ _ _ _ w Hs) as Hsw.
   pose proof (CVS_ren _ _ w x r r' _ Hr H Hc) as Hc'.
-  apply (neStk _ _ _ _ _ _ _ (rc w c0)); [now apply (NRS_ren _ _ w x r)| |exact Hc'|].
+  apply (neStk _ _ _ _ _ _ _ _ (rc w c0)); [now apply (NRS_ren _ _ w x r)| |exact Hc'|].
   + replace (ren_term (upRen_term_term x) P)[(ren_term x n)..] with (ren_term x P[n..]) by now asimpl.
     now apply (IH _ w).
   + pose proof (EQ_trans _ _ _ _ _ _ _ _ _ _ (EQ_rst _ _ _ _ _ _ _ _ w He) Hv') as E1.
-    apply (eq_ind _ (fun z : V0 D w => EQ (Rh w (inst r (tNatElim P a b n))) (rc w c0) z c' v')) with (2 := res_dv _ _ c0 _ w) in E1; cbn beta in E1.
+    apply (eq_ind _ (fun z : V0 D w => EQ (Rh w (inst r (tNatElim s P a b n))) (rc w c0) z c' v')) with (2 := res_dv _ _ c0 _ w) in E1; cbn beta in E1.
     refine (EQ_tm _ _ _ _ _ _ _ _ _ _ _ E1 Hsw _).
-    pose proof (proj2 (STB_stk _ _ _ _ _ _ _ _ Hr Hs Hn Hc) D w (fun n => r' (x n)) H) as K.
-    apply (eq_ind _ (fun z : V0 D w => T (rc w c0) (rc w c0) (Rh w (inst r (tNatElim P a b n))) z (inst (fun n0 => r' (x n0)) (tNatElim P a b n)) z)) with (2 := res_dv _ _ c0 _ w) in K; cbn beta in K.
-    change (tNatElim (ren_term (upRen_term_term x) P) (ren_term x a) (ren_term x b) (ren_term x n)) with (ren_term x (tNatElim P a b n)); rewrite inst_x; exact K.
+    pose proof (proj2 (STB_stk _ _ _ _ _ _ _ _ _ Hr Hs Hn Hc) D w (fun n => r' (x n)) H) as K.
+    apply (eq_ind _ (fun z : V0 D w => T (rc w c0) (rc w c0) (Rh w (inst r (tNatElim s P a b n))) z (inst (fun n0 => r' (x n0)) (tNatElim s P a b n)) z)) with (2 := res_dv _ _ c0 _ w) in K; cbn beta in K.
+    change (tNatElim s (ren_term (upRen_term_term x) P) (ren_term x a) (ren_term x b) (ren_term x n)) with (ren_term x (tNatElim s P a b n)); rewrite inst_x; exact K.
 - intros s' s G r P n V0 c0 V c v Hn HL IH Hc He D w x r' V' c' v' Hr Hr' H Hv'; cbn [ren_term].
   pose proof (LR_wf _ _ _ _ _ _ HL) as Hs; pose proof (Q_rst _ _ _ _ _ _ w Hs) as Hsw.
   pose proof (CVS_ren _ _ w x r r' _ Hr H Hc) as Hc'.
@@ -605,7 +605,7 @@ Lemma NE_inv G r t V (c : bcode G V) v : NE G r t V c v -> match t with
 | tApp n u so => exists G0 (w0 : G ⊑ G0) Va (a : bcode G0 Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w), bcode D (Vf D w b v)) g v0,
     NE G r n _ (cPi G G0 w0 so a f) g /\ VAL G r u _ (rc w0 a) v0 /\ STB r u (rc w0 a) v0 /\
     EQ (inst r (tApp n u so)) (f G w0 (inst r u) v0) (g G hid (inst r u) v0) c v
-| tNatElim P a b n => exists V0 (c0 : bcode G V0), NRS r n vN /\ LR set G r P[n..] V0 c0 /\ EQ (inst r (tNatElim P a b n)) c0 (dv0 c0) c v
+| tNatElim s P a b n => exists V0 (c0 : bcode G V0), NRS r n vN /\ LR s G r P[n..] V0 c0 /\ EQ (inst r (tNatElim s P a b n)) c0 (dv0 c0) c v
 | tEmptyElim s P e => exists s' V0 (c0 : bcode G V0), ERS r e /\ LR s' G r P[e..] V0 c0 /\ EQ (inst r (tEmptyElim s P e)) c0 (dv0 c0) c v
 | _ => False end.
 Proof. destruct 1; [assumption|exists G0, w0, Va, a, Vf, f, g, v; auto|exists V0, c0; auto|exists s', V0, c0; auto]. Qed.
@@ -620,7 +620,7 @@ Lemma VAL_inv G r t V (c : bcode G V) v : VAL G r t V c v -> VALi r t c v.
 Proof. destruct 1; try exact I; assumption. Qed.
 Lemma NE_nored G r t V (c : bcode G V) v : NE G r t V c v -> forall o t', red r t o t' -> False.
 Proof.
-induction 1 as [| |G r P a b n V0 c0 V c v Hn|]; intros o t' Hred; inversion Hred; subst; eauto.
+induction 1 as [| |s G r P a b n V0 c0 V c v Hn|]; intros o t' Hred; inversion Hred; subst; eauto.
 - match goal with H : NE _ _ (tLambda _ _ _) _ _ _ |- _ => exact (NE_inv _ _ _ _ _ _ H) end.
 - match goal with K : NRS _ _ vZ |- _ => discriminate (NRS_uniq _ _ _ _ _ Hn K) end.
 - match goal with K : NRS _ _ (vS _) |- _ => discriminate (NRS_uniq _ _ _ _ _ Hn K) end.
@@ -702,10 +702,10 @@ apply LR_mut.
   destruct (IHu _ _ _ Hr Ha (proj1 Hu) (proj1 Hok0) Hu0) as [_ Eu].
   refine (EQ_trans _ _ _ _ _ _ _ _ _ _ (EQ_sym _ _ _ _ _ _ _ Hv) (EQ_trans _ _ _ _ _ _ _ _ _ _ _ Hv0)).
   exact (conj (app_Q _ _ _ _ _ _ _ _ _ _ _ _ K1 Eu) (app_T _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K2 Eu)).
-- intros G r P a b n V0 c0 V c v Hn HL IH Hc He V' c' v' Hr HN; apply NE_inv in HN; destruct HN as (V1&c1&_&HL1&He1).
+- intros s G r P a b n V0 c0 V c v Hn HL IH Hc He V' c' v' Hr HN; apply NE_inv in HN; destruct HN as (V1&c1&_&HL1&He1).
   pose proof (proj2 (IH _ _ _ Hr HL1)) as Hi.
   refine (EQ_trans _ _ _ _ _ _ _ _ _ _ (EQ_sym _ _ _ _ _ _ _ He) (EQ_trans _ _ _ _ _ _ _ _ _ _ _ He1)); split; [exact Hi|].
-  exact (neutral _ _ _ Hi (Pred.N0_elim _ _ _ _ _ _ _ _ (proj2 (proj1 Hn)) (CVS_i _ _ _ Hr Hc))).
+  exact (neutral _ _ _ Hi (Pred.N0_elim _ _ _ _ _ _ _ _ _ (proj2 (proj1 Hn)) (CVS_i _ _ _ Hr Hc))).
 - intros s' s G r P n V0 c0 V c v Hn HL IH Hc He V' c' v' Hr HN; apply NE_inv in HN; destruct HN as (s1&V1&c1&_&HL1&He1).
   pose proof (proj2 (IH _ _ _ Hr HL1)) as Hi.
   refine (EQ_trans _ _ _ _ _ _ _ _ _ _ (EQ_sym _ _ _ _ _ _ _ He) (EQ_trans _ _ _ _ _ _ _ _ _ _ _ He1)); split; [exact Hi|].
@@ -777,14 +777,14 @@ induction 1 as [so G r A o A' V c Hred _ IH|G r V c _|G r V c _|G r V c _|s G r 
   destruct (red_ren _ _ w id r r' _ _ _ Hr (sim_r _ _ _ H) H Hred) as (o'&Ho&Hred'); rewrite !rinstId'_term in Hred'.
   pose proof (REN_ext _ _ w id r r' o o' H Ho) as H2.
   assert (R : forall G (r : env G) A o A', red r A o A' -> inhabited ([inst r A ⤳* inst (ext o r) A'])).
-  { clear; intros G r A o A'; induction 1 as [A s t a|f o f' u s H [IH]|P a b n [[_ [[Hn] _]] _]|P a b n m v Hn [Hm]]; constructor.
+  { clear; intros G r A o A'; induction 1 as [A s t a|f o f' u s H [IH]|s0 P a b n [[_ [[Hn] _]] _]|s0 P a b n m v Hn [Hm]]; constructor.
     - replace (inst (ext None r) t[a..]) with ((subst_term (up_term_term (sub r)) t)[(inst r a)..]) by (unfold inst; now asimpl).
       apply redalg_one_step; constructor.
     - replace (inst (ext o r) (tApp f' (sh o u) s)) with (tApp (inst (ext o r) f') (inst r u) s); [now apply (redalg_app (s := s) (u := inst r u))|].
       destruct o; [|reflexivity]; cbn; f_equal; unfold inst; rewrite renSubst_term; now apply ext_term.
     - etransitivity; [exact (redalg_natElim Hn)|]; apply redalg_one_step; constructor.
     - etransitivity; [exact (redalg_natElim Hm)|].
-      replace (inst (ext (Some (m, v)) r) _) with (tApp (tApp (inst r b) m set) (tNatElim (subst_term (up_term_term (sub r)) P) (inst r a) (inst r b) m) set).
+      replace (inst (ext (Some (m, v)) r) _) with (tApp (tApp (inst r b) m set) (tNatElim s0 (subst_term (up_term_term (sub r)) P) (inst r a) (inst r b) m) s0).
       + apply redalg_one_step; constructor.
       + unfold inst, stp; cbn; rewrite !renSubst_term; f_equal; f_equal; apply ext_term; intros [|q]; reflexivity. }
   destruct (R _ _ _ _ _ Hred) as [R1], (R _ _ _ _ _ Hred') as [R2].

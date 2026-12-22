@@ -15,7 +15,7 @@ match t with
 | tNat => true
 | tZero => true
 | tSucc t => is_closedn n t
-| tNatElim P hz hs t =>
+| tNatElim s P hz hs t =>
   andb (is_closedn (S n) P)
     (andb (is_closedn n hz) (andb (is_closedn n hs) (is_closedn n t)))
 | tEmpty _ => true

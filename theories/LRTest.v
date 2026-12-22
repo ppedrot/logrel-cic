@@ -26,7 +26,7 @@ intros Hr; refine (proj2 (lrPi_free set G r _ set _ G hid _ (cL U_leaf G tt) _ (
 - intros D w b S H; apply (lrNeU _ _ _ tt S); [constructor; exact H|]; apply El_iff; exact (proj2 (proj2 H)).
 Qed.
 (* forall (n : N), T n, where T 0 = PROP and T (S _) = N, by large elimination *)
-Definition Tt := tNatElim (tSort set) (tSort prop) (tLambda tNat set (tLambda (tSort set) set tNat)) (tRel 0).
+Definition Tt := tNatElim set (tSort set) (tSort prop) (tLambda tNat set (tLambda (tSort set) set tNat)) (tRel 0).
 Theorem pi_elim G (r : env G) : okenv r -> LR set G r (tProd tNat set Tt) _ (El (PiNT G)).
 Proof.
 intros Hr; refine (proj2 (lrPi_free set G r _ set _ G hid _ (cN U_leaf G) _ (fun D w b v => El (Uc (Tn D v))) Hr _ _)).
@@ -35,17 +35,17 @@ intros Hr; refine (proj2 (lrPi_free set G r _ set _ G hid _ (cN U_leaf G) _ (fun
   assert (Hn : STB r1 (tRel 0) (cN U_leaf D) v) by exact (STB_var _ r1 0 Hr1).
   destruct v as [|v|]; cbn [Tn Uc].
   + eapply lrRed; [apply rZ; exact Hn|]; apply lrProp; exact eq_refl.
-  + destruct Hb as (_&_&(m&_&[Hm]&_)); eapply lrRed; [exact (rS _ _ _ _ _ m v Hn (inhabits Hm))|]; unfold stp; cbn [ren_term].
+  + destruct Hb as (_&_&(m&_&[Hm]&_)); eapply lrRed; [exact (rS _ _ _ _ _ _ m v Hn (inhabits Hm))|]; unfold stp; cbn [ren_term].
     eapply lrRed; [eapply rApp, rBeta|]; cbn; eapply lrRed; [apply rBeta|]; apply lrNat; exact I.
   + assert (Hc : CVS r1 Tt).
     { intros X u r' H; apply Pred.N0_esc, Pred.N0_elim; [exact (proj2 (proj2 Hn X u r' H))|].
       destruct (proj2 (proj2 Hn X u r' H)) as [m m' R R' W W' [K]]; refine (Pred.cv_exp _ _ _ _ (redalg_natElim R) (redalg_natElim R') _).
       destruct (Pred.cv_dnf (tSort set) ltac:(constructor)) as [K0], (Pred.cv_dnf (tSort prop) ltac:(constructor)) as [K1],
         (Pred.cv_dnf (tLambda tNat set (tLambda (tSort set) set tNat)) ltac:(repeat constructor)) as [K2].
-      constructor; exact (eqNf_tNatElim _ _ _ _ _ _ _ _ W W' K0 K1 K2 K). }
-    apply (lrNeU _ _ _ tt (Ld U_leaf D)); [apply (neStk _ _ _ _ _ _ _ (cL U_leaf D tt)); [exact Hn|apply lrU; exact I|exact Hc|]|].
+      constructor; exact (eqNf_tNatElim set _ _ _ _ _ _ _ _ W W' K0 K1 K2 K). }
+    apply (lrNeU _ _ _ tt (Ld U_leaf D)); [apply (neStk _ _ _ _ _ _ _ _ (cL U_leaf D tt)); [exact Hn|apply lrU; exact I|exact Hc|]|].
     * split; [exact I|]; refine (neutral _ _ _ (LR_wf _ _ _ _ _ _ (lrU D r1 _ (cL U_leaf D tt) I)) _).
-      pose proof (Hc D hid _ (sim_rst _ _ hid _ _ Hr1)) as K; rewrite inst_rst, Rh_id in K; exact (Pred.N0_elim _ _ _ _ _ _ _ _ (proj2 (proj1 Hn)) K).
+      pose proof (Hc D hid _ (sim_rst _ _ hid _ _ Hr1)) as K; rewrite inst_rst, Rh_id in K; exact (Pred.N0_elim _ _ _ _ _ _ _ _ _ (proj2 (proj1 Hn)) K).
     * pose proof (N0_cand D) as K; exact (conj (cand_rst _ _ hid _ K) (conj (cand_rst _ _ hid _ K) (fun X u t t' => conj (fun k => k) (fun k => k)))).
 Qed.
 

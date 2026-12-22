@@ -10,7 +10,7 @@ tApp : term -> term -> sort -> term
 tNat : term
 tZero : term
 tSucc : term -> term
-tNatElim : (bind term in term) -> term -> term -> term -> term
+tNatElim : sort -> (bind term in term) -> term -> term -> term -> term
 
 tEmpty : sort -> term
 tEmptyElim : sort -> (bind term in term) -> term -> term

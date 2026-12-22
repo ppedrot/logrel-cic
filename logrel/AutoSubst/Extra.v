@@ -110,8 +110,9 @@ Qed.
 Lemma liftSubst_scons_eq {t u v: term} σ : t[u]⇑[v .: σ] = t[u[v .: σ] .: σ].
 Proof. now asimpl. Qed.
 
-Definition elimSuccHypTy P :=
-  tProd tNat set (arr P P[tSucc (tRel 0)]⇑).
+(* [s] is the sort of the motive [P] *)
+Definition elimSuccHypTy s P :=
+  tProd tNat set (tProd P s P[tSucc (tRel 0)]⇑⟨↑⟩).
 
 (** Type of the branch of [tBoxElim A P] *)
 Definition elimBoxHypTy A P :=

@@ -100,8 +100,8 @@ Proof.
 unfold eqnf; cbn; now intros -> ->.
 Qed.
 
-Lemma eqnf_tNatElim {P P' hz hz' hs hs' n n'} :
-  eqnf P P' -> eqnf hz hz' -> eqnf hs hs' -> eqnf n n' -> eqnf (tNatElim P hz hs n) (tNatElim P' hz' hs' n').
+Lemma eqnf_tNatElim {s P P' hz hz' hs hs' n n'} :
+  eqnf P P' -> eqnf hz hz' -> eqnf hs hs' -> eqnf n n' -> eqnf (tNatElim s P hz hs n) (tNatElim s P' hz' hs' n').
 Proof.
 unfold eqnf; cbn; now intros -> -> -> ->.
 Qed.

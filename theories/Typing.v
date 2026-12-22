@@ -1,4 +1,5 @@
-(* Declarative typing for the toy: products over both sorts, natural numbers, empty types, and two predicative
+(* Declarative typing for the toy: products over both sorts, natural numbers and empty
+   types with elimination into both sorts, and two predicative
    universe codes, U and PROP, with PROP : U. The rules follow LogRel.DeclarativeTyping, except that
    application and eta also have the formation of the product as premises. *)
 From LogRel Require Import Utils Syntax.All.
@@ -28,8 +29,8 @@ with wfE : context -> sort -> term -> term -> Type :=
     [ Γ ⊢ f : tProd A sA B @ sB ] -> [ Γ ⊢ a : A @ sA ] -> [ Γ ⊢ tApp f a sA : B[a..] @ sB ]
 | tmZero Γ : [ ⊢ Γ ] -> [ Γ ⊢ tZero : tNat @ set ]
 | tmSucc Γ n : [ Γ ⊢ n : tNat @ set ] -> [ Γ ⊢ tSucc n : tNat @ set ]
-| tmElim Γ P a b n : [ (Γ ,, tNat @ set) ⊢ P @ set ] -> [ Γ ⊢ a : P[tZero..] @ set ] -> [ Γ ⊢ b : elimSuccHypTy P @ set ] ->
-    [ Γ ⊢ n : tNat @ set ] -> [ Γ ⊢ tNatElim P a b n : P[n..] @ set ]
+| tmElim Γ s P a b n : [ (Γ ,, tNat @ set) ⊢ P @ s ] -> [ Γ ⊢ a : P[tZero..] @ s ] -> [ Γ ⊢ b : elimSuccHypTy s P @ s ] ->
+    [ Γ ⊢ n : tNat @ set ] -> [ Γ ⊢ tNatElim s P a b n : P[n..] @ s ]
 | tmEmpty Γ s : [ ⊢ Γ ] -> [ Γ ⊢ tEmpty s : tSort s @ set ]
 | tmEmptyElim Γ s P e s' : [ (Γ ,, tEmpty s @ s) ⊢ P @ s' ] -> [ Γ ⊢ e : tEmpty s @ s ] -> [ Γ ⊢ tEmptyElim s P e : P[e..] @ s' ]
 | tmConv Γ t A B s : [ Γ ⊢ t : A @ s ] -> [ Γ ⊢ A ≡ B @ s ] -> [ Γ ⊢ t : B @ s ]
@@ -51,12 +52,12 @@ with cvE : context -> sort -> term -> term -> term -> Type :=
 | cqLam Γ t u A A' A'' sA B sB : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ A ≡ A'' @ sA ] -> [ (Γ ,, A @ sA) ⊢ t ≡ u : B @ sB ] ->
     [ Γ ⊢ tLambda A' sA t ≡ tLambda A'' sA u : tProd A sA B @ sB ]
 | cqSucc Γ n n' : [ Γ ⊢ n ≡ n' : tNat @ set ] -> [ Γ ⊢ tSucc n ≡ tSucc n' : tNat @ set ]
-| cqElim Γ P P' a a' b b' n n' : [ (Γ ,, tNat @ set) ⊢ P ≡ P' @ set ] -> [ Γ ⊢ a ≡ a' : P[tZero..] @ set ] -> [ Γ ⊢ b ≡ b' : elimSuccHypTy P @ set ] ->
-    [ Γ ⊢ n ≡ n' : tNat @ set ] -> [ Γ ⊢ tNatElim P a b n ≡ tNatElim P' a' b' n' : P[n..] @ set ]
-| cqElimZ Γ P a b : [ (Γ ,, tNat @ set) ⊢ P @ set ] -> [ Γ ⊢ a : P[tZero..] @ set ] -> [ Γ ⊢ b : elimSuccHypTy P @ set ] ->
-    [ Γ ⊢ tNatElim P a b tZero ≡ a : P[tZero..] @ set ]
-| cqElimS Γ P a b n : [ (Γ ,, tNat @ set) ⊢ P @ set ] -> [ Γ ⊢ a : P[tZero..] @ set ] -> [ Γ ⊢ b : elimSuccHypTy P @ set ] -> [ Γ ⊢ n : tNat @ set ] ->
-    [ Γ ⊢ tNatElim P a b (tSucc n) ≡ tApp (tApp b n set) (tNatElim P a b n) set : P[(tSucc n)..] @ set ]
+| cqElim Γ s P P' a a' b b' n n' : [ (Γ ,, tNat @ set) ⊢ P ≡ P' @ s ] -> [ Γ ⊢ a ≡ a' : P[tZero..] @ s ] -> [ Γ ⊢ b ≡ b' : elimSuccHypTy s P @ s ] ->
+    [ Γ ⊢ n ≡ n' : tNat @ set ] -> [ Γ ⊢ tNatElim s P a b n ≡ tNatElim s P' a' b' n' : P[n..] @ s ]
+| cqElimZ Γ s P a b : [ (Γ ,, tNat @ set) ⊢ P @ s ] -> [ Γ ⊢ a : P[tZero..] @ s ] -> [ Γ ⊢ b : elimSuccHypTy s P @ s ] ->
+    [ Γ ⊢ tNatElim s P a b tZero ≡ a : P[tZero..] @ s ]
+| cqElimS Γ s P a b n : [ (Γ ,, tNat @ set) ⊢ P @ s ] -> [ Γ ⊢ a : P[tZero..] @ s ] -> [ Γ ⊢ b : elimSuccHypTy s P @ s ] -> [ Γ ⊢ n : tNat @ set ] ->
+    [ Γ ⊢ tNatElim s P a b (tSucc n) ≡ tApp (tApp b n set) (tNatElim s P a b n) s : P[(tSucc n)..] @ s ]
 | cqEmptyElim Γ s P P' e e' s' : [ (Γ ,, tEmpty s @ s) ⊢ P ≡ P' @ s' ] -> [ Γ ⊢ e ≡ e' : tEmpty s @ s ] ->
     [ Γ ⊢ tEmptyElim s P e ≡ tEmptyElim s P' e' : P[e..] @ s' ]
 | cqRefl Γ t A s : [ Γ ⊢ t : A @ s ] -> [ Γ ⊢ t ≡ t : A @ s ]

@@ -77,7 +77,7 @@ induction 1; cbn [shs].
 - replace (subst_term (shs o s) (tApp f' (sh o u) s0)) with (tApp (subst_term (shs o s) f') (sh o (subst_term s u)) s0); [now constructor|].
   destruct o; cbn; now rewrite ?Pred.shf_sub.
 - constructor; now apply HN.
-- replace (subst_term (up_term_term s) (stp P a b)) with (stp (subst_term (up_term_term s) P) (subst_term s a) (subst_term s b)).
+- replace (subst_term (up_term_term s) (stp s0 P a b)) with (stp s0 (subst_term (up_term_term s) P) (subst_term s a) (subst_term s b)).
   + constructor; [now apply HN|now rewrite Hi].
   + unfold stp; cbn; now rewrite !Pred.shf_sub, Pred.shf_up_sub.
 Qed.
@@ -158,9 +158,9 @@ apply LR_mut.
   + right; destruct (HS_pi _ _ _ _ _ _ _ _ Hs HH) as [HD HC].
     split; [exact (HS_Q _ _ _ _ _ (HC _ v (conj Ha (proj1 Hu))) (proj1 Hv))|].
     exact (VAL_sim _ _ _ _ _ _ _ _ _ _ Hr' He (apply_val G r' _ _ so G0 w0 _ a _ f g v HD Hr' Ha K IHu Hu')).
-- intros G r P a b n V0 c0 V c v Hn HL IH Hc He σ r' Hr Hr' H; left.
-  assert (He' : EQ (inst r' (subst_term σ (tNatElim P a b n))) c0 (dv0 c0) c v) by (rewrite (SUB_inst _ _ _ _ _ H); exact He).
-  refine (neStk _ _ _ _ _ _ _ c0 _ c v (STB_sub _ _ _ _ _ _ (cN U_leaf G) vN Hr Hr' H I Hn) _ _ He').
+- intros s G r P a b n V0 c0 V c v Hn HL IH Hc He σ r' Hr Hr' H; left.
+  assert (He' : EQ (inst r' (subst_term σ (tNatElim s P a b n))) c0 (dv0 c0) c v) by (rewrite (SUB_inst _ _ _ _ _ H); exact He).
+  refine (neStk _ _ _ _ _ _ _ _ c0 _ c v (STB_sub _ _ _ _ _ _ (cN U_leaf G) vN Hr Hr' H I Hn) _ _ He').
   + replace (subst_term (up_term_term σ) P)[(subst_term σ n)..] with (subst_term σ P[n..]) by now asimpl.
     now apply IH.
   + exact (CVS_sub _ _ _ _ _ Hr H Hc).

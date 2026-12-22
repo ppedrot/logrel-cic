@@ -54,7 +54,7 @@ Inductive dnf : term -> Set :=
 with dne : term -> Set :=
   | dne_tRel {v} : dne (tRel v)
   | dne_tApp {s n t} : dne n -> dnf t -> dne (tApp n t s)
-  | dne_tNatElim {P hz hs n} : dnf P -> dnf hz -> dnf hs -> dne n -> dne (tNatElim P hz hs n)
+  | dne_tNatElim {s P hz hs n} : dnf P -> dnf hz -> dnf hs -> dne n -> dne (tNatElim s P hz hs n)
   | dne_tEmptyElim {s P n} : dnf P -> dne n -> dne (tEmptyElim s P n)
   | dne_tFst {n} : dne n -> dne (tFst n)
   | dne_tSnd {n} : dne n -> dne (tSnd n)
@@ -94,7 +94,7 @@ Inductive whnf : term -> Type :=
 with whne : term -> Type :=
   | whne_tRel {v} : whne (tRel v)
   | whne_tApp {s n t} : whne n -> whne (tApp n t s)
-  | whne_tNatElim {P hz hs n} : whne n -> whne (tNatElim P hz hs n)
+  | whne_tNatElim {s P hz hs n} : whne n -> whne (tNatElim s P hz hs n)
   | whne_tEmptyElim {s P e} : whne e -> whne (tEmptyElim s P e)
   | whne_tFst {p} : whne p -> whne (tFst p)
   | whne_tSnd {p} : whne p -> whne (tSnd p)
@@ -416,7 +416,7 @@ Qed.
 
 Variant dest_entry : Type :=
 | eEmptyElim (s : sort) (P : term)
-| eNatElim (P : term) (hs hz : term)
+| eNatElim (s : sort) (P : term) (hs hz : term)
 | eApp (u : term) (s : sort)
 | eFst
 | eSnd
@@ -426,7 +426,7 @@ Variant dest_entry : Type :=
 Definition zip1 (t : term) (e : dest_entry) : term :=
 match e with
   | eEmptyElim s P => (tEmptyElim s P t)
-  | eNatElim P hs hz => (tNatElim P hs hz t)
+  | eNatElim s P hs hz => (tNatElim s P hs hz t)
   | eApp u s => (tApp t u s)
   | eFst => tFst t
   | eSnd => tSnd t
@@ -578,7 +578,7 @@ Fixpoint is_nf ne t {struct t} := match t with
 | tRefl A t => negb ne && is_nf false A && is_nf false t
 | tRel _ => true
 | tApp t u _ => is_nf true t && is_nf false u
-| tNatElim P hz hs n => is_nf false P && is_nf false hz && is_nf false hs && is_nf true n
+| tNatElim s P hz hs n => is_nf false P && is_nf false hz && is_nf false hs && is_nf true n
 | tEmptyElim _ P e => is_nf false P && is_nf true e
 | tFst t => is_nf true t
 | tSnd t => is_nf true t
@@ -603,7 +603,7 @@ Fixpoint is_wnf ne t {struct t} := match t with
 | tRefl A t => negb ne
 | tRel _ => true
 | tApp t u s => is_wnf true t
-| tNatElim P hz hs n => is_wnf true n
+| tNatElim s P hz hs n => is_wnf true n
 | tEmptyElim _ P e => is_wnf true e
 | tFst t => is_wnf true t
 | tSnd t => is_wnf true t

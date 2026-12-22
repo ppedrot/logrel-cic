@@ -35,11 +35,11 @@ Definition eval_body (eval : bool -> term -> option term)
         Some (tApp t u s)
       else Some (tApp t u s)
     else None
-  | tNatElim P hz hs t =>
+  | tNatElim s P hz hs t =>
     let* t := eval false t in
     if isNatConstructor t then match t with
     | tZero => eval deep hz
-    | tSucc n => eval deep (tApp (tApp hs n set) (tNatElim P hz hs n) set)
+    | tSucc n => eval deep (tApp (tApp hs n set) (tNatElim s P hz hs n) s)
     | _ => None
     end else if is_whne t then
       if deep then
@@ -47,8 +47,8 @@ Definition eval_body (eval : bool -> term -> option term)
         let* P := eval true P in
         let* hz := eval true hz in
         let* hs := eval true hs in
-        Some (tNatElim P hz hs t)
-      else Some (tNatElim P hz hs t)
+        Some (tNatElim s P hz hs t)
+      else Some (tNatElim s P hz hs t)
     else None
   | tEmptyElim s P t =>
     let* t := eval false t in
@@ -184,10 +184,10 @@ Inductive bigstep : bool -> term -> term -> Set :=
 | bs_nat : [tNat ↓ tNat]
 | bs_zero : [tZero ↓ tZero]
 | bs_succ : forall t, [tSucc t ↓ tSucc t]
-| bs_natElim_zero : forall P hz hs t r, [t ↓ tZero] -> [hz ↓ r] -> [tNatElim P hz hs t ↓ r]
-| bs_natElim_succ : forall P hz hs t t₀ r,
-  [t ↓ tSucc t₀] -> [tApp (tApp hs t₀ set) (tNatElim P hz hs t₀) set ↓ r] -> [tNatElim P hz hs t ↓ r]
-| bs_natElim_ne : forall P hz hs t t₀, [t ↓ t₀] -> whne t₀ -> [tNatElim P hz hs t ↓ tNatElim P hz hs t₀]
+| bs_natElim_zero : forall s P hz hs t r, [t ↓ tZero] -> [hz ↓ r] -> [tNatElim s P hz hs t ↓ r]
+| bs_natElim_succ : forall s P hz hs t t₀ r,
+  [t ↓ tSucc t₀] -> [tApp (tApp hs t₀ set) (tNatElim s P hz hs t₀) s ↓ r] -> [tNatElim s P hz hs t ↓ r]
+| bs_natElim_ne : forall s P hz hs t t₀, [t ↓ t₀] -> whne t₀ -> [tNatElim s P hz hs t ↓ tNatElim s P hz hs t₀]
 | bs_empty : forall s, [tEmpty s ↓ tEmpty s]
 | bs_emptyElim_ne : forall s P t t₀, [t ↓ t₀] -> whne t₀ -> [tEmptyElim s P t ↓ tEmptyElim s P t₀]
 | bs_sig : forall A B, [tSig A B ↓ tSig A B]
@@ -215,12 +215,12 @@ Inductive bigstep : bool -> term -> term -> Set :=
 | dbs_nat : [tNat ⇊ tNat]
 | dbs_zero : [tZero ⇊ tZero]
 | dbs_succ : forall t t₀, [t ⇊ t₀] -> [tSucc t ⇊ tSucc t₀]
-| dbs_natElim_zero : forall P hz hs t r, [t ↓ tZero] -> [hz ⇊ r] -> [tNatElim P hz hs t ⇊ r]
-| dbs_natElim_succ : forall P hz hs t t₀ r,
-  [t ↓ tSucc t₀] -> [tApp (tApp hs t₀ set) (tNatElim P hz hs t₀) set ⇊ r] -> [tNatElim P hz hs t ⇊ r]
-| dbs_natElim_ne : forall P P₀ hz hz₀ hs hs₀ t n t₀,
+| dbs_natElim_zero : forall s P hz hs t r, [t ↓ tZero] -> [hz ⇊ r] -> [tNatElim s P hz hs t ⇊ r]
+| dbs_natElim_succ : forall s P hz hs t t₀ r,
+  [t ↓ tSucc t₀] -> [tApp (tApp hs t₀ set) (tNatElim s P hz hs t₀) s ⇊ r] -> [tNatElim s P hz hs t ⇊ r]
+| dbs_natElim_ne : forall s P P₀ hz hz₀ hs hs₀ t n t₀,
   [t ↓ n] -> whne n -> [P ⇊ P₀] -> [hz ⇊ hz₀] -> [hs ⇊ hs₀] -> [n ⇊ t₀] ->
-  [tNatElim P hz hs t ⇊ tNatElim P₀ hz₀ hs₀ t₀]
+  [tNatElim s P hz hs t ⇊ tNatElim s P₀ hz₀ hs₀ t₀]
 | dbs_empty : forall s, [tEmpty s ⇊ tEmpty s]
 | dbs_emptyElim_ne : forall s P P₀ t n t₀, [t ↓ n] -> whne n -> [P ⇊ P₀] -> [n ⇊ t₀] -> [tEmptyElim s P t ⇊ tEmptyElim s P₀ t₀]
 | dbs_sig : forall A A₀ B B₀, [A ⇊ A₀] -> [B ⇊ B₀] -> [tSig A B ⇊ tSig A₀ B₀]
@@ -589,13 +589,13 @@ Inductive OneRedAlg {deep : bool} : term -> term -> Type :=
 | appSubst {s t u a} :
     OneRedAlg (deep := false) t u ->
     [ tApp t a s ⤳ tApp u a s ]
-| natElimSubst {P hz hs n n'} :
+| natElimSubst {s P hz hs n n'} :
     OneRedAlg (deep := false) n n' ->
-    [ tNatElim P hz hs n ⤳ tNatElim P hz hs n' ]
-| natElimZero {P hz hs} :
-    [ tNatElim P hz hs tZero ⤳ hz ]
-| natElimSucc {P hz hs n} :
-    [ tNatElim P hz hs (tSucc n) ⤳ tApp (tApp hs n set) (tNatElim P hz hs n) set ]
+    [ tNatElim s P hz hs n ⤳ tNatElim s P hz hs n' ]
+| natElimZero {s P hz hs} :
+    [ tNatElim s P hz hs tZero ⤳ hz ]
+| natElimSucc {s P hz hs n} :
+    [ tNatElim s P hz hs (tSucc n) ⤳ tApp (tApp hs n set) (tNatElim s P hz hs n) s ]
 | emptyElimSubst {s P e e'} :
     OneRedAlg (deep := false) e e' ->
     [tEmptyElim s P e ⤳ tEmptyElim s P e']
@@ -634,14 +634,14 @@ Inductive OneRedAlg {deep : bool} : term -> term -> Type :=
   dne t -> [ u ⤳ u' ] -> [ tApp t u s ⤳ tApp t u' s ]
 | succArg {t t'} : deep ->
   [ t ⤳ t' ] -> [ tSucc t ⤳ tSucc t' ]
-| natElimHead {P hz hs n n'} : deep ->
-  whne n -> [ n ⤳ n' ] -> [ tNatElim P hz hs n ⤳ tNatElim P hz hs n' ]
-| natElimPred {P P' hz hs n} : deep ->
-  dne n -> [ P ⤳ P' ] -> [ tNatElim P hz hs n ⤳ tNatElim P' hz hs n ]
-| natElimBranchZero {P hz hz' hs n} : deep ->
-  dne n -> dnf P -> [ hz ⤳ hz' ] -> [ tNatElim P hz hs n ⤳ tNatElim P hz' hs n ]
-| natElimBranchSucc {P hz hs hs' n} : deep ->
-  dne n -> dnf P -> dnf hz -> [ hs ⤳ hs' ] -> [ tNatElim P hz hs n ⤳ tNatElim P hz hs' n ]
+| natElimHead {s P hz hs n n'} : deep ->
+  whne n -> [ n ⤳ n' ] -> [ tNatElim s P hz hs n ⤳ tNatElim s P hz hs n' ]
+| natElimPred {s P P' hz hs n} : deep ->
+  dne n -> [ P ⤳ P' ] -> [ tNatElim s P hz hs n ⤳ tNatElim s P' hz hs n ]
+| natElimBranchZero {s P hz hz' hs n} : deep ->
+  dne n -> dnf P -> [ hz ⤳ hz' ] -> [ tNatElim s P hz hs n ⤳ tNatElim s P hz' hs n ]
+| natElimBranchSucc {s P hz hs hs' n} : deep ->
+  dne n -> dnf P -> dnf hz -> [ hs ⤳ hs' ] -> [ tNatElim s P hz hs n ⤳ tNatElim s P hz hs' n ]
 | emptyElimHead {s P n n'} : deep ->
   whne n -> [ n ⤳ n' ] -> [ tEmptyElim s P n ⤳ tEmptyElim s P n' ]
 | emptyElimPred {s P P' n} : deep ->
@@ -963,9 +963,9 @@ Proof.
 intros; now constructor.
 Qed.
 
-Lemma oredalg_natElimSubst {P hz hs n n'} :
+Lemma oredalg_natElimSubst {s P hz hs n n'} :
   [ n ⤳ n' ] ->
-  [ tNatElim P hz hs n ⤳ tNatElim P hz hs n' ].
+  [ tNatElim s P hz hs n ⤳ tNatElim s P hz hs n' ].
 Proof.
 intros; now constructor.
 Qed.
@@ -1096,12 +1096,12 @@ Ltac unren t := lazymatch t with
 | tSucc ?t =>
   let t := unren t in
   constr:(tSucc t)
-| tNatElim ?P ?hz ?hs ?t =>
+| tNatElim ?s ?P ?hz ?hs ?t =>
   let P := unren P in
   let hz := unren hz in
   let hs := unren hs in
   let t := unren t in
-  constr:(tNatElim P hz hs t)
+  constr:(tNatElim s P hz hs t)
 | tId ?A ?x ?y =>
   let A := unren A in
   let x := unren x in
@@ -1207,7 +1207,7 @@ induction 1.
   now econstructor.
 Qed.
 
-Lemma redalg_natElim {P hs hz t t'} : [t ⤳* t'] -> [tNatElim P hs hz t ⤳* tNatElim P hs hz t'].
+Lemma redalg_natElim {s P hs hz t t'} : [t ⤳* t'] -> [tNatElim s P hs hz t ⤳* tNatElim s P hs hz t'].
 Proof.
 induction 1.
 + reflexivity.
@@ -1371,15 +1371,15 @@ intros n n₀ HRn; induction HRn.
   now constructor.
 Qed.
 
-Lemma dredalg_natElim : forall P P₀ hz hz₀ hs hs₀ t t₀,
+Lemma dredalg_natElim : forall s P P₀ hz hz₀ hs hs₀ t t₀,
   whne t -> [t ⇶* t₀] -> dne t₀ ->
   [P ⇶* P₀] -> dnf P₀ -> [hz ⇶* hz₀] -> dnf hz₀ -> [hs ⇶* hs₀] -> dnf hs₀ ->
-  [tNatElim P hz hs t ⇶* tNatElim P₀ hz₀ hs₀ t₀].
+  [tNatElim s P hz hs t ⇶* tNatElim s P₀ hz₀ hs₀ t₀].
 Proof.
-intros P P₀ hz hz₀ hs hs₀ t t₀ Ht HRt Hne HRP HP HRhz Hhz HRhs Hhs.
-transitivity (tNatElim P hz hs t₀);
-  [|transitivity (tNatElim P₀ hz hs t₀);
-    [|transitivity (tNatElim P₀ hz₀ hs t₀)]].
+intros s P P₀ hz hz₀ hs hs₀ t t₀ Ht HRt Hne HRP HP HRhz Hhz HRhs Hhs.
+transitivity (tNatElim s P hz hs t₀);
+  [|transitivity (tNatElim s P₀ hz hs t₀);
+    [|transitivity (tNatElim s P₀ hz₀ hs t₀)]].
 - clear - HRt Ht Hne; induction HRt.
   + constructor.
   + assert (whne t') by now eapply dred_whne.

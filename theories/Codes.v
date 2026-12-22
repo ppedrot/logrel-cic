@@ -127,6 +127,16 @@ Record leaf := {
   L_mix2 : forall D t v t' v', LE D t v t' v' -> LE D t v t' v;
   L_exp : forall D t t1 v t' t1' v', [t ⤳* t1] -> [t' ⤳* t1'] -> LE D t1 v t1' v' -> LE D t v t' v' }.
 
+(* Values of dependent pairs: a presheaf of first components, and a second component. The type of the latter depends on a
+   term for the first projection, which a value does not determine: so it is defined on any representative of it, among
+   those allowed by a predicate [gR], which is part of the value. *)
+#[universes(cumulative)] Record sgv {D : context} (VA : forall X, X ⊑ D -> Type) (KA : forall X (u : X ⊑ D), term -> VA X u -> Prop)
+  (VB : forall X (u : X ⊑ D) b (v : VA X u), KA X u b v -> Type) := mkG {
+  g1 : forall X (u : X ⊑ D), VA X u;
+  gR : forall X (u : X ⊑ D), term -> Prop;
+  g2 : forall X (u : X ⊑ D) b (k : KA X u b (g1 X u)), gR X u b -> VB X u b (g1 X u) k }.
+Arguments mkG {D VA KA VB}. Arguments g1 {D VA KA VB}. Arguments gR {D VA KA VB}. Arguments g2 {D VA KA VB}.
+
 Section Codes.
 Context (L : leaf).
 (* Small induction-recursion: a code is indexed by its presheaf of values. The codomain of a product, and its elements,
@@ -140,14 +150,20 @@ Context (L : leaf).
 | cP G G0 (w0 : G ⊑ G0) (so : sort) (Va : forall D, D ⊑ G0 -> Type) (a : code G0 Va)
     (K : forall D (w : D ⊑ G0), term -> Va D w -> Prop)
     (Vf : forall D (w : D ⊑ G0) (b : term) (v : Va D w), K D w b v -> forall X, X ⊑ D -> Type) (f : forall D w b v k, code D (Vf D w b v k)) :
-    code G (fun D w => forall X (u : X ⊑ D) b (v : Va X (u ∘ w ∘ w0)) (k : K X (u ∘ w ∘ w0) b v), Vf X (u ∘ w ∘ w0) b v k X hid).
+    code G (fun D w => forall X (u : X ⊑ D) b (v : Va X (u ∘ w ∘ w0)) (k : K X (u ∘ w ∘ w0) b v), Vf X (u ∘ w ∘ w0) b v k X hid)
+| cG G G0 (w0 : G ⊑ G0) (Va : forall D, D ⊑ G0 -> Type) (a : code G0 Va)
+    (K : forall D (w : D ⊑ G0), term -> Va D w -> Prop)
+    (Vf : forall D (w : D ⊑ G0) (b : term) (v : Va D w), K D w b v -> forall X, X ⊑ D -> Type) (f : forall D w b v k, code D (Vf D w b v k)) :
+    code G (fun D w => sgv (fun X (u : X ⊑ D) => Va X (u ∘ w ∘ w0)) (fun X u b v => K X (u ∘ w ∘ w0) b v) (fun X u b v k => Vf X (u ∘ w ∘ w0) b v k X hid)).
 
 Fixpoint dv {G V} (c : code G V) : forall D (w : D ⊑ G), V D w := match c with
 | cS _ _ => fun _ _ => tt | cN _ => fun _ _ => vN | cT _ _ => fun D _ => @N0 D | cL _ _ => fun D _ => Ld L D
-| cP _ _ w0 _ _ _ _ _ f => fun D w X u b v k => dv (f X _ b v k) X hid end.
+| cP _ _ w0 _ _ _ _ _ f => fun D w X u b v k => dv (f X _ b v k) X hid
+| cG _ _ w0 _ a _ _ f => fun D w => mkG (fun X u => dv a X (u ∘ w ∘ w0)) (fun _ _ _ => True) (fun X u b k _ => dv (f X _ b _ k) X hid) end.
 Definition rv {G V} (c : code G V) : forall D (w : D ⊑ G) X (u : X ⊑ D), V D w -> V X (u ∘ w) := match c with
 | cS _ _ => fun _ _ _ _ v => v | cN _ => fun _ _ _ _ v => v | cT _ _ => fun _ _ _ u v => rst u v | cL _ _ => fun D _ X u v => Lr L D X u v
-| cP _ _ _ _ _ _ _ _ _ => fun D w X u g Y y => g Y (y ∘ u) end.
+| cP _ _ _ _ _ _ _ _ _ => fun D w X u g Y y => g Y (y ∘ u)
+| cG _ _ _ _ _ _ _ _ => fun D w X u g => mkG (fun Y y => g1 g Y (y ∘ u)) (fun Y y => gR g Y (y ∘ u)) (fun Y y => g2 g Y (y ∘ u)) end.
 
 Record rels {G} (V : forall D, D ⊑ G -> Type) {G'} (V' : forall D, D ⊑ G' -> Type) := {
   Eq : forall D (w : D ⊑ G) (w' : D ⊑ G'), Prop;
@@ -189,13 +205,42 @@ Fixpoint rl {G V} (c : code G V) : forall G' V' (c' : code G' V'), rels V V' := 
            let h' := rv c' X hid Y y (g' X u b' v' k') in let h1' := g' Y (y ∘ u) (Rh y b') (rv a' _ _ _ y v') k1' in
            E (rl c _ _ c') Y y y T h T' h' /\ E (rl c _ _ c1') Y y hid T h T' h1' /\
            E (rl c1 _ _ c') Y hid y T h1 T' h' /\ E (rl c1 _ _ c1') Y hid hid T h1 T' h1' |}
+  | _ => no end
+(* the equivalence is that of products, so that its theory applies *)
+| cG G G0 w0 Va a K Vf f => fun G' V' c' =>
+  match c' in code G' V' return rels (fun D (w : D ⊑ G) => sgv (fun X (u : X ⊑ D) => Va X (u ∘ w ∘ w0)) (fun X u b v => K X (u ∘ w ∘ w0) b v) (fun X u b v k => Vf X (u ∘ w ∘ w0) b v k X hid)) V' with
+  | cG _ G0' w0' Va' a' K' Vf' f' =>
+    {| Eq := fun D w w' => set = set /\ Eq (rl a _ _ a') D (w ∘ w0) (w' ∘ w0') /\ Ks (rl a _ _ a') K K' D (w ∘ w0) (w' ∘ w0') /\
+         forall X (u : X ⊑ D) b v b' v', E (rl a _ _ a') X (u ∘ w ∘ w0) (u ∘ w' ∘ w0') b v b' v' -> forall Y (y : Y ⊑ X) k k1 k' k1',
+           let c := f X (u ∘ w ∘ w0) b v k in let c1 := f Y (y ∘ u ∘ w ∘ w0) (Rh y b) (rv a _ _ _ y v) k1 in
+           let c' := f' X (u ∘ w' ∘ w0') b' v' k' in let c1' := f' Y (y ∘ u ∘ w' ∘ w0') (Rh y b') (rv a' _ _ _ y v') k1' in
+           Eq (rl c _ _ c') Y y y /\ Eq (rl c _ _ c1') Y y hid /\ Eq (rl c1 _ _ c') Y hid y /\ Eq (rl c1 _ _ c1') Y hid hid;
+       E := fun D w w' t g t' g' =>
+         (forall X (u : X ⊑ D) Y (y : Y ⊑ X), let T := tFst (Rh (y ∘ u) t) in let T' := tFst (Rh (y ∘ u) t') in
+           let h := rv a X (u ∘ w ∘ w0) Y y (g1 g X u) in let h1 := g1 g Y (y ∘ u) in let h' := rv a' X (u ∘ w' ∘ w0') Y y (g1 g' X u) in let h1' := g1 g' Y (y ∘ u) in
+           let R := E (rl a _ _ a') Y (y ∘ u ∘ w ∘ w0) (y ∘ u ∘ w' ∘ w0') in R T h T' h' /\ R T h T' h1' /\ R T h1 T' h' /\ R T h1 T' h1') /\
+         (forall X (u : X ⊑ D) b, E (rl a _ _ a') X (u ∘ w ∘ w0) (u ∘ w' ∘ w0') b (g1 g X u) (tFst (Rh u t')) (g1 g' X u) -> gR g X u b) /\
+         (forall X (u : X ⊑ D) b', E (rl a _ _ a') X (u ∘ w ∘ w0) (u ∘ w' ∘ w0') (tFst (Rh u t)) (g1 g X u) b' (g1 g' X u) -> gR g' X u b') /\
+         (forall X (u : X ⊑ D) b b', E (rl a _ _ a') X (u ∘ w ∘ w0) (u ∘ w' ∘ w0') b (g1 g X u) (tFst (Rh u t')) (g1 g' X u) ->
+           E (rl a _ _ a') X (u ∘ w ∘ w0) (u ∘ w' ∘ w0') (tFst (Rh u t)) (g1 g X u) b' (g1 g' X u) -> forall Y (y : Y ⊑ X) k k1 k' k1' q q1 q' q1',
+           let c := f X (u ∘ w ∘ w0) b (g1 g X u) k in let c1 := f Y (y ∘ u ∘ w ∘ w0) (Rh y b) (g1 g Y (y ∘ u)) k1 in
+           let c' := f' X (u ∘ w' ∘ w0') b' (g1 g' X u) k' in let c1' := f' Y (y ∘ u ∘ w' ∘ w0') (Rh y b') (g1 g' Y (y ∘ u)) k1' in
+           let T := tSnd (Rh (y ∘ u) t) in let T' := tSnd (Rh (y ∘ u) t') in
+           let h := rv c X hid Y y (g2 g X u b k q) in let h1 := g2 g Y (y ∘ u) (Rh y b) k1 q1 in
+           let h' := rv c' X hid Y y (g2 g' X u b' k' q') in let h1' := g2 g' Y (y ∘ u) (Rh y b') k1' q1' in
+           E (rl c _ _ c') Y y y T h T' h' /\ E (rl c _ _ c1') Y y hid T h T' h1' /\
+           E (rl c1 _ _ c') Y hid y T h1 T' h' /\ E (rl c1 _ _ c1') Y hid hid T h1 T' h1') |}
   | _ => no end end.
 Notation "c ≈[ w , w' ] c'" := (Eq (rl c _ _ c') _ w w') (at level 70).
 
 Lemma Eq_rst {G V} (c : code G V) : forall G' V' (c' : code G' V') D (w : D ⊑ G) (w' : D ⊑ G') X (u : X ⊑ D), c ≈[w, w'] c' -> c ≈[u ∘ w, u ∘ w'] c'.
 Proof.
-induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa K Vf f IHf]; intros G' V' c' D w w' X u H; destruct c'; try exact H.
+induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa K Vf f IHf|G G0 w0 Va a IHa K Vf f IHf]; intros G' V' c' D w w' X u H; destruct c'; try exact H.
 - destruct H as (H1&H2&H3); split; [exact (cand_rst _ _ u _ H1)|split; [exact (cand_rst _ _ u _ H2)|exact (eqr_rst _ _ u _ _ H3)]].
+- destruct H as (H1&H2&[S1 S2]&H3); split; [exact H1|split; [exact (IHa _ _ _ _ _ _ _ u H2)|split; [split|]]].
+  + intros Y y; exact (S1 Y (y ∘ u)).
+  + intros Y y; exact (S2 Y (y ∘ u)).
+  + intros Y y; exact (H3 Y (y ∘ u)).
 - destruct H as (H1&H2&[S1 S2]&H3); split; [exact H1|split; [exact (IHa _ _ _ _ _ _ _ u H2)|split; [split|]]].
   + intros Y y; exact (S1 Y (y ∘ u)).
   + intros Y y; exact (S2 Y (y ∘ u)).
@@ -204,12 +249,17 @@ Qed.
 Lemma E_rst {G V} (c : code G V) G' V' (c' : code G' V') D (w : D ⊑ G) (w' : D ⊑ G') X (u : X ⊑ D) t v t' v' : c ≈[w, w'] c' ->
   E (rl c _ _ c') D w w' t v t' v' -> E (rl c _ _ c') X (u ∘ w) (u ∘ w') (Rh u t) (rv c _ _ _ u v) (Rh u t') (rv c' _ _ _ u v').
 Proof.
-intros He H; destruct c as [G P|G|G so|G l|G G0 w0 so Va a K Vf f], c' as [G' P'|G'|G' so'|G' l'|G' G0' w0' so' Va' a' K' Vf' f']; try contradiction.
+intros He H; destruct c as [G P|G|G so|G l|G G0 w0 so Va a K Vf f|G G0 w0 Va a K Vf f], c' as [G' P'|G'|G' so'|G' l'|G' G0' w0' so' Va' a' K' Vf' f'|G' G0' w0' Va' a' K' Vf' f']; try contradiction.
 - destruct He as (H1&H2&H3), H as [K K']; split; [exact (c_mono _ H1 D hid X u _ _ K)|exact (c_mono _ H2 D hid X u _ _ K')].
 - destruct H as [H1 H2]; split; [exact H1|now apply nrel_mono].
 - destruct H as (H1&H2&H3&H4); split; [now apply cv_Rh|split; [now apply cand_rst|split; [now apply cand_rst|now apply eqr_rst]]].
 - now apply L_mono.
 - intros Y y b x b' x' Hb Z z; cbn zeta; rewrite !Rh_comp; exact (H Y (y ∘ u) b x b' x' Hb Z z).
+- destruct H as (A&B&B'&C); split; [|split; [|split]].
+  + intros Y y Z z; cbv zeta; rewrite !Rh_comp; exact (A Y (y ∘ u) Z z).
+  + intros Y y b; rewrite Rh_comp; exact (B Y (y ∘ u) b).
+  + intros Y y b; rewrite Rh_comp; exact (B' Y (y ∘ u) b).
+  + intros Y y b b'; rewrite !Rh_comp; intros Hb Hb' Z z; rewrite !Rh_comp; exact (C Y (y ∘ u) b b' Hb Hb' Z z).
 Qed.
 Lemma E_hid {X V V'} (c : code X V) (c' : code X V') t v t' v' : E (rl c _ _ c') X hid hid (Rh (@hid X) t) (rv c X hid X hid v) (Rh (@hid X) t') (rv c' X hid X hid v') ->
   E (rl c _ _ c') X hid hid t v t' v'.
@@ -222,23 +272,28 @@ Lemma Rh_app D X (u : X ⊑ D) Y (y : Y ⊑ X) t b so : Rh y (tApp (Rh u t) b so
 Proof. rewrite <- Rh_comp; reflexivity. Qed.
 
 (* the laws, with the casts: as those of products rely on the laws of the domain, both are defined at the same time *)
-Record Law {G V} (c : code G V) : Type := {
-  l_eq2 : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1 G2 V2 (c2 : code G2 V2) w2, c ≈[w, w1] c1 -> c2 ≈[w2, w1] c1 -> c ≈[w, w2] c2;
-  l_eq : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1 G2 V2 (c2 : code G2 V2) w2, c ≈[w, w1] c1 -> c ≈[w, w2] c2 -> c1 ≈[w1, w2] c2;
-  l_sym : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1 G2 V2 (c2 : code G2 V2) w2 t v t' v', c ≈[w, w1] c1 -> c ≈[w, w2] c2 ->
+Record Law@{v w | +} {G} {V : forall D, D ⊑ G -> Type@{v}} (c : code@{v v w v w} G V) : Type := {
+  l_eq2 : forall D (w : D ⊑ G) G1 V1 (c1 : code@{v v w v w} G1 V1) w1 G2 V2 (c2 : code@{v v w v w} G2 V2) w2, c ≈[w, w1] c1 -> c2 ≈[w2, w1] c1 -> c ≈[w, w2] c2;
+  l_eq : forall D (w : D ⊑ G) G1 V1 (c1 : code@{v v w v w} G1 V1) w1 G2 V2 (c2 : code@{v v w v w} G2 V2) w2, c ≈[w, w1] c1 -> c ≈[w, w2] c2 -> c1 ≈[w1, w2] c2;
+  l_sym : forall D (w : D ⊑ G) G1 V1 (c1 : code@{v v w v w} G1 V1) w1 G2 V2 (c2 : code@{v v w v w} G2 V2) w2 t v t' v', c ≈[w, w1] c1 -> c ≈[w, w2] c2 ->
     E (rl c1 _ _ c2) D w1 w2 t v t' v' -> E (rl c2 _ _ c1) D w2 w1 t' v' t v;
-  l_trans : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1 G2 V2 (c2 : code G2 V2) w2 G3 V3 (c3 : code G3 V3) w3 t v t' v' t'' v'',
+  l_trans : forall D (w : D ⊑ G) G1 V1 (c1 : code@{v v w v w} G1 V1) w1 G2 V2 (c2 : code@{v v w v w} G2 V2) w2 G3 V3 (c3 : code@{v v w v w} G3 V3) w3 t v t' v' t'' v'',
     c ≈[w, w1] c1 -> c ≈[w, w2] c2 -> c ≈[w, w3] c3 ->
     E (rl c1 _ _ c2) D w1 w2 t v t' v' -> E (rl c2 _ _ c3) D w2 w3 t' v' t'' v'' -> E (rl c1 _ _ c3) D w1 w3 t v t'' v'';
-  up : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1, c ≈[w, w1] c1 -> V D w -> V1 D w1;
-  dn : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1, c ≈[w, w1] c1 -> V1 D w1 -> V D w;
-  l_up : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1 (H : c ≈[w, w1] c1) t v,
+  up : forall D (w : D ⊑ G) G1 V1 (c1 : code@{v v w v w} G1 V1) w1, c ≈[w, w1] c1 -> V D w -> V1 D w1;
+  dn : forall D (w : D ⊑ G) G1 V1 (c1 : code@{v v w v w} G1 V1) w1, c ≈[w, w1] c1 -> V1 D w1 -> V D w;
+  l_up : forall D (w : D ⊑ G) G1 V1 (c1 : code@{v v w v w} G1 V1) w1 (H : c ≈[w, w1] c1) t v,
     E (rl c _ _ c) D w w t v t v -> E (rl c _ _ c1) D w w1 t v t (up D w G1 V1 c1 w1 H v);
-  l_dn : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1 (H : c ≈[w, w1] c1) t v,
-    E (rl c1 _ _ c1) D w1 w1 t v t v -> E (rl c _ _ c1) D w w1 t (dn D w G1 V1 c1 w1 H v) t v }.
+  l_dn : forall D (w : D ⊑ G) G1 V1 (c1 : code@{v v w v w} G1 V1) w1 (H : c ≈[w, w1] c1) t v,
+    E (rl c1 _ _ c1) D w1 w1 t v t v -> E (rl c _ _ c1) D w w1 t (dn D w G1 V1 c1 w1 H v) t v;
+  (* terms and values are related independently *)
+  l_mix2 : forall D (w : D ⊑ G) G1 V1 (c1 : code@{v v w v w} G1 V1) w1 t v t' v', c ≈[w, w1] c1 -> E (rl c _ _ c1) D w w1 t v t' v' -> E (rl c _ _ c) D w w t v t' v;
+  l_mix : forall D (w : D ⊑ G) G1 V1 (c1 : code@{v v w v w} G1 V1) w1 t v t' v', c ≈[w, w1] c1 ->
+    E (rl c _ _ c1) D w w1 t v t v' -> E (rl c _ _ c) D w w t v t' v -> E (rl c _ _ c1) D w w1 t' v t' v' }.
 Arguments l_eq2 {G V c} _ {D w G1 V1 c1 w1 G2 V2 c2 w2}. Arguments l_eq {G V c} _ {D w G1 V1 c1 w1 G2 V2 c2 w2}.
 Arguments l_sym {G V c} _ {D w G1 V1 c1 w1 G2 V2 c2 w2 t v t' v'}. Arguments l_trans {G V c} _ {D w G1 V1 c1 w1 G2 V2 c2 w2 G3 V3 c3 w3 t v t' v' t'' v''}.
 Arguments up {G V c} _ {D w G1 V1 c1 w1}. Arguments dn {G V c} _ {D w G1 V1 c1 w1}. Arguments l_up {G V c} _ {D w G1 V1 c1 w1} H {t v}. Arguments l_dn {G V c} _ {D w G1 V1 c1 w1} H {t v}.
+Arguments l_mix2 {G V c} _ {D w G1 V1 c1 w1 t v t' v'}. Arguments l_mix {G V c} _ {D w G1 V1 c1 w1 t v t' v'}.
 
 Section Handle.
 Context {G V} (c : code G V) (H : Law c).
@@ -253,7 +308,38 @@ Proof. intros H1 H2 K; exact (l_trans H H2 H1 H2 (l_sym H H1 H2 K) K). Qed.
 Lemma h_h {D} {w : D ⊑ G} {G1 V1} {c1 : code G1 V1} {w1 G2 V2} {c2 : code G2 V2} {w2 t v t' v'} : c ≈[w, w1] c1 -> c ≈[w, w2] c2 ->
   E (rl c1 _ _ c2) D w1 w2 t v t' v' -> exists x, E (rl c _ _ c1) D w w1 t x t v /\ E (rl c _ _ c2) D w w2 t x t' v'.
 Proof. intros H1 H2 K; exists (dn H H1 v); pose proof (l_dn H H1 (h_l H1 H2 K)) as M; split; [exact M|exact (l_trans H (h_refl H1) H1 H2 M K)]. Qed.
+Lemma h_s {D} {w : D ⊑ G} {G1 V1} {c1 : code G1 V1} {w1} : c ≈[w, w1] c1 -> c1 ≈[w1, w] c. Proof. intros K; exact (l_eq H K (h_refl K)). Qed.
+Lemma h_tr {D} {w : D ⊑ G} {G1 V1} {c1 : code G1 V1} {w1 G2 V2} {c2 : code G2 V2} {w2} : Law c1 -> c ≈[w, w1] c1 -> c1 ≈[w1, w2] c2 -> c ≈[w, w2] c2.
+Proof. intros H1 K K'; exact (l_eq2 H K (l_eq H1 K' (l_eq2 H1 K' K'))). Qed.
+(* the points related to a given one *)
+Definition In {D} (w : D ⊑ G) t0 x0 {G1 V1} (c1 : code G1 V1) w1 t v := c ≈[w, w1] c1 /\ E (rl c _ _ c1) D w w1 t0 x0 t v.
+Section In.
+Context {D} {w : D ⊑ G} {t0 : term} {x0 : V D w}.
+Lemma In_E {G1 V1} {c1 : code G1 V1} {w1 G2 V2} {c2 : code G2 V2} {w2 t v t' v'} : In w t0 x0 c1 w1 t v -> In w t0 x0 c2 w2 t' v' -> E (rl c1 _ _ c2) D w1 w2 t v t' v'.
+Proof. intros [H1 M1] [H2 M2]; exact (l_trans H H1 (h_refl H1) H2 (l_sym H (h_refl H1) H1 M1) M2). Qed.
+Lemma In_ext {G1 V1} {c1 : code G1 V1} {w1 G2 V2} {c2 : code G2 V2} {w2 t v t' v'} : In w t0 x0 c1 w1 t v -> c ≈[w, w2] c2 -> E (rl c1 _ _ c2) D w1 w2 t v t' v' -> In w t0 x0 c2 w2 t' v'.
+Proof. intros [H1 M1] H2 M; split; [exact H2|exact (l_trans H (h_refl H1) H1 H2 M1 M)]. Qed.
+Lemma In_ext' {G1 V1} {c1 : code G1 V1} {w1 G2 V2} {c2 : code G2 V2} {w2 t v t' v'} : In w t0 x0 c1 w1 t v -> c ≈[w, w2] c2 -> E (rl c2 _ _ c1) D w2 w1 t' v' t v -> In w t0 x0 c2 w2 t' v'.
+Proof. intros I H2 M; exact (In_ext I H2 (l_sym H H2 (proj1 I) M)). Qed.
+Lemma In_x {G1 V1} {c1 : code G1 V1} {w1 G2 V2} {c2 : code G2 V2} {w2 t v t' v'} : In w t0 x0 c1 w1 t v -> In w t0 x0 c2 w2 t' v' -> In w t0 x0 c1 w1 t' v.
+Proof.
+intros [H1 M1] [H2 M2]; pose proof (h_refl H1) as H0; split; [exact H1|].
+pose proof (l_mix2 H H1 M1) as N1; pose proof (l_mix2 H H2 M2) as N2; pose proof (l_sym H H0 H0 N1) as N1'.
+exact (l_trans H H0 H0 H1 N2 (l_mix H H1 (l_trans H H0 H0 H1 N1' M1) (l_trans H H0 H0 H0 N1' N2))).
+Qed.
+Lemma In_rst {G1 V1} {c1 : code G1 V1} {w1 t v} X (u : X ⊑ D) : In w t0 x0 c1 w1 t v -> In (u ∘ w) (Rh u t0) (rv c _ _ _ u x0) c1 (u ∘ w1) (Rh u t) (rv c1 _ _ _ u v).
+Proof. intros [H1 M1]; split; [exact (Eq_rst _ _ _ _ _ _ _ _ u H1)|exact (E_rst _ _ _ _ _ _ _ _ u _ _ _ _ H1 M1)]. Qed.
+End In.
+Lemma In_of {D} {w : D ⊑ G} {G1 V1} {c1 : code G1 V1} {w1 G2 V2} {c2 : code G2 V2} {w2 t v t' v'} : c ≈[w, w1] c1 -> c ≈[w, w2] c2 ->
+  E (rl c1 _ _ c2) D w1 w2 t v t' v' -> exists x, In w t x c1 w1 t v /\ In w t x c2 w2 t' v'.
+Proof. intros H1 H2 K; destruct (h_h H1 H2 K) as (x&M1&M2); exists x; split; split; assumption. Qed.
 End Handle.
+Lemma E_hidv {X V V'} (c : code X V) (c' : code X V') t v t' v' : E (rl c _ _ c') X hid hid t (rv c X hid X hid v) t' (rv c' X hid X hid v') -> E (rl c _ _ c') X hid hid t v t' v'.
+Proof. intros H; destruct c, c'; try exact H; cbn in H; rewrite !Lr_id in H; exact H. Qed.
+Lemma E_hidw {G V G' V'} (c : code G V) (c' : code G' V') X w w' t v t' v' : E (rl c _ _ c') X w w' t (rv c X w X hid v) t' (rv c' X w' X hid v') -> E (rl c _ _ c') X w w' t v t' v'.
+Proof. intros H; destruct c, c'; try exact H; cbn in H; rewrite !Lr_id in H; exact H. Qed.
+Lemma FR {G X Y} (y : Y ⊑ X) (u : X ⊑ G) t : tFst (Rh (y ∘ u) t) = Rh y (tFst (Rh u t)). Proof. rewrite <- Rh_comp; reflexivity. Qed.
+Lemma SR {G X Y} (y : Y ⊑ X) (u : X ⊑ G) t : tSnd (Rh (y ∘ u) t) = Rh y (tSnd (Rh u t)). Proof. rewrite <- Rh_comp; reflexivity. Qed.
 
 Section LawP.
 Context {G G0} (w0 : G ⊑ G0) (so : sort) {Va} (a : code G0 Va) (K : forall D (w : D ⊑ G0), term -> Va D w -> Prop)
@@ -298,7 +384,7 @@ Notation X_ u H := (Eq_rst _ _ _ _ _ _ _ _ u H).
 
 Lemma P_eq2 : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1 G2 V2 (c2 : code G2 V2) w2, cPw ≈[w, w1] c1 -> c2 ≈[w2, w1] c1 -> cPw ≈[w, w2] c2.
 Proof.
-intros D w G1 V1 c1 w1 G2 V2 c2 w2 H1 H2; destruct c1 as [| | | |G1 G1' w01 so1 Va1 a1 K1 Vf1 f1]; try contradiction; destruct c2 as [| | | |G2 G2' w02 so2 Va2 a2 K2 Vf2 f2]; try contradiction.
+intros D w G1 V1 c1 w1 G2 V2 c2 w2 H1 H2; destruct c1 as [| | | |G1 G1' w01 so1 Va1 a1 K1 Vf1 f1|]; try contradiction; destruct c2 as [| | | |G2 G2' w02 so2 Va2 a2 K2 Vf2 f2|]; try contradiction.
 destruct H1 as (e1&Ha1&S1&Hf1), H2 as (e2&Ha2&S2&Hf2); subst so1 so2.
 pose proof (l_eq2 IHa Ha1 Ha2) as Ha; pose proof (Kl Ha1 S1) as L0; pose proof (Kr Ha1 S1) as L1; pose proof (h_refl a IHa Ha) as Hr.
 assert (L2 : Kv a2 K2 D (w2 ∘ w02)).
@@ -316,7 +402,7 @@ split; [exact (l_eq2 (IHf _ _ _ _ _) A1 B1)|split; [exact (l_eq2 (IHf _ _ _ _ _)
 Qed.
 Lemma P_eq : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1 G2 V2 (c2 : code G2 V2) w2, cPw ≈[w, w1] c1 -> cPw ≈[w, w2] c2 -> c1 ≈[w1, w2] c2.
 Proof.
-intros D w G1 V1 c1 w1 G2 V2 c2 w2 H1 H2; destruct c1 as [| | | |G1 G1' w01 so1 Va1 a1 K1 Vf1 f1]; try contradiction; destruct c2 as [| | | |G2 G2' w02 so2 Va2 a2 K2 Vf2 f2]; try contradiction.
+intros D w G1 V1 c1 w1 G2 V2 c2 w2 H1 H2; destruct c1 as [| | | |G1 G1' w01 so1 Va1 a1 K1 Vf1 f1|]; try contradiction; destruct c2 as [| | | |G2 G2' w02 so2 Va2 a2 K2 Vf2 f2|]; try contradiction.
 destruct H1 as (e1&Ha1&S1&Hf1), H2 as (e2&Ha2&S2&Hf2); subst so1 so2; split; [reflexivity|split; [exact (l_eq IHa Ha1 Ha2)|split; [exact (Ks_of Ha1 Ha2 (Kr Ha1 S1) (Kr Ha2 S2))|]]].
 intros X u b v b2 v2 Hb Y y k1 k1y k2 k2y; cbv zeta.
 destruct (h_h a IHa (X_ u Ha1) (X_ u Ha2) Hb) as (x&M1&M2).
@@ -327,7 +413,7 @@ Qed.
 Lemma P_sym : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1 G2 V2 (c2 : code G2 V2) w2 t v t' v', cPw ≈[w, w1] c1 -> cPw ≈[w, w2] c2 ->
     E (rl c1 _ _ c2) D w1 w2 t v t' v' -> E (rl c2 _ _ c1) D w2 w1 t' v' t v.
 Proof.
-intros D w G1 V1 c1 w1 G2 V2 c2 w2 t g t' g' H1 H2 H; destruct c1 as [| | | |G1 G1' w01 so1 Va1 a1 K1 Vf1 f1]; try contradiction; destruct c2 as [| | | |G2 G2' w02 so2 Va2 a2 K2 Vf2 f2]; try contradiction.
+intros D w G1 V1 c1 w1 G2 V2 c2 w2 t g t' g' H1 H2 H; destruct c1 as [| | | |G1 G1' w01 so1 Va1 a1 K1 Vf1 f1|]; try contradiction; destruct c2 as [| | | |G2 G2' w02 so2 Va2 a2 K2 Vf2 f2|]; try contradiction.
 destruct H1 as (e1&Ha1&S1&Hf1), H2 as (e2&Ha2&S2&Hf2); subst so1 so2.
 intros X u b2 v2 b v Hb' Y y k2 k2y k1 k1y; cbv zeta.
 pose proof (X_ u Ha1) as X1; pose proof (X_ u Ha2) as X2; pose proof (l_sym IHa X2 X1 Hb') as Hb.
@@ -340,8 +426,8 @@ Lemma P_trans : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1 G2 V2 (c2 : co
     cPw ≈[w, w1] c1 -> cPw ≈[w, w2] c2 -> cPw ≈[w, w3] c3 ->
     E (rl c1 _ _ c2) D w1 w2 t v t' v' -> E (rl c2 _ _ c3) D w2 w3 t' v' t'' v'' -> E (rl c1 _ _ c3) D w1 w3 t v t'' v''.
 Proof.
-intros D w G1 V1 c1 w1 G2 V2 c2 w2 G3 V3 c3 w3 t g t' g' t'' g'' H1 H2 H3 H H'; destruct c1 as [| | | |G1 G1' w01 so1 Va1 a1 K1 Vf1 f1]; try contradiction;
-  destruct c2 as [| | | |G2 G2' w02 so2 Va2 a2 K2 Vf2 f2]; try contradiction; destruct c3 as [| | | |G3 G3' w03 so3 Va3 a3 K3 Vf3 f3]; try contradiction.
+intros D w G1 V1 c1 w1 G2 V2 c2 w2 G3 V3 c3 w3 t g t' g' t'' g'' H1 H2 H3 H H'; destruct c1 as [| | | |G1 G1' w01 so1 Va1 a1 K1 Vf1 f1|]; try contradiction;
+  destruct c2 as [| | | |G2 G2' w02 so2 Va2 a2 K2 Vf2 f2|]; try contradiction; destruct c3 as [| | | |G3 G3' w03 so3 Va3 a3 K3 Vf3 f3|]; try contradiction.
 destruct H1 as (e1&Ha1&S1&Hf1), H2 as (e2&Ha2&S2&Hf2), H3 as (e3&Ha3&S3&Hf3); subst so1 so2 so3.
 intros X u b1 v1 b3 v3 Hb Y y k1 k1y k3 k3y; cbv zeta.
 pose proof (X_ u Ha1) as X1; pose proof (X_ u Ha2) as X2; pose proof (X_ u Ha3) as X3; pose proof (h_refl a IHa X1) as Xr.
@@ -386,6 +472,16 @@ Notation P1 := (cP G1 G1' w01 so1 Va1 a1 K1 Vf1 f1).
 Lemma c_refl {X} (u : X ⊑ D) : a ≈[u ∘ w ∘ w0, u ∘ w ∘ w0] a. Proof. exact (h_refl a IHa (Xa u)). Qed.
 Lemma c_refl1 : a1 ≈[w1 ∘ w01, w1 ∘ w01] a1. Proof. exact (l_eq IHa Ha Ha). Qed.
 Notation Hf := (proj2 (proj2 (proj2 H))).
+(* the codomain at a related argument, and at an argument related to the restriction *)
+Lemma c_F1 {X} (u : X ⊑ D) {t0} {x0 : Va X (u ∘ w ∘ w0)} {b} {v : Va1 X (u ∘ w1 ∘ w01)} (I : In a (u ∘ w ∘ w0) t0 x0 a1 (u ∘ w1 ∘ w01) b v) k0 k1 Y (y : Y ⊑ X) : f X (u ∘ w ∘ w0) t0 x0 k0 ≈[y, y] f1 X (u ∘ w1 ∘ w01) b v k1.
+Proof. exact (Eq_rst _ _ _ _ _ _ _ _ y (c_f u (proj2 I) k0 k1)). Qed.
+Lemma c_F2 {X} (u : X ⊑ D) {t0} {x0 : Va X (u ∘ w ∘ w0)} k0 Y (y : Y ⊑ X) {b} {v : Va1 Y (y ∘ u ∘ w1 ∘ w01)} (I : In a (y ∘ u ∘ w ∘ w0) (Rh y t0) (rv a _ _ _ y x0) a1 (y ∘ u ∘ w1 ∘ w01) b v) k1 :
+  f X (u ∘ w ∘ w0) t0 x0 k0 ≈[y, hid] f1 Y (y ∘ u ∘ w1 ∘ w01) b v k1.
+Proof.
+pose proof (proj2 (proj2 (proj2 (P_eq2 _ _ _ _ _ _ _ _ _ _ H H)))) as Hf0; pose proof (proj1 (KK _ u _ _) k0) as V0.
+destruct (Kv2 (h_refl a IHa Ha) KK _ u _ _ _ y V0) as [_ ky].
+destruct (Hf0 X u _ _ _ _ V0 Y y k0 ky k0 ky) as (_&A&_); exact (h_tr _ (IHf _ _ _ _ _) (IHf _ _ _ _ _) A (c_f (y ∘ u) (proj2 I) ky k1)).
+Qed.
 Lemma P_l_up t g : E (rl cPw _ _ cPw) D w w t g t g -> E (rl cPw _ _ P1) D w w1 t g t (P_up g).
 Proof.
 intros Hg; pose proof (proj2 (proj2 (proj2 (P_eq2 _ _ _ _ _ _ _ _ _ _ H H)))) as Hf0; assert (e : so = so1) by exact (proj1 H).
@@ -437,9 +533,37 @@ pose proof (l_trans (IHf _ _ _ _ _) V4 (c_f (y ∘ u) Mx' ky kx') A4 S2 Q) as Z4
 split; [exact (l_trans (IHf _ _ _ _ _) V1 F1 A1 S1 P1)|split; [exact (l_trans (IHf _ _ _ _ _) V1 F1 A2 S1 P2)|split; [exact (l_trans (IHf _ _ _ _ _) V4 A4 A3 Z4 N3)|exact Z4]]].
 Qed.
 End Cast.
+Lemma P_mix2 : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1 t v t' v', cPw ≈[w, w1] c1 -> E (rl cPw _ _ c1) D w w1 t v t' v' -> E (rl cPw _ _ cPw) D w w t v t' v.
+Proof.
+intros D w G1 V1 c1 w1 t g t' g' He H; destruct c1 as [| | | |G1 G1' w01 so1 Va1 a1 K1 Vf1 f1|]; try contradiction.
+pose proof (P_eq2 _ _ _ _ _ _ _ _ _ _ He He) as H0; pose proof (P_trans _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H0 He H0 H (P_sym _ _ _ _ _ _ _ _ _ _ _ _ _ _ H0 He H)) as Hg.
+pose proof He as (e&Ha&S&Hf); subst so1.
+intros X u b1 x1 b2 x2 Hb Y y k ky k2 k2y; pose proof (X_ u Ha) as Ha'; pose proof (h_refl a IHa Ha') as Hl.
+pose proof (l_up IHa Ha' (h_r a IHa Hl Hl Hb)) as M0; destruct (Kv2 (l_eq IHa Ha Ha) (Kr Ha S) _ u _ _ _ y (h_r a IHa Hl Ha' M0)) as [k' k'y].
+destruct (Hg X u _ _ _ _ Hb Y y k ky k2 k2y) as (A1&A2&A3&A4), (H X u _ _ _ _ M0 Y y k2 k2y k' k'y) as (B1&B2&B3&B4), (Hf X u _ _ _ _ M0 Y y k2 k2y k' k'y) as (C1&C2&C3&C4).
+destruct (proj2 (proj2 (proj2 H0)) X u _ _ _ _ Hb Y y k ky k2 k2y) as (F1&F2&F3&F4); cbv zeta in *.
+pose proof (l_mix2 (IHf _ _ _ _ _) C1 B1) as M; pose proof (l_mix2 (IHf _ _ _ _ _) C3 B3) as M'.
+split; [exact (l_trans (IHf _ _ _ _ _) (h_refl _ (IHf _ _ _ _ _) F1) F1 F1 A1 M)|split; [exact (l_trans (IHf _ _ _ _ _) (h_refl _ (IHf _ _ _ _ _) F1) F2 F2 A2 M')|split;
+  [exact (l_trans (IHf _ _ _ _ _) (h_refl _ (IHf _ _ _ _ _) F3) F3 F3 A3 M)|exact (l_trans (IHf _ _ _ _ _) (h_refl _ (IHf _ _ _ _ _) F4) F4 F4 A4 M')]]].
+Qed.
+Lemma P_mix : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1 t v t' v', cPw ≈[w, w1] c1 ->
+  E (rl cPw _ _ c1) D w w1 t v t v' -> E (rl cPw _ _ cPw) D w w t v t' v -> E (rl cPw _ _ c1) D w w1 t' v t' v'.
+Proof.
+intros D w G1 V1 c1 w1 t g t' g' He H H'; destruct c1 as [| | | |G1 G1' w01 so1 Va1 a1 K1 Vf1 f1|]; try contradiction.
+pose proof (P_eq2 _ _ _ _ _ _ _ _ _ _ He He) as H0; pose proof (P_trans _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ H0 H0 H0 (P_sym _ _ _ _ _ _ _ _ _ _ _ _ _ _ H0 H0 H') H') as Hg.
+pose proof He as (e&Ha&S&Hf); subst so1.
+intros X u b1 x1 b2 x2 Hb Y y k ky k' k'y; pose proof (X_ u Ha) as Ha'; pose proof (h_refl a IHa Ha') as Hl.
+pose proof (l_dn IHa Ha' (h_r a IHa Hl Ha' Hb)) as M0; pose proof (h_l a IHa Hl Ha' M0) as K0; destruct (Kv2 (h_refl a IHa Ha) (Kl Ha S) _ u _ _ _ y K0) as [kx kxy].
+pose proof (l_trans IHa Hl Ha' Hl Hb (l_sym IHa Hl Ha' M0)) as Hb'.
+destruct (Hg X u _ _ _ _ Hb' Y y k ky kx kxy) as (A1&_&A3&_), (H X u _ _ _ _ M0 Y y kx kxy k' k'y) as (B1&B2&_), (H' X u _ _ _ _ K0 Y y kx kxy kx kxy) as (D1&_), (Hf X u _ _ _ _ M0 Y y kx kxy k' k'y) as (C1&C2&_).
+destruct (proj2 (proj2 (proj2 H0)) X u _ _ _ _ Hb' Y y k ky kx kxy) as (F1&_&F3&_); cbv zeta in *.
+pose proof (l_mix (IHf _ _ _ _ _) C1 B1 D1) as M; pose proof (l_mix (IHf _ _ _ _ _) C2 B2 D1) as M'.
+pose proof (h_s _ (IHf _ _ _ _ _) F1) as F1'; pose proof (h_s _ (IHf _ _ _ _ _) F3) as F3'; pose proof (h_refl _ (IHf _ _ _ _ _) C1) as C0.
+split; [exact (l_trans (IHf _ _ _ _ _) F1' C0 C1 A1 M)|split; [exact (l_trans (IHf _ _ _ _ _) F1' C0 C2 A1 M')|split; [exact (l_trans (IHf _ _ _ _ _) F3' C0 C1 A3 M)|exact (l_trans (IHf _ _ _ _ _) F3' C0 C2 A3 M')]]].
+Qed.
 Definition P_law : Law cPw.
 Proof.
-unshelve refine {| l_eq2 := P_eq2; l_eq := P_eq; l_sym := P_sym; l_trans := P_trans;
+unshelve refine {| l_eq2 := P_eq2; l_eq := P_eq; l_sym := P_sym; l_trans := P_trans; l_mix2 := P_mix2; l_mix := P_mix;
   up := fun D w G1 V1 c1 => match c1 in code G1 V1 return forall w1, cPw ≈[w, w1] c1 -> _ -> V1 D w1 with
     | cP G1 G1' w01 so1 Va1 a1 K1 Vf1 f1 => fun w1 H => P_up w01 so1 a1 K1 f1 D w w1 H | _ => fun _ H => False_rect _ H end;
   dn := fun D w G1 V1 c1 => match c1 in code G1 V1 return forall w1, cPw ≈[w, w1] c1 -> V1 D w1 -> _ with
@@ -449,10 +573,288 @@ unshelve refine {| l_eq2 := P_eq2; l_eq := P_eq; l_sym := P_sym; l_trans := P_tr
 Defined.
 End LawP.
 
+(* pairs: the equivalence is that of products *)
+Section LawG.
+Context {G G0} (w0 : G ⊑ G0) {Va} (a : code G0 Va) (K : forall D (w : D ⊑ G0), term -> Va D w -> Prop)
+  {Vf : forall D (w : D ⊑ G0) (b : term) (v : Va D w), K D w b v -> forall X, X ⊑ D -> Type} (f : forall D (w : D ⊑ G0) b (v : Va D w) k, code D (Vf D w b v k)).
+Context (IHa : Law a) (IHf : forall D w b v k, Law (f D w b v k)).
+Definition cGw := cG G G0 w0 Va a K Vf f.
+Notation X_ u H := (Eq_rst _ _ _ _ _ _ _ _ u H).
+Notation In1 u := (In a (u ∘ _ ∘ w0)).
+Lemma G_eq2 : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1 G2 V2 (c2 : code G2 V2) w2, cGw ≈[w, w1] c1 -> c2 ≈[w2, w1] c1 -> cGw ≈[w, w2] c2.
+Proof.
+intros D w G1 V1 c1 w1 G2 V2 c2 w2 H1 H2; destruct c1 as [| | | | |G1 G1' w01 Va1 a1 K1 Vf1 f1]; try contradiction; destruct c2 as [| | | | |G2 G2' w02 Va2 a2 K2 Vf2 f2]; try contradiction.
+exact (P_eq2 w0 set a K f IHa IHf D w _ _ (cP G1 G1' w01 set Va1 a1 K1 Vf1 f1) w1 _ _ (cP G2 G2' w02 set Va2 a2 K2 Vf2 f2) w2 H1 H2).
+Qed.
+Lemma G_eq : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1 G2 V2 (c2 : code G2 V2) w2, cGw ≈[w, w1] c1 -> cGw ≈[w, w2] c2 -> c1 ≈[w1, w2] c2.
+Proof.
+intros D w G1 V1 c1 w1 G2 V2 c2 w2 H1 H2; destruct c1 as [| | | | |G1 G1' w01 Va1 a1 K1 Vf1 f1]; try contradiction; destruct c2 as [| | | | |G2 G2' w02 Va2 a2 K2 Vf2 f2]; try contradiction.
+exact (P_eq w0 set a K f IHa IHf D w _ _ (cP G1 G1' w01 set Va1 a1 K1 Vf1 f1) w1 _ _ (cP G2 G2' w02 set Va2 a2 K2 Vf2 f2) w2 H1 H2).
+Qed.
+(* the facts on one code related to the handle *)
+Section One.
+Context {G1 G1'} (w01 : G1 ⊑ G1') {Va1} (a1 : code G1' Va1) (K1 : forall D (w : D ⊑ G1'), term -> Va1 D w -> Prop)
+  {Vf1 : forall D (w : D ⊑ G1') (b : term) (v : Va1 D w), K1 D w b v -> forall X, X ⊑ D -> Type} (f1 : forall D (w : D ⊑ G1') b (v : Va1 D w) k, code D (Vf1 D w b v k)).
+Context D (w : D ⊑ G) (w1 : D ⊑ G1) (H : cGw ≈[w, w1] cG G1 G1' w01 Va1 a1 K1 Vf1 f1).
+Let H' : cPw w0 set a K f ≈[w, w1] cP G1 G1' w01 set Va1 a1 K1 Vf1 f1 := H.
+Lemma o_a {X} (u : X ⊑ D) : a ≈[u ∘ w ∘ w0, u ∘ w1 ∘ w01] a1. Proof. exact (X_ u (proj1 (proj2 H))). Qed.
+Lemma o_r {X} (u : X ⊑ D) : a ≈[u ∘ w ∘ w0, u ∘ w ∘ w0] a. Proof. exact (h_refl a IHa (o_a u)). Qed.
+Lemma o_k {X} (u : X ⊑ D) {t0} {x0 : Va X (u ∘ w ∘ w0)} {b} {v : Va1 X (u ∘ w1 ∘ w01)} : In1 u t0 x0 a1 (u ∘ w1 ∘ w01) b v -> K1 X (u ∘ w1 ∘ w01) b v.
+Proof. intros [_ I]; exact (c_k1 w0 set a K f IHa w01 set a1 K1 f1 D w w1 H' u I). Qed.
+Lemma o_k0 {X} (u : X ⊑ D) {t0} {x0 : Va X (u ∘ w ∘ w0)} {b} {v : Va1 X (u ∘ w1 ∘ w01)} : In1 u t0 x0 a1 (u ∘ w1 ∘ w01) b v -> K X (u ∘ w ∘ w0) t0 x0.
+Proof. intros [_ I]; exact (c_k w0 set a K f IHa w01 set a1 K1 f1 D w w1 H' u I). Qed.
+Lemma o_1 {X} (u : X ⊑ D) {t0} {x0 : Va X (u ∘ w ∘ w0)} {b} {v : Va1 X (u ∘ w1 ∘ w01)} (I : In1 u t0 x0 a1 (u ∘ w1 ∘ w01) b v) k0 k1 Y (y : Y ⊑ X) : f X (u ∘ w ∘ w0) t0 x0 k0 ≈[y, y] f1 X (u ∘ w1 ∘ w01) b v k1.
+Proof. exact (c_F1 w0 set a K f IHa w01 set a1 K1 f1 D w w1 H' u I k0 k1 Y y). Qed.
+Lemma o_2 {X} (u : X ⊑ D) {t0} {x0 : Va X (u ∘ w ∘ w0)} k0 Y (y : Y ⊑ X) {b} {v : Va1 Y (y ∘ u ∘ w1 ∘ w01)} (I : In a (y ∘ u ∘ w ∘ w0) (Rh y t0) (rv a _ _ _ y x0) a1 (y ∘ u ∘ w1 ∘ w01) b v) k1 :
+  f X (u ∘ w ∘ w0) t0 x0 k0 ≈[y, hid] f1 Y (y ∘ u ∘ w1 ∘ w01) b v k1.
+Proof. exact (c_F2 w0 set a K f IHa IHf w01 set a1 K1 f1 D w w1 H' u k0 Y y I k1). Qed.
+End One.
+(* the first projections, at an extension and at its restrictions, are in the same class *)
+Section Two.
+Context {G1 G1'} {w01 : G1 ⊑ G1'} {Va1} {a1 : code G1' Va1} {K1 : forall D (w : D ⊑ G1'), term -> Va1 D w -> Prop}
+  {Vf1 : forall D (w : D ⊑ G1') (b : term) (v : Va1 D w), K1 D w b v -> forall X, X ⊑ D -> Type} {f1 : forall D (w : D ⊑ G1') b (v : Va1 D w) k, code D (Vf1 D w b v k)}.
+Context {G2 G2'} {w02 : G2 ⊑ G2'} {Va2} {a2 : code G2' Va2} {K2 : forall D (w : D ⊑ G2'), term -> Va2 D w -> Prop}
+  {Vf2 : forall D (w : D ⊑ G2') (b : term) (v : Va2 D w), K2 D w b v -> forall X, X ⊑ D -> Type} {f2 : forall D (w : D ⊑ G2') b (v : Va2 D w) k, code D (Vf2 D w b v k)}.
+Notation C1 := (cG G1 G1' w01 Va1 a1 K1 Vf1 f1). Notation C2 := (cG G2 G2' w02 Va2 a2 K2 Vf2 f2).
+Lemma G_cl {D} {w : D ⊑ G} {w1 : D ⊑ G1} {w2 : D ⊑ G2} (H1 : cGw ≈[w, w1] C1) (H2 : cGw ≈[w, w2] C2) {t g t' g'} : E (rl C1 _ _ C2) D w1 w2 t g t' g' ->
+  forall X (u : X ⊑ D), exists x0, In1 u (tFst (Rh u t)) x0 a1 (u ∘ w1 ∘ w01) (tFst (Rh u t)) (g1 g X u) /\ In1 u (tFst (Rh u t)) x0 a2 (u ∘ w2 ∘ w02) (tFst (Rh u t')) (g1 g' X u) /\
+  forall Y (y : Y ⊑ X), In a (y ∘ u ∘ w ∘ w0) (Rh y (tFst (Rh u t))) (rv a _ _ _ y x0) a1 (y ∘ u ∘ w1 ∘ w01) (Rh y (tFst (Rh u t))) (g1 g Y (y ∘ u)) /\
+    In a (y ∘ u ∘ w ∘ w0) (Rh y (tFst (Rh u t))) (rv a _ _ _ y x0) a2 (y ∘ u ∘ w2 ∘ w02) (Rh y (tFst (Rh u t'))) (g1 g' Y (y ∘ u)).
+Proof.
+intros [A _] X u; pose proof (o_a _ _ _ _ _ _ _ H1 u) as Ha1; pose proof (o_a _ _ _ _ _ _ _ H2 u) as Ha2.
+assert (M : E (rl a1 _ _ a2) X (u ∘ w1 ∘ w01) (u ∘ w2 ∘ w02) (tFst (Rh u t)) (g1 g X u) (tFst (Rh u t')) (g1 g' X u)) by exact (proj2 (proj2 (proj2 (A X u X hid)))).
+destruct (In_of a IHa Ha1 Ha2 M) as (x0&I1&I2).
+exists x0; split; [exact I1|split; [exact I2|]]; intros Y y.
+pose proof (A X u Y y) as (A1&A2&A3&A4); cbv zeta in *; rewrite !FR in *.
+pose proof (In_rst a Y y I1) as J1; pose proof (In_rst a Y y I2) as J2.
+split; [exact (In_ext' a IHa J2 (X_ y Ha1) A3)|exact (In_ext a IHa J1 (X_ y Ha2) A2)].
+Qed.
+End Two.
+Lemma G_sym : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1 G2 V2 (c2 : code G2 V2) w2 t v t' v', cGw ≈[w, w1] c1 -> cGw ≈[w, w2] c2 ->
+    E (rl c1 _ _ c2) D w1 w2 t v t' v' -> E (rl c2 _ _ c1) D w2 w1 t' v' t v.
+Proof.
+intros D w G1 V1 c1 w1 G2 V2 c2 w2 t g t' g' H1 H2 H; destruct c1 as [| | | | |G1 G1' w01 Va1 a1 K1 Vf1 f1]; try contradiction; destruct c2 as [| | | | |G2 G2' w02 Va2 a2 K2 Vf2 f2]; try contradiction.
+pose proof (G_cl H1 H2 H) as CL; destruct H as (A&B&B'&C).
+assert (Q1 := fun X (u : X ⊑ D) => o_a _ _ _ _ _ _ _ H1 u); assert (Q2 := fun X (u : X ⊑ D) => o_a _ _ _ _ _ _ _ H2 u).
+split; [|split; [|split]].
+- intros X u Y y; destruct (A X u Y y) as (A1&A2&A3&A4); pose proof (Q1 Y (y ∘ u)) as q1; pose proof (Q2 Y (y ∘ u)) as q2.
+  split; [exact (l_sym IHa q1 q2 A1)|split; [exact (l_sym IHa q1 q2 A3)|split; [exact (l_sym IHa q1 q2 A2)|exact (l_sym IHa q1 q2 A4)]]].
+- intros X u b Hb; exact (B' X u b (l_sym IHa (Q2 X u) (Q1 X u) Hb)).
+- intros X u b Hb; exact (B X u b (l_sym IHa (Q2 X u) (Q1 X u) Hb)).
+- intros X u b b' Hb Hb' Y y k k1 k' k1' q q1 q' q1'; destruct (CL X u) as (x0&I1&I2&J); destruct (J Y y) as [J1 J2]; pose proof (o_k0 _ _ _ _ _ _ _ H1 u I1) as k0.
+  pose proof (In_ext' a IHa I1 (Q2 X u) Hb) as Ib; pose proof (In_ext a IHa I2 (Q1 X u) Hb') as Ib'.
+  pose proof (In_x a IHa J2 (In_rst a Y y Ib)) as Jb; pose proof (In_x a IHa J1 (In_rst a Y y Ib')) as Jb'.
+  destruct (C X u b' b (l_sym IHa (Q2 X u) (Q1 X u) Hb') (l_sym IHa (Q2 X u) (Q1 X u) Hb) Y y k' k1' k k1 q' q1' q q1) as (C1&C2&C3&C4); cbv zeta in *.
+  pose proof (o_1 _ _ _ _ _ _ _ H1 u Ib' k0 k' Y y) as F1; pose proof (o_2 _ _ _ _ _ _ _ H1 u k0 Y y Jb' k1') as F1'.
+  pose proof (o_1 _ _ _ _ _ _ _ H2 u Ib k0 k Y y) as F2; pose proof (o_2 _ _ _ _ _ _ _ H2 u k0 Y y Jb k1) as F2'.
+  split; [exact (l_sym (IHf _ _ _ _ _) F1 F2 C1)|split; [exact (l_sym (IHf _ _ _ _ _) F1' F2 C3)|split; [exact (l_sym (IHf _ _ _ _ _) F1 F2' C2)|exact (l_sym (IHf _ _ _ _ _) F1' F2' C4)]]].
+Qed.
+Lemma G_trans : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1 G2 V2 (c2 : code G2 V2) w2 G3 V3 (c3 : code G3 V3) w3 t v t' v' t'' v'',
+    cGw ≈[w, w1] c1 -> cGw ≈[w, w2] c2 -> cGw ≈[w, w3] c3 ->
+    E (rl c1 _ _ c2) D w1 w2 t v t' v' -> E (rl c2 _ _ c3) D w2 w3 t' v' t'' v'' -> E (rl c1 _ _ c3) D w1 w3 t v t'' v''.
+Proof.
+intros D w G1 V1 c1 w1 G2 V2 c2 w2 G3 V3 c3 w3 t g t' g' t'' g'' H1 H2 H3 H H'; destruct c1 as [| | | | |G1 G1' w01 Va1 a1 K1 Vf1 f1]; try contradiction;
+  destruct c2 as [| | | | |G2 G2' w02 Va2 a2 K2 Vf2 f2]; try contradiction; destruct c3 as [| | | | |G3 G3' w03 Va3 a3 K3 Vf3 f3]; try contradiction.
+pose proof (G_cl H1 H2 H) as CL; destruct H as (A&B&B'&C), H' as (A'&N&N'&C').
+assert (Q1 := fun X (u : X ⊑ D) => o_a _ _ _ _ _ _ _ H1 u); assert (Q2 := fun X (u : X ⊑ D) => o_a _ _ _ _ _ _ _ H2 u); assert (Q3 := fun X (u : X ⊑ D) => o_a _ _ _ _ _ _ _ H3 u).
+assert (A0 : forall X (u : X ⊑ D), E (rl a2 _ _ a3) X (u ∘ w2 ∘ w02) (u ∘ w3 ∘ w03) (tFst (Rh u t')) (g1 g' X u) (tFst (Rh u t'')) (g1 g'' X u)) by (intros X u; exact (proj2 (proj2 (proj2 (A' X u X hid))))).
+split; [|split; [|split]].
+- intros X u Y y; destruct (A X u Y y) as (A1&A2&A3&A4), (A' X u Y y) as (P1&P2&P3&P4); pose proof (Q1 Y (y ∘ u)) as q1; pose proof (Q2 Y (y ∘ u)) as q2; pose proof (Q3 Y (y ∘ u)) as q3.
+  split; [exact (l_trans IHa q1 q2 q3 A1 P1)|split; [exact (l_trans IHa q1 q2 q3 A1 P2)|split; [exact (l_trans IHa q1 q2 q3 A3 P1)|exact (l_trans IHa q1 q2 q3 A3 P2)]]].
+- intros X u b Hb; exact (B X u b (l_trans IHa (Q1 X u) (Q3 X u) (Q2 X u) Hb (l_sym IHa (Q2 X u) (Q3 X u) (A0 X u)))).
+- intros X u b Hb; destruct (CL X u) as (x0&I1&I2&_); exact (N' X u b (l_trans IHa (Q2 X u) (Q1 X u) (Q3 X u) (In_E a IHa I2 I1) Hb)).
+- intros X u b b' Hb Hb' Y y k k1 k' k1' q q1 q' q1'; destruct (CL X u) as (x0&I1&I2&J); destruct (J Y y) as [J1 J2]; pose proof (o_k0 _ _ _ _ _ _ _ H1 u I1) as k0.
+  pose proof (In_ext a IHa I2 (Q3 X u) (A0 X u)) as I3; pose proof (A0 Y (y ∘ u)) as A0'; rewrite !FR in A0'; pose proof (In_ext a IHa J2 (Q3 Y (y ∘ u)) A0') as J3.
+  pose proof (In_ext' a IHa I3 (Q1 X u) Hb) as Ib; pose proof (In_ext a IHa I1 (Q3 X u) Hb') as Ib'.
+  pose proof (In_x a IHa J1 (In_rst a Y y Ib)) as Jb; pose proof (In_x a IHa J3 (In_rst a Y y Ib')) as Jb'.
+  pose proof (o_k _ _ _ _ _ _ _ H2 u I2) as k2; pose proof (o_k _ _ _ _ _ _ _ H2 (y ∘ u) J2) as k2y; pose proof (B' X u _ (In_E a IHa I1 I2)) as q2.
+  assert (q2y : gR g' Y (y ∘ u) (Rh y (tFst (Rh u t')))) by (apply (B' Y (y ∘ u)); rewrite FR; exact (In_E a IHa J1 J2)).
+  destruct (C X u b _ (In_E a IHa Ib I2) (In_E a IHa I1 I2) Y y k k1 k2 k2y q q1 q2 q2y) as (C1&C2&C3&C4).
+  destruct (C' X u _ b' (In_E a IHa I2 I3) (In_E a IHa I2 Ib') Y y k2 k2y k' k1' q2 q2y q' q1') as (O1&O2&O3&O4); cbv zeta in *.
+  pose proof (o_1 _ _ _ _ _ _ _ H1 u Ib k0 k Y y) as F1; pose proof (o_2 _ _ _ _ _ _ _ H1 u k0 Y y Jb k1) as F1'.
+  pose proof (o_1 _ _ _ _ _ _ _ H2 u I2 k0 k2 Y y) as F2; pose proof (o_1 _ _ _ _ _ _ _ H3 u Ib' k0 k' Y y) as F3; pose proof (o_2 _ _ _ _ _ _ _ H3 u k0 Y y Jb' k1') as F3'.
+  split; [exact (l_trans (IHf _ _ _ _ _) F1 F2 F3 C1 O1)|split; [exact (l_trans (IHf _ _ _ _ _) F1 F2 F3' C1 O2)|split;
+    [exact (l_trans (IHf _ _ _ _ _) F1' F2 F3 C3 O1)|exact (l_trans (IHf _ _ _ _ _) F1' F2 F3' C3 O2)]]].
+Qed.
+Lemma G_mix2 : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1 t v t' v', cGw ≈[w, w1] c1 -> E (rl cGw _ _ c1) D w w1 t v t' v' -> E (rl cGw _ _ cGw) D w w t v t' v.
+Proof.
+intros D w G1 V1 c1 w1 t g t' g' H1 H; destruct c1 as [| | | | |G1 G1' w01 Va1 a1 K1 Vf1 f1]; try contradiction.
+pose proof (G_eq2 _ _ _ _ _ _ _ _ _ _ H1 H1) as H0; pose proof (G_cl H0 H1 H) as CL; destruct H as (A&B&B'&C).
+assert (Q0 := fun X (u : X ⊑ D) => o_a _ _ _ _ _ _ _ H0 u); assert (Q1 := fun X (u : X ⊑ D) => o_a _ _ _ _ _ _ _ H1 u).
+assert (R : forall X (u : X ⊑ D) b, E (rl a _ _ a) X (u ∘ w ∘ w0) (u ∘ w ∘ w0) b (g1 g X u) (tFst (Rh u t')) (g1 g X u) \/ E (rl a _ _ a) X (u ∘ w ∘ w0) (u ∘ w ∘ w0) (tFst (Rh u t)) (g1 g X u) b (g1 g X u) -> gR g X u b).
+{ intros X u b Hb; destruct (CL X u) as (x0&I1&I2&_); apply B.
+  assert (Ib : In1 u (tFst (Rh u t)) x0 a (u ∘ w ∘ w0) b (g1 g X u)) by (destruct Hb as [Hb|Hb]; [exact (In_ext' a IHa (In_x a IHa I1 I2) (Q0 X u) Hb)|exact (In_ext a IHa I1 (Q0 X u) Hb)]).
+  exact (In_E a IHa Ib I2). }
+split; [|split; [|split]].
+- intros X u Y y; destruct (CL X u) as (x0&I1&I2&J); destruct (J Y y) as [J1 J2]; pose proof (In_rst a Y y I1) as M1; cbv zeta; rewrite !FR.
+  pose proof (In_x a IHa M1 J2) as M2; pose proof (In_x a IHa J1 J2) as M3.
+  split; [exact (In_E a IHa M1 M2)|split; [exact (In_E a IHa M1 M3)|split; [exact (In_E a IHa J1 M2)|exact (In_E a IHa J1 M3)]]].
+- intros X u b Hb; exact (R X u b (or_introl Hb)).
+- intros X u b Hb; exact (R X u b (or_intror Hb)).
+- intros X u b b' Hb Hb' Y y k k1 k' k1' q q1 q' q1'; destruct (CL X u) as (x0&I1&I2&J); destruct (J Y y) as [J1 J2]; pose proof (o_k0 _ _ _ _ _ _ _ H1 u I2) as k0.
+  pose proof (In_ext' a IHa (In_x a IHa I1 I2) (Q0 X u) Hb) as Ib; pose proof (In_ext a IHa I1 (Q0 X u) Hb') as Ib'.
+  pose proof (In_x a IHa J1 (In_rst a Y y Ib)) as Jb; pose proof (In_x a IHa J1 (In_rst a Y y Ib')) as Jb'.
+  pose proof (o_k _ _ _ _ _ _ _ H1 u I2) as k2; pose proof (o_k _ _ _ _ _ _ _ H1 (y ∘ u) J2) as k2y; pose proof (B' X u _ (In_E a IHa I1 I2)) as q2.
+  assert (q2y : gR g' Y (y ∘ u) (Rh y (tFst (Rh u t')))) by (apply (B' Y (y ∘ u)); rewrite FR; exact (In_E a IHa J1 J2)).
+  destruct (C X u b _ (In_E a IHa Ib I2) (In_E a IHa I1 I2) Y y k k1 k2 k2y q q1 q2 q2y) as (C1&_&C3&_).
+  destruct (C X u b' _ (In_E a IHa Ib' I2) (In_E a IHa I1 I2) Y y k' k1' k2 k2y q' q1' q2 q2y) as (O1&_&O3&_); cbv zeta in *.
+  pose proof (o_1 _ _ _ _ _ _ _ H0 u Ib k0 k Y y) as F1; pose proof (o_2 _ _ _ _ _ _ _ H0 u k0 Y y Jb k1) as F1'.
+  pose proof (o_1 _ _ _ _ _ _ _ H1 u I2 k0 k2 Y y) as F2; pose proof (o_1 _ _ _ _ _ _ _ H0 u Ib' k0 k' Y y) as F3; pose proof (o_2 _ _ _ _ _ _ _ H0 u k0 Y y Jb' k1') as F3'.
+  destruct (In_of _ (IHf _ _ _ _ _) F1 F2 C1) as (z0&U1&U2).
+  pose proof (In_ext' _ (IHf _ _ _ _ _) U2 F1' C3) as U1'; pose proof (In_x _ (IHf _ _ _ _ _) (In_ext' _ (IHf _ _ _ _ _) U2 F3 O1) U2) as U3; pose proof (In_x _ (IHf _ _ _ _ _) (In_ext' _ (IHf _ _ _ _ _) U2 F3' O3) U2) as U3'.
+  split; [exact (In_E _ (IHf _ _ _ _ _) U1 U3)|split; [exact (In_E _ (IHf _ _ _ _ _) U1 U3')|split; [exact (In_E _ (IHf _ _ _ _ _) U1' U3)|exact (In_E _ (IHf _ _ _ _ _) U1' U3')]]].
+Qed.
+Lemma G_mix : forall D (w : D ⊑ G) G1 V1 (c1 : code G1 V1) w1 t v t' v', cGw ≈[w, w1] c1 ->
+  E (rl cGw _ _ c1) D w w1 t v t v' -> E (rl cGw _ _ cGw) D w w t v t' v -> E (rl cGw _ _ c1) D w w1 t' v t' v'.
+Proof.
+intros D w G1 V1 c1 w1 t g t' g' H1 H H'; destruct c1 as [| | | | |G1 G1' w01 Va1 a1 K1 Vf1 f1]; try contradiction.
+pose proof (G_eq2 _ _ _ _ _ _ _ _ _ _ H1 H1) as H0; pose proof (G_cl H0 H1 H) as CL; destruct H as (A&B&B'&C), H' as (A'&N&N'&C').
+assert (Q0 := fun X (u : X ⊑ D) => o_a _ _ _ _ _ _ _ H0 u); assert (Q1 := fun X (u : X ⊑ D) => o_a _ _ _ _ _ _ _ H1 u).
+assert (A0 : forall X (u : X ⊑ D), E (rl a _ _ a) X (u ∘ w ∘ w0) (u ∘ w ∘ w0) (tFst (Rh u t)) (g1 g X u) (tFst (Rh u t')) (g1 g X u)) by (intros X u; exact (proj2 (proj2 (proj2 (A' X u X hid))))).
+assert (R : forall X (u : X ⊑ D), exists x0, In1 u (tFst (Rh u t)) x0 a (u ∘ w ∘ w0) (tFst (Rh u t)) (g1 g X u) /\ In1 u (tFst (Rh u t)) x0 a1 (u ∘ w1 ∘ w01) (tFst (Rh u t)) (g1 g' X u) /\
+  In1 u (tFst (Rh u t)) x0 a (u ∘ w ∘ w0) (tFst (Rh u t')) (g1 g X u) /\ In1 u (tFst (Rh u t)) x0 a1 (u ∘ w1 ∘ w01) (tFst (Rh u t')) (g1 g' X u) /\
+  forall Y (y : Y ⊑ X), In a (y ∘ u ∘ w ∘ w0) (Rh y (tFst (Rh u t))) (rv a _ _ _ y x0) a (y ∘ u ∘ w ∘ w0) (Rh y (tFst (Rh u t'))) (g1 g Y (y ∘ u)) /\
+    In a (y ∘ u ∘ w ∘ w0) (Rh y (tFst (Rh u t))) (rv a _ _ _ y x0) a1 (y ∘ u ∘ w1 ∘ w01) (Rh y (tFst (Rh u t'))) (g1 g' Y (y ∘ u))).
+{ intros X u; destruct (CL X u) as (x0&I1&I2&J); exists x0; pose proof (In_ext a IHa I1 (Q0 X u) (A0 X u)) as I3; pose proof (In_x a IHa I2 I3) as I4.
+  split; [exact I1|split; [exact I2|split; [exact I3|split; [exact I4|]]]]; intros Y y; destruct (J Y y) as [J1 J2]; pose proof (In_rst a Y y I3) as J3.
+  split; [exact (In_x a IHa J1 J3)|exact (In_x a IHa J2 J3)]. }
+split; [|split; [|split]].
+- intros X u Y y; destruct (R X u) as (x0&_&_&I1&I2&J); destruct (J Y y) as [J1 J2]; pose proof (In_rst a Y y I1) as M1; pose proof (In_rst a Y y I2) as M2; cbv zeta; rewrite !FR.
+  split; [exact (In_E a IHa M1 M2)|split; [exact (In_E a IHa M1 J2)|split; [exact (In_E a IHa J1 M2)|exact (In_E a IHa J1 J2)]]].
+- intros X u b Hb; destruct (R X u) as (x0&I1&I2&I3&I4&_); exact (B X u b (In_E a IHa (In_ext' a IHa I4 (Q0 X u) Hb) I2)).
+- intros X u b Hb; destruct (R X u) as (x0&I1&I2&I3&I4&_); exact (B' X u b (In_E a IHa I1 (In_ext a IHa I3 (Q1 X u) Hb))).
+- intros X u b b' Hb Hb' Y y k k1 k' k1' q q1 q' q1'; destruct (R X u) as (x0&I1&I2&I3&I4&J); destruct (J Y y) as [J3 J4]; pose proof (o_k0 _ _ _ _ _ _ _ H0 u I1) as k0.
+  pose proof (In_ext' a IHa I4 (Q0 X u) Hb) as Ib; pose proof (In_ext a IHa I3 (Q1 X u) Hb') as Ib'.
+  pose proof (In_x a IHa J3 (In_rst a Y y Ib)) as Jb; pose proof (In_x a IHa J4 (In_rst a Y y Ib')) as Jb'.
+  pose proof (o_k _ _ _ _ _ _ _ H0 u I3) as k2; pose proof (o_k _ _ _ _ _ _ _ H0 (y ∘ u) J3) as k2y; pose proof (N' X u _ (In_E a IHa I1 I3)) as q2.
+  assert (q2y : gR g Y (y ∘ u) (Rh y (tFst (Rh u t')))).
+  { apply (N' Y (y ∘ u)); rewrite FR; exact (In_E a IHa (In_x a IHa J3 (In_rst a Y y I1)) J3). }
+  destruct (C X u b b' (In_E a IHa Ib I2) (In_E a IHa I1 Ib') Y y k k1 k' k1' q q1 q' q1') as (C1&C2&C3&C4).
+  destruct (C' X u b _ (In_E a IHa Ib I3) (In_E a IHa I1 I3) Y y k k1 k2 k2y q q1 q2 q2y) as (O1&_); cbv zeta in *.
+  pose proof (o_1 _ _ _ _ _ _ _ H0 u Ib k0 k Y y) as F1; pose proof (o_2 _ _ _ _ _ _ _ H0 u k0 Y y Jb k1) as F1'.
+  pose proof (o_1 _ _ _ _ _ _ _ H0 u I3 k0 k2 Y y) as F2; pose proof (o_1 _ _ _ _ _ _ _ H1 u Ib' k0 k' Y y) as F3; pose proof (o_2 _ _ _ _ _ _ _ H1 u k0 Y y Jb' k1') as F3'.
+  destruct (In_of _ (IHf _ _ _ _ _) F1 F3 C1) as (z0&U1&U3); pose proof (In_ext _ (IHf _ _ _ _ _) U1 F2 O1) as U2.
+  pose proof (In_ext _ (IHf _ _ _ _ _) U1 F3' C2) as U3'; pose proof (In_ext' _ (IHf _ _ _ _ _) U3 F1' C3) as U1'.
+  pose proof (In_x _ (IHf _ _ _ _ _) U1 U2) as W1; pose proof (In_x _ (IHf _ _ _ _ _) U1' U2) as W1'; pose proof (In_x _ (IHf _ _ _ _ _) U3 U2) as W3; pose proof (In_x _ (IHf _ _ _ _ _) U3' U2) as W3'.
+  split; [exact (In_E _ (IHf _ _ _ _ _) W1 W3)|split; [exact (In_E _ (IHf _ _ _ _ _) W1 W3')|split; [exact (In_E _ (IHf _ _ _ _ _) W1' W3)|exact (In_E _ (IHf _ _ _ _ _) W1' W3')]]].
+Qed.
+Section CastG.
+Context {G1 G1'} (w01 : G1 ⊑ G1') {Va1} (a1 : code G1' Va1) (K1 : forall D (w : D ⊑ G1'), term -> Va1 D w -> Prop)
+  {Vf1 : forall D (w : D ⊑ G1') (b : term) (v : Va1 D w), K1 D w b v -> forall X, X ⊑ D -> Type} (f1 : forall D (w : D ⊑ G1') b (v : Va1 D w) k, code D (Vf1 D w b v k)).
+Context D (w : D ⊑ G) (w1 : D ⊑ G1) (H : cGw ≈[w, w1] cG G1 G1' w01 Va1 a1 K1 Vf1 f1).
+Notation C1 := (cG G1 G1' w01 Va1 a1 K1 Vf1 f1).
+Let H' : cPw w0 set a K f ≈[w, w1] cP G1 G1' w01 set Va1 a1 K1 Vf1 f1 := H.
+Let Xa {X} (u : X ⊑ D) := X_ u (proj1 (proj2 H)).
+Lemma g_dn {X} (u : X ⊑ D) {b v1} (k1 : K1 X (u ∘ w1 ∘ w01) b v1) : E (rl a _ _ a1) X (u ∘ w ∘ w0) (u ∘ w1 ∘ w01) b (dn IHa (Xa u) v1) b v1.
+Proof. exact (c_dn w0 set a K f IHa w01 set a1 K1 f1 D w w1 H' u k1). Qed.
+Lemma g_up {X} (u : X ⊑ D) {b v} (k : K X (u ∘ w ∘ w0) b v) : E (rl a _ _ a1) X (u ∘ w ∘ w0) (u ∘ w1 ∘ w01) b v b (up IHa (Xa u) v).
+Proof. exact (c_up w0 set a K f IHa w01 set a1 K1 f1 D w w1 H' u k). Qed.
+Lemma g_f {X} (u : X ⊑ D) {b v b1 v1} (M : E (rl a _ _ a1) X (u ∘ w ∘ w0) (u ∘ w1 ∘ w01) b v b1 v1) k k1 : f X (u ∘ w ∘ w0) b v k ≈[hid, hid] f1 X (u ∘ w1 ∘ w01) b1 v1 k1.
+Proof. exact (c_f w0 set a K f IHa w01 set a1 K1 f1 D w w1 H' u M k k1). Qed.
+Notation SV := (sgv (fun X (u : X ⊑ D) => Va X (u ∘ w ∘ w0)) (fun X u b v => K X (u ∘ w ∘ w0) b v) (fun X u b v k => Vf X (u ∘ w ∘ w0) b v k X hid)).
+Notation SV1 := (sgv (fun X (u : X ⊑ D) => Va1 X (u ∘ w1 ∘ w01)) (fun X u b v => K1 X (u ∘ w1 ∘ w01) b v) (fun X u b v k => Vf1 X (u ∘ w1 ∘ w01) b v k X hid)).
+(* the representatives are also required to be valid at the initial value *)
+Definition G_up (g : SV) : SV1 := mkG (fun X u => up IHa (Xa u) (g1 g X u)) (fun X u b => K X (u ∘ w ∘ w0) b (g1 g X u) /\ gR g X u b)
+  (fun X u b k1 q => up (IHf _ _ _ _ _) (g_f u (g_up u (proj1 q)) (proj1 q) k1) (g2 g X u b (proj1 q) (proj2 q))).
+Definition G_dn (g : SV1) : SV := mkG (fun X u => dn IHa (Xa u) (g1 g X u)) (fun X u b => K1 X (u ∘ w1 ∘ w01) b (g1 g X u) /\ gR g X u b)
+  (fun X u b k q => dn (IHf _ _ _ _ _) (g_f u (g_dn u (proj1 q)) k (proj1 q)) (g2 g X u b (proj1 q) (proj2 q))).
+Lemma G_l_up t g : E (rl cGw _ _ cGw) D w w t g t g -> E (rl cGw _ _ C1) D w w1 t g t (G_up g).
+Proof.
+intros Hg; pose proof (G_eq2 _ _ _ _ _ _ _ _ _ _ H H) as H0; pose proof (G_cl H0 H0 Hg) as CL; destruct Hg as (A&B&B'&C).
+assert (Q0 := fun X (u : X ⊑ D) => o_a _ _ _ _ _ _ _ H0 u); assert (Q1 := fun X (u : X ⊑ D) => o_a _ _ _ _ _ _ _ H u).
+assert (R : forall X (u : X ⊑ D), exists x0, In1 u (tFst (Rh u t)) x0 a (u ∘ w ∘ w0) (tFst (Rh u t)) (g1 g X u) /\ In1 u (tFst (Rh u t)) x0 a1 (u ∘ w1 ∘ w01) (tFst (Rh u t)) (g1 (G_up g) X u) /\
+  forall Y (y : Y ⊑ X), In a (y ∘ u ∘ w ∘ w0) (Rh y (tFst (Rh u t))) (rv a _ _ _ y x0) a (y ∘ u ∘ w ∘ w0) (Rh y (tFst (Rh u t))) (g1 g Y (y ∘ u)) /\
+    In a (y ∘ u ∘ w ∘ w0) (Rh y (tFst (Rh u t))) (rv a _ _ _ y x0) a1 (y ∘ u ∘ w1 ∘ w01) (Rh y (tFst (Rh u t))) (g1 (G_up g) Y (y ∘ u))).
+{ intros X u; destruct (CL X u) as (x0&I1&_&J); exists x0.
+  split; [exact I1|split; [exact (In_ext a IHa I1 (Q1 X u) (l_up IHa (Xa u) (In_E a IHa I1 I1)))|]]; intros Y y; destruct (J Y y) as [J1 _].
+  split; [exact J1|exact (In_ext a IHa J1 (Q1 Y (y ∘ u)) (l_up IHa (Xa (y ∘ u)) (In_E a IHa J1 J1)))]. }
+split; [|split; [|split]].
+- intros X u Y y; destruct (R X u) as (x0&I1&I2&J); destruct (J Y y) as [J1 J2]; pose proof (In_rst a Y y I1) as M1; pose proof (In_rst a Y y I2) as M2; cbv zeta; rewrite !FR.
+  split; [exact (In_E a IHa M1 M2)|split; [exact (In_E a IHa M1 J2)|split; [exact (In_E a IHa J1 M2)|exact (In_E a IHa J1 J2)]]].
+- intros X u b Hb; destruct (R X u) as (x0&I1&I2&_); exact (B X u b (In_E a IHa (In_ext' a IHa I2 (Q0 X u) Hb) I1)).
+- intros X u b Hb; destruct (R X u) as (x0&I1&I2&_); pose proof (In_x a IHa I1 (In_ext a IHa I1 (Q1 X u) Hb)) as Ib; split; [exact (o_k _ _ _ _ _ _ _ H0 u Ib)|exact (B' X u b (In_E a IHa I1 Ib))].
+- intros X u b b' Hb Hb' Y y k k1 k' k1' q q1 q' q1'; pose (kb := proj1 q'); pose (qb := proj2 q'); pose (kby := proj1 q1'); pose (qby := proj2 q1'); destruct (R X u) as (x0&I1&I2&J); destruct (J Y y) as [J1 J2]; pose proof (o_k0 _ _ _ _ _ _ _ H0 u I1) as k0.
+  pose proof (In_ext' a IHa I2 (Q0 X u) Hb) as Ib; pose proof (In_ext a IHa I1 (Q1 X u) Hb') as Ib'; pose proof (In_x a IHa I1 Ib') as Ic.
+  pose proof (In_x a IHa J1 (In_rst a Y y Ib)) as Jb; pose proof (In_x a IHa J2 (In_rst a Y y Ib')) as Jb'; pose proof (In_x a IHa J1 (In_rst a Y y Ib')) as Jc.
+  destruct (C X u b b' (In_E a IHa Ib I1) (In_E a IHa I1 Ic) Y y k k1 kb kby q q1 qb qby) as (C1&C2&C3&C4).
+  assert (D1 : E (rl (f X (u ∘ w ∘ w0) b' (g1 g X u) kb) _ _ (f X (u ∘ w ∘ w0) b' (g1 g X u) kb)) X hid hid (tSnd (Rh u t)) (g2 g X u b' kb qb) (tSnd (Rh u t)) (g2 g X u b' kb qb)).
+  { assert (kh : K X (hid ∘ u ∘ w ∘ w0) (Rh (@hid X) b') (g1 g X (hid ∘ u))) by (rewrite Rh_id; exact kb). assert (qh : gR g X (hid ∘ u) (Rh (@hid X) b')) by (rewrite Rh_id; exact qb).
+    exact (E_hidv _ _ _ _ _ _ (proj1 (C X u b' b' (In_E a IHa Ic I1) (In_E a IHa I1 Ic) X hid kb kh kb kh qb qh qb qh))). }
+  assert (D2 : E (rl (f Y (y ∘ u ∘ w ∘ w0) (Rh y b') (g1 g Y (y ∘ u)) kby) _ _ (f Y (y ∘ u ∘ w ∘ w0) (Rh y b') (g1 g Y (y ∘ u)) kby)) Y hid hid (tSnd (Rh (y ∘ u) t)) (g2 g Y (y ∘ u) (Rh y b') kby qby) (tSnd (Rh (y ∘ u) t)) (g2 g Y (y ∘ u) (Rh y b') kby qby)).
+  { exact (proj2 (proj2 (proj2 (C X u b' b' (In_E a IHa Ic I1) (In_E a IHa I1 Ic) Y y kb kby kb kby qb qby qb qby)))). }
+  pose proof (E_rst _ _ _ _ _ _ _ _ y _ _ _ _ (g_f u (g_up u kb) kb k') (l_up (IHf _ _ _ _ _) (g_f u (g_up u kb) kb k') D1)) as S1; rewrite <- SR in S1.
+  pose proof (l_up (IHf _ _ _ _ _) (g_f (y ∘ u) (g_up (y ∘ u) kby) kby k1') D2) as S2; cbv zeta in *.
+  pose proof (o_1 _ _ _ _ _ _ _ H0 u Ib k0 k Y y) as F1; pose proof (o_2 _ _ _ _ _ _ _ H0 u k0 Y y Jb k1) as F1'.
+  pose proof (o_1 _ _ _ _ _ _ _ H0 u Ic k0 kb Y y) as F2; pose proof (o_2 _ _ _ _ _ _ _ H0 u k0 Y y Jc kby) as F2'.
+  pose proof (o_1 _ _ _ _ _ _ _ H u Ib' k0 k' Y y) as F3; pose proof (o_2 _ _ _ _ _ _ _ H u k0 Y y Jb' k1') as F3'.
+  split; [exact (l_trans (IHf _ _ _ _ _) F1 F2 F3 C1 S1)|split; [exact (l_trans (IHf _ _ _ _ _) F1 F2' F3' C2 S2)|split;
+    [exact (l_trans (IHf _ _ _ _ _) F1' F2 F3 C3 S1)|exact (l_trans (IHf _ _ _ _ _) F1' F2' F3' C4 S2)]]].
+Qed.
+Lemma G_l_dn t g : E (rl C1 _ _ C1) D w1 w1 t g t g -> E (rl cGw _ _ C1) D w w1 t (G_dn g) t g.
+Proof.
+intros Hg; pose proof (G_eq2 _ _ _ _ _ _ _ _ _ _ H H) as H0; pose proof (G_cl H H Hg) as CL; destruct Hg as (A&B&B'&C).
+assert (Q0 := fun X (u : X ⊑ D) => o_a _ _ _ _ _ _ _ H0 u); assert (Q1 := fun X (u : X ⊑ D) => o_a _ _ _ _ _ _ _ H u).
+assert (R : forall X (u : X ⊑ D), exists x0, In1 u (tFst (Rh u t)) x0 a (u ∘ w ∘ w0) (tFst (Rh u t)) (g1 (G_dn g) X u) /\ In1 u (tFst (Rh u t)) x0 a1 (u ∘ w1 ∘ w01) (tFst (Rh u t)) (g1 g X u) /\
+  forall Y (y : Y ⊑ X), In a (y ∘ u ∘ w ∘ w0) (Rh y (tFst (Rh u t))) (rv a _ _ _ y x0) a (y ∘ u ∘ w ∘ w0) (Rh y (tFst (Rh u t))) (g1 (G_dn g) Y (y ∘ u)) /\
+    In a (y ∘ u ∘ w ∘ w0) (Rh y (tFst (Rh u t))) (rv a _ _ _ y x0) a1 (y ∘ u ∘ w1 ∘ w01) (Rh y (tFst (Rh u t))) (g1 g Y (y ∘ u))).
+{ intros X u; destruct (CL X u) as (x0&I1&_&J); exists x0.
+  split; [exact (In_ext' a IHa I1 (Q0 X u) (l_dn IHa (Xa u) (In_E a IHa I1 I1)))|split; [exact I1|]]; intros Y y; destruct (J Y y) as [J1 _].
+  split; [exact (In_ext' a IHa J1 (Q0 Y (y ∘ u)) (l_dn IHa (Xa (y ∘ u)) (In_E a IHa J1 J1)))|exact J1]. }
+split; [|split; [|split]].
+- intros X u Y y; destruct (R X u) as (x0&I1&I2&J); destruct (J Y y) as [J1 J2]; pose proof (In_rst a Y y I1) as M1; pose proof (In_rst a Y y I2) as M2; cbv zeta; rewrite !FR.
+  split; [exact (In_E a IHa M1 M2)|split; [exact (In_E a IHa M1 J2)|split; [exact (In_E a IHa J1 M2)|exact (In_E a IHa J1 J2)]]].
+- intros X u b Hb; destruct (R X u) as (x0&I1&I2&_); pose proof (In_x a IHa I2 (In_ext' a IHa I2 (Q0 X u) Hb)) as Ib; split; [exact (o_k _ _ _ _ _ _ _ H u Ib)|exact (B X u b (In_E a IHa Ib I2))].
+- intros X u b Hb; destruct (R X u) as (x0&I1&I2&_); exact (B' X u b (In_E a IHa I2 (In_ext a IHa I1 (Q1 X u) Hb))).
+- intros X u b b' Hb Hb' Y y k k1 k' k1' q q1 q' q1'; pose (kb := proj1 q); pose (qb := proj2 q); pose (kby := proj1 q1); pose (qby := proj2 q1); destruct (R X u) as (x0&I1&I2&J); destruct (J Y y) as [J1 J2]; pose proof (o_k0 _ _ _ _ _ _ _ H u I2) as k0.
+  pose proof (In_ext' a IHa I2 (Q0 X u) Hb) as Ib; pose proof (In_ext a IHa I1 (Q1 X u) Hb') as Ib'; pose proof (In_x a IHa I2 Ib) as Ic.
+  pose proof (In_x a IHa J1 (In_rst a Y y Ib)) as Jb; pose proof (In_x a IHa J2 (In_rst a Y y Ib')) as Jb'; pose proof (In_x a IHa J2 (In_rst a Y y Ib)) as Jc.
+  destruct (C X u b b' (In_E a IHa Ic I2) (In_E a IHa I2 Ib') Y y kb kby k' k1' qb qby q' q1') as (C1&C2&C3&C4).
+  assert (D1 : E (rl (f1 X (u ∘ w1 ∘ w01) b (g1 g X u) kb) _ _ (f1 X (u ∘ w1 ∘ w01) b (g1 g X u) kb)) X hid hid (tSnd (Rh u t)) (g2 g X u b kb qb) (tSnd (Rh u t)) (g2 g X u b kb qb)).
+  { assert (kh : K1 X (hid ∘ u ∘ w1 ∘ w01) (Rh (@hid X) b) (g1 g X (hid ∘ u))) by (rewrite Rh_id; exact kb). assert (qh : gR g X (hid ∘ u) (Rh (@hid X) b)) by (rewrite Rh_id; exact qb).
+    exact (E_hidv _ _ _ _ _ _ (proj1 (C X u b b (In_E a IHa Ic I2) (In_E a IHa I2 Ic) X hid kb kh kb kh qb qh qb qh))). }
+  assert (D2 : E (rl (f1 Y (y ∘ u ∘ w1 ∘ w01) (Rh y b) (g1 g Y (y ∘ u)) kby) _ _ (f1 Y (y ∘ u ∘ w1 ∘ w01) (Rh y b) (g1 g Y (y ∘ u)) kby)) Y hid hid (tSnd (Rh (y ∘ u) t)) (g2 g Y (y ∘ u) (Rh y b) kby qby) (tSnd (Rh (y ∘ u) t)) (g2 g Y (y ∘ u) (Rh y b) kby qby)).
+  { exact (proj2 (proj2 (proj2 (C X u b b (In_E a IHa Ic I2) (In_E a IHa I2 Ic) Y y kb kby kb kby qb qby qb qby)))). }
+  pose proof (E_rst _ _ _ _ _ _ _ _ y _ _ _ _ (g_f u (g_dn u kb) k kb) (l_dn (IHf _ _ _ _ _) (g_f u (g_dn u kb) k kb) D1)) as S1; rewrite <- SR in S1.
+  pose proof (l_dn (IHf _ _ _ _ _) (g_f (y ∘ u) (g_dn (y ∘ u) kby) k1 kby) D2) as S2; cbv zeta in *.
+  pose proof (o_1 _ _ _ _ _ _ _ H0 u Ib k0 k Y y) as F1; pose proof (o_2 _ _ _ _ _ _ _ H0 u k0 Y y Jb k1) as F1'.
+  pose proof (o_1 _ _ _ _ _ _ _ H u Ic k0 kb Y y) as F2; pose proof (o_2 _ _ _ _ _ _ _ H u k0 Y y Jc kby) as F2'.
+  pose proof (o_1 _ _ _ _ _ _ _ H u Ib' k0 k' Y y) as F3; pose proof (o_2 _ _ _ _ _ _ _ H u k0 Y y Jb' k1') as F3'.
+  split; [exact (l_trans (IHf _ _ _ _ _) F1 F2 F3 S1 C1)|split; [exact (l_trans (IHf _ _ _ _ _) F1 F2 F3' S1 C2)|split;
+    [exact (l_trans (IHf _ _ _ _ _) F1' F2' F3 S2 C3)|exact (l_trans (IHf _ _ _ _ _) F1' F2' F3' S2 C4)]]].
+Qed.
+End CastG.
+(* the equivalences behind the second components *)
+Lemma G_E4 D (w : D ⊑ G) G1 G1' (w01 : G1 ⊑ G1') Va1 a1 K1 Vf1 f1 w1 (H1 : cGw ≈[w, w1] cG G1 G1' w01 Va1 a1 K1 Vf1 f1) t g t' g' :
+  E (rl cGw _ _ (cG G1 G1' w01 Va1 a1 K1 Vf1 f1)) D w w1 t g t' g' -> forall X (u : X ⊑ D) b b', E (rl a _ _ a1) X (u ∘ w ∘ w0) (u ∘ w1 ∘ w01) b (g1 g X u) (tFst (Rh u t')) (g1 g' X u) ->
+  E (rl a _ _ a1) X (u ∘ w ∘ w0) (u ∘ w1 ∘ w01) (tFst (Rh u t)) (g1 g X u) b' (g1 g' X u) -> forall Y (y : Y ⊑ X) k k1 k' k1',
+  let c := f X (u ∘ w ∘ w0) b (g1 g X u) k in let c1 := f Y (y ∘ u ∘ w ∘ w0) (Rh y b) (g1 g Y (y ∘ u)) k1 in
+  let c' := f1 X (u ∘ w1 ∘ w01) b' (g1 g' X u) k' in let c1' := f1 Y (y ∘ u ∘ w1 ∘ w01) (Rh y b') (g1 g' Y (y ∘ u)) k1' in
+  Eq (rl c _ _ c') Y y y /\ Eq (rl c _ _ c1') Y y hid /\ Eq (rl c1 _ _ c') Y hid y /\ Eq (rl c1 _ _ c1') Y hid hid.
+Proof.
+intros H X u b b' Hb Hb' Y y k k1 k' k1'; pose proof (G_eq2 _ _ _ _ _ _ _ _ _ _ H1 H1) as H0; destruct (G_cl H0 H1 H X u) as (x0&I1&I2&J); destruct (J Y y) as [J1 J2].
+pose proof (o_k0 _ _ _ _ _ _ _ H0 u I1) as k0.
+pose proof (In_ext' a IHa I2 (o_a _ _ _ _ _ _ _ H0 u) Hb) as Ib; pose proof (In_ext a IHa I1 (o_a _ _ _ _ _ _ _ H1 u) Hb') as Ib'.
+pose proof (In_x a IHa J1 (In_rst a Y y Ib)) as Jb; pose proof (In_x a IHa J2 (In_rst a Y y Ib')) as Jb'.
+pose proof (o_1 _ _ _ _ _ _ _ H0 u Ib k0 k Y y) as F1; pose proof (o_2 _ _ _ _ _ _ _ H0 u k0 Y y Jb k1) as F1'.
+pose proof (o_1 _ _ _ _ _ _ _ H1 u Ib' k0 k' Y y) as F3; pose proof (o_2 _ _ _ _ _ _ _ H1 u k0 Y y Jb' k1') as F3'.
+exact (conj (l_eq (IHf _ _ _ _ _) F1 F3) (conj (l_eq (IHf _ _ _ _ _) F1 F3') (conj (l_eq (IHf _ _ _ _ _) F1' F3) (l_eq (IHf _ _ _ _ _) F1' F3')))).
+Qed.
+Definition G_law : Law cGw.
+Proof.
+unshelve refine {| l_eq2 := G_eq2; l_eq := G_eq; l_sym := G_sym; l_trans := G_trans; l_mix2 := G_mix2; l_mix := G_mix;
+  up := fun D w G1 V1 c1 => match c1 in code G1 V1 return forall w1, cGw ≈[w, w1] c1 -> _ -> V1 D w1 with
+    | cG G1 G1' w01 Va1 a1 K1 Vf1 f1 => fun w1 H => G_up w01 a1 K1 f1 D w w1 H | _ => fun _ H => False_rect _ H end;
+  dn := fun D w G1 V1 c1 => match c1 in code G1 V1 return forall w1, cGw ≈[w, w1] c1 -> V1 D w1 -> _ with
+    | cG G1 G1' w01 Va1 a1 K1 Vf1 f1 => fun w1 H => G_dn w01 a1 K1 f1 D w w1 H | _ => fun _ H => False_rect _ H end |}.
+- intros D w G1 V1 c1 w1 H t v; destruct c1; try contradiction; apply G_l_up.
+- intros D w G1 V1 c1 w1 H t v; destruct c1; try contradiction; apply G_l_dn.
+Defined.
+End LawG.
+
 Local Ltac inv c := destruct c; try contradiction.
 Definition laws_gen {G V} (c : code G V) : Law c.
 Proof.
-induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa K Vf f IHf]; [| | | |exact (P_law w0 so a K f IHa IHf)].
+induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa K Vf f IHf|G G0 w0 Va a IHa K Vf f IHf]; [| | | |exact (P_law w0 so a K f IHa IHf)|exact (G_law w0 a K f IHa IHf)].
 - assert (T : forall D (w : D ⊑ G) G1 (P1 : rel G1) w1 G2 (P2 : rel G2) w2, cS G P ≈[w, w1] cS G1 P1 -> cS G P ≈[w, w2] cS G2 P2 ->
     cand (rst w1 P1) /\ cand (rst w2 P2) /\ eqr (rst w1 P1) (rst w2 P2)).
   { intros D w G1 P1 w1 G2 P2 w2 (H1&H2&H3) (K1&K2&K3); split; [exact H2|split; [exact K2|exact (eqr_trans _ _ _ _ (eqr_sym _ _ _ H3) K3)]]. }
@@ -467,6 +869,9 @@ induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa K Vf f IHf]; [| | | |exact (P
     split; [exact (c_trans _ C1 D hid _ _ _ K (proj2 (Q12 D hid _ _) M))|exact (c_trans _ C3 D hid _ _ _ (proj1 (Q23 D hid _ _) K') M')].
   + intros D w G1 V1 c1 w1 H t v; inv c1; destruct H as (_&_&Q); intros [K _]; split; [exact K|exact (proj1 (Q D hid _ _) K)].
   + intros D w G1 V1 c1 w1 H t v; inv c1; destruct H as (_&_&Q); intros [K _]; split; [exact (proj2 (Q D hid _ _) K)|exact K].
+  + intros D w G1 V1 c1 w1 t v t' v' H; inv c1; intros [K _]; exact (conj K K).
+  + intros D w G1 V1 c1 w1 t v t' v' H; inv c1; destruct H as (H1&H2&H3); intros _ [K _].
+    pose proof (c_trans _ H1 D hid _ _ _ (c_sym _ H1 D hid _ _ K) K) as K'; exact (conj K' (proj1 (H3 D hid _ _) K')).
 - unshelve refine {| up := fun D w G1 V1 c1 => match c1 in code G1 V1 return forall w1, cN G ≈[w, w1] c1 -> num -> V1 D w1 with cN _ => fun _ _ v => v | _ => fun _ H => False_rect _ H end;
     dn := fun D w G1 V1 c1 => match c1 in code G1 V1 return forall w1, cN G ≈[w, w1] c1 -> V1 D w1 -> num with cN _ => fun _ _ v => v | _ => fun _ H => False_rect _ H end |}.
   + intros D w G1 V1 c1 w1 G2 V2 c2 w2 H H'; inv c1; inv c2; exact I.
@@ -475,6 +880,8 @@ induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa K Vf f IHf]; [| | | |exact (P
   + intros D w G1 V1 c1 w1 G2 V2 c2 w2 G3 V3 c3 w3 t v t' v' t'' v'' H H' H''; inv c1; inv c2; inv c3; intros [e K] [e' K']; cbn in *; subst; split; [reflexivity|now apply (nrel_trans _ _ t')].
   + intros D w G1 V1 c1 w1 H t v; inv c1; intros K; exact K.
   + intros D w G1 V1 c1 w1 H t v; inv c1; intros K; exact K.
+  + intros D w G1 V1 c1 w1 t v t' v' H; inv c1; intros [_ K]; exact (conj eq_refl K).
+  + intros D w G1 V1 c1 w1 t v t' v' H; inv c1; intros [e _] [_ K]; exact (conj e (nrel_trans _ _ _ _ (nrel_sym _ _ _ K) K)).
 - unshelve refine {| up := fun D w G1 V1 c1 => match c1 in code G1 V1 return forall w1, cT G so ≈[w, w1] c1 -> rel D -> V1 D w1 with cT _ _ => fun _ _ v => v | _ => fun _ H => False_rect _ H end;
     dn := fun D w G1 V1 c1 => match c1 in code G1 V1 return forall w1, cT G so ≈[w, w1] c1 -> V1 D w1 -> rel D with cT _ _ => fun _ _ v => v | _ => fun _ H => False_rect _ H end |}.
   + intros D w G1 V1 c1 w1 G2 V2 c2 w2 H H'; inv c1; inv c2; cbn in *; congruence.
@@ -485,6 +892,8 @@ induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa K Vf f IHf]; [| | | |exact (P
     split; [exact (cv_trans _ _ _ H1 K1)|split; [exact H2|split; [exact K3|exact (eqr_trans _ _ _ _ H4 K4)]]].
   + intros D w G1 V1 c1 w1 H t v; inv c1; intros K; exact K.
   + intros D w G1 V1 c1 w1 H t v; inv c1; intros K; exact K.
+  + intros D w G1 V1 c1 w1 t v t' v' H; inv c1; intros (H1&H2&_&_); split; [exact H1|split; [exact H2|split; [exact H2|split; auto]]].
+  + intros D w G1 V1 c1 w1 t v t' v' H; inv c1; intros (_&M) (K&_); exact (conj (cv_trans _ _ _ (cv_sym _ _ K) K) M).
 - unshelve refine {| up := fun D w G1 V1 c1 => match c1 in code G1 V1 return forall w1, cL G l ≈[w, w1] c1 -> LV L D -> V1 D w1 with cL _ _ => fun _ _ v => v | _ => fun _ H => False_rect _ H end;
     dn := fun D w G1 V1 c1 => match c1 in code G1 V1 return forall w1, cL G l ≈[w, w1] c1 -> V1 D w1 -> LV L D with cL _ _ => fun _ _ v => v | _ => fun _ H => False_rect _ H end |}.
   + intros D w G1 V1 c1 w1 G2 V2 c2 w2 H H'; inv c1; inv c2; exact I.
@@ -493,63 +902,11 @@ induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa K Vf f IHf]; [| | | |exact (P
   + intros D w G1 V1 c1 w1 G2 V2 c2 w2 G3 V3 c3 w3 t v t' v' t'' v'' H H' H''; inv c1; inv c2; inv c3; apply L_trans.
   + intros D w G1 V1 c1 w1 H t v; inv c1; intros K; exact K.
   + intros D w G1 V1 c1 w1 H t v; inv c1; intros K; exact K.
+  + intros D w G1 V1 c1 w1 t v t' v' H; inv c1; exact (L_mix2 L _ _ _ _ _).
+  + intros D w G1 V1 c1 w1 t v t' v' H; inv c1; exact (L_mix L _ _ _ _ _).
 Defined.
-(* the same with few universe parameters: conversion is otherwise slow, notably in [U_leaf] *)
-Definition laws@{v w z | +} {G} {V : forall D, D ⊑ G -> Type@{v}} (c : code@{v v w} G V) : Law c :=
-  laws_gen@{v w z v v w v v w v v w v v w v v w v v w v v w} c.
+Definition laws {G V} (c : code G V) : Law c := laws_gen c.
 
-(** ** Escape, neutrals, and closure under expansion *)
-Lemma rv_dv {G V} (c : code G V) D (w : D ⊑ G) X (u : X ⊑ D) : rv c D w X u (dv c D w) = dv c X (u ∘ w).
-Proof. destruct c; try reflexivity; apply Lr_d. Qed.
-Lemma Rh_nxt G t : Rh (of_wk (Pred.nxt G)) t = t⟨↑⟩.
-Proof. unfold Rh; cbn; rewrite Pred.idl; apply Pred.R_nxt. Qed.
-(* related arguments are valid, and so are their restrictions *)
-Lemma Ks_get {G V} {a : code G V} {G' V'} {a' : code G' V'} {K K' D} {w : D ⊑ G} {w' : D ⊑ G'} : a ≈[w, w'] a' -> Ks (rl a _ _ a') K K' D w w' ->
-  forall X (u : X ⊑ D) b v b' v', E (rl a _ _ a') X (u ∘ w) (u ∘ w') b v b' v' -> forall Y (y : Y ⊑ X),
-  K X (u ∘ w) b v /\ K Y (y ∘ u ∘ w) (Rh y b) (rv a _ _ _ y v) /\ K' X (u ∘ w') b' v' /\ K' Y (y ∘ u ∘ w') (Rh y b') (rv a' _ _ _ y v').
-Proof.
-intros Ha [S1 S2] X u b v b' v' H Y y; pose proof (E_rst _ _ _ _ _ _ _ _ y _ _ _ _ (Eq_rst _ _ _ _ _ _ _ _ u Ha) H) as H'.
-split; [apply S1; eexists _, _; exact H|split; [apply (S1 Y (y ∘ u)); eexists _, _; exact H'|split; [apply S2; eexists _, _; exact H|apply (S2 Y (y ∘ u)); eexists _, _; exact H']]].
-Qed.
-Theorem esc_neu {G V} (c : code G V) : forall G' V' (c' : code G' V') D (w : D ⊑ G) (w' : D ⊑ G'), c ≈[w, w'] c' ->
-  (forall t v t' v', E (rl c _ _ c') D w w' t v t' v' -> cv t t') /\
-  (forall t t', Pred.N0r t t' -> E (rl c _ _ c') D w w' t (dv c D w) t' (dv c' D w')).
-Proof.
-induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa K Vf f IHf]; intros G' V' c' D w w' He; destruct c' as [G' P'|G'|G' so'|G' l'|G' G0' w0' so' Va' a' K' Vf' f']; try contradiction.
-- destruct He as (H1&H2&_); split; [intros t v t' v' [H _]; exact (c_esc _ H1 D hid _ _ H)|].
-  intros t t' [n n' H H' M M' N]; split; [exact (c_exp _ H1 D hid _ _ _ _ H H' (c_ne _ H1 D hid _ _ M M' N))|exact (c_exp _ H2 D hid _ _ _ _ H H' (c_ne _ H2 D hid _ _ M M' N))].
-- split; [intros t v t' v' [_ H]; exact (nrel_esc _ _ _ H)|intros t t' H; exact (conj eq_refl H)].
-- split; [intros t v t' v' [H _]; exact H|intros t t' H; split; [now apply Pred.N0_esc|split; [apply N0_cand|split; [apply N0_cand|split; auto]]]].
-- split; [intros t v t' v'; apply L_esc|intros t t'; apply L_ne].
-- destruct He as (e&Ha&S&Hf); subst so'; split.
-  + intros t g t' g' H; set (u := of_wk (Pred.nxt D)).
-    pose proof (proj2 (IHa _ _ a' _ _ _ (Eq_rst _ _ _ _ _ _ _ _ u Ha)) _ _ (Pred.N0_var 0)) as H0; destruct (Ks_get Ha S _ u _ _ _ _ H0 _ hid) as (k&ky&k'&k'y).
-    destruct (Hf _ u _ _ _ _ H0 _ hid k ky k' k'y) as (M&_), (H _ u _ _ _ _ H0 _ hid k ky k' k'y) as (Q&_); cbv zeta in M, Q.
-    apply (IHf _ _ _ _ _ _ _ _ _ _ _ M) in Q; rewrite !Rh_id in Q; unfold u in Q; rewrite !Rh_nxt in Q.
-    destruct Q as [Q]; constructor; exact (eqNf_eta_tLambda _ _ _ Q).
-  + intros t t' Ht X u b v b' v' Hb Y y k k1 k' k1'; destruct (Hf X u _ _ _ _ Hb Y y k k1 k' k1') as (K1&K2&K3&K4); cbv zeta in *.
-    assert (HT : Pred.N0r (Rh y (tApp (Rh u t) b so)) (Rh y (tApp (Rh u t') b' so))).
-    { apply Pred.N0_ren, Pred.N0_app; [now apply Pred.N0_ren|]; exact (proj1 (IHa _ _ a' _ _ _ (Eq_rst _ _ _ _ _ _ _ _ u Ha)) _ _ _ _ Hb). }
-    cbn [dv]; rewrite !rv_dv.
-    split; [exact (proj2 (IHf _ _ _ _ _ _ _ _ _ _ _ K1) _ _ HT)|split; [exact (proj2 (IHf _ _ _ _ _ _ _ _ _ _ _ K2) _ _ HT)|split;
-      [exact (proj2 (IHf _ _ _ _ _ _ _ _ _ _ _ K3) _ _ HT)|exact (proj2 (IHf _ _ _ _ _ _ _ _ _ _ _ K4) _ _ HT)]]].
-Qed.
-Definition escape {G V} (c : code G V) {G' V'} (c' : code G' V') {D w w'} (H : c ≈[w, w'] c') {t v t' v'} := proj1 (esc_neu c _ _ c' D w w' H) t v t' v'.
-Definition neutral {G V} (c : code G V) {G' V'} (c' : code G' V') {D w w'} (H : c ≈[w, w'] c') {t t'} := proj2 (esc_neu c _ _ c' D w w' H) t t'.
-Theorem E_exp {G V} (c : code G V) : forall G' V' (c' : code G' V') D (w : D ⊑ G) (w' : D ⊑ G') t t1 v t' t1' v', c ≈[w, w'] c' ->
-  [t ⤳* t1] -> [t' ⤳* t1'] -> E (rl c _ _ c') D w w' t1 v t1' v' -> E (rl c _ _ c') D w w' t v t' v'.
-Proof.
-induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa K Vf f IHf]; intros G' V' c' D w w' t t1 v t' t1' v' He Hr Hr'; destruct c' as [G' P'|G'|G' so'|G' l'|G' G0' w0' so' Va' a' K' Vf' f']; try contradiction.
-- destruct He as (H1&H2&_); intros [H H']; split; [exact (c_exp _ H1 D hid _ _ _ _ Hr Hr' H)|exact (c_exp _ H2 D hid _ _ _ _ Hr Hr' H')].
-- intros [e H]; split; [exact e|exact (nrel_exp _ _ _ _ _ Hr Hr' H)].
-- intros [H M]; split; [exact (Pred.cv_exp _ _ _ _ Hr Hr' H)|exact M].
-- exact (L_exp L _ _ _ _ _ _ _ Hr Hr').
-- destruct He as (e&Ha&S&Hf); intros H X u b x b' x' Hb Y y k k1 k' k1'.
-  destruct (Hf X u _ _ _ _ Hb Y y k k1 k' k1') as (K1&K2&K3&K4), (H X u _ _ _ _ Hb Y y k k1 k' k1') as (Q1&Q2&Q3&Q4); cbv zeta in *.
-  pose proof (Rh_red _ _ y _ _ (redalg_app (s := so) (u := b) (Rh_red _ _ u _ _ Hr))) as R1; pose proof (Rh_red _ _ y _ _ (redalg_app (s := so') (u := b') (Rh_red _ _ u _ _ Hr'))) as R2.
-  split; [exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K1 R1 R2 Q1)|split; [exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K2 R1 R2 Q2)|split;
-    [exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K3 R1 R2 Q3)|exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K4 R1 R2 Q4)]]].
-Qed.
 (** ** Symmetry and transitivity without a handle *)
 Lemma q_sym {G V} (c : code G V) {G' V'} (c' : code G' V') {D} {w : D ⊑ G} {w' : D ⊑ G'} : c ≈[w, w'] c' -> c' ≈[w', w] c.
 Proof. intros H; exact (l_eq (laws c) H (l_eq2 (laws c) H H)). Qed.
@@ -581,46 +938,119 @@ Lemma e_from {G V} (c : code G V) {G' V'} (c' : code G' V') {D} {w : D ⊑ G} {w
   E (rl c' _ _ c') D w' w' t v' t v' -> exists v, E (rl c _ _ c') D w w' t v t v'.
 Proof. intros H K; eexists; exact (l_dn (laws c) H K). Qed.
 
+(** ** Escape, neutrals, and closure under expansion *)
+Lemma rv_dv {G V} (c : code G V) D (w : D ⊑ G) X (u : X ⊑ D) : rv c D w X u (dv c D w) = dv c X (u ∘ w).
+Proof. destruct c; try reflexivity; apply Lr_d. Qed.
+Lemma Rh_nxt G t : Rh (of_wk (Pred.nxt G)) t = t⟨↑⟩.
+Proof. unfold Rh; cbn; rewrite Pred.idl; apply Pred.R_nxt. Qed.
+(* related arguments are valid, and so are their restrictions *)
+Lemma Ks_get {G V} {a : code G V} {G' V'} {a' : code G' V'} {K K' D} {w : D ⊑ G} {w' : D ⊑ G'} : a ≈[w, w'] a' -> Ks (rl a _ _ a') K K' D w w' ->
+  forall X (u : X ⊑ D) b v b' v', E (rl a _ _ a') X (u ∘ w) (u ∘ w') b v b' v' -> forall Y (y : Y ⊑ X),
+  K X (u ∘ w) b v /\ K Y (y ∘ u ∘ w) (Rh y b) (rv a _ _ _ y v) /\ K' X (u ∘ w') b' v' /\ K' Y (y ∘ u ∘ w') (Rh y b') (rv a' _ _ _ y v').
+Proof.
+intros Ha [S1 S2] X u b v b' v' H Y y; pose proof (E_rst _ _ _ _ _ _ _ _ y _ _ _ _ (Eq_rst _ _ _ _ _ _ _ _ u Ha) H) as H'.
+split; [apply S1; eexists _, _; exact H|split; [apply (S1 Y (y ∘ u)); eexists _, _; exact H'|split; [apply S2; eexists _, _; exact H|apply (S2 Y (y ∘ u)); eexists _, _; exact H']]].
+Qed.
+Lemma N0_fst t t' : Pred.N0r t t' -> Pred.N0r (tFst t) (tFst t').
+Proof. intros [n n' H H' M M' [N]]; exists (tFst n) (tFst n'); [now apply redalg_fst|now apply redalg_fst|now constructor|now constructor|constructor; now apply eqNf_tFst]. Qed.
+Lemma N0_snd t t' : Pred.N0r t t' -> Pred.N0r (tSnd t) (tSnd t').
+Proof. intros [n n' H H' M M' [N]]; exists (tSnd n) (tSnd n'); [now apply redalg_snd|now apply redalg_snd|now constructor|now constructor|constructor; now apply eqNf_tSnd]. Qed.
+Theorem esc_neu {G V} (c : code G V) : forall G' V' (c' : code G' V') D (w : D ⊑ G) (w' : D ⊑ G'), c ≈[w, w'] c' ->
+  (forall t v t' v', E (rl c _ _ c') D w w' t v t' v' -> cv t t') /\
+  (forall t t', Pred.N0r t t' -> E (rl c _ _ c') D w w' t (dv c D w) t' (dv c' D w')).
+Proof.
+induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa K Vf f IHf|G G0 w0 Va a IHa K Vf f IHf]; intros G' V' c' D w w' He; destruct c' as [G' P'|G'|G' so'|G' l'|G' G0' w0' so' Va' a' K' Vf' f'|G' G0' w0' Va' a' K' Vf' f']; try contradiction.
+- destruct He as (H1&H2&_); split; [intros t v t' v' [H _]; exact (c_esc _ H1 D hid _ _ H)|].
+  intros t t' [n n' H H' M M' N]; split; [exact (c_exp _ H1 D hid _ _ _ _ H H' (c_ne _ H1 D hid _ _ M M' N))|exact (c_exp _ H2 D hid _ _ _ _ H H' (c_ne _ H2 D hid _ _ M M' N))].
+- split; [intros t v t' v' [_ H]; exact (nrel_esc _ _ _ H)|intros t t' H; exact (conj eq_refl H)].
+- split; [intros t v t' v' [H _]; exact H|intros t t' H; split; [now apply Pred.N0_esc|split; [apply N0_cand|split; [apply N0_cand|split; auto]]]].
+- split; [intros t v t' v'; apply L_esc|intros t t'; apply L_ne].
+- destruct He as (e&Ha&S&Hf); subst so'; split.
+  + intros t g t' g' H; set (u := of_wk (Pred.nxt D)).
+    pose proof (proj2 (IHa _ _ a' _ _ _ (Eq_rst _ _ _ _ _ _ _ _ u Ha)) _ _ (Pred.N0_var 0)) as H0; destruct (Ks_get Ha S _ u _ _ _ _ H0 _ hid) as (k&ky&k'&k'y).
+    destruct (Hf _ u _ _ _ _ H0 _ hid k ky k' k'y) as (M&_), (H _ u _ _ _ _ H0 _ hid k ky k' k'y) as (Q&_); cbv zeta in M, Q.
+    apply (IHf _ _ _ _ _ _ _ _ _ _ _ M) in Q; rewrite !Rh_id in Q; unfold u in Q; rewrite !Rh_nxt in Q.
+    destruct Q as [Q]; constructor; exact (eqNf_eta_tLambda _ _ _ Q).
+  + intros t t' Ht X u b v b' v' Hb Y y k k1 k' k1'; destruct (Hf X u _ _ _ _ Hb Y y k k1 k' k1') as (K1&K2&K3&K4); cbv zeta in *.
+    assert (HT : Pred.N0r (Rh y (tApp (Rh u t) b so)) (Rh y (tApp (Rh u t') b' so))).
+    { apply Pred.N0_ren, Pred.N0_app; [now apply Pred.N0_ren|]; exact (proj1 (IHa _ _ a' _ _ _ (Eq_rst _ _ _ _ _ _ _ _ u Ha)) _ _ _ _ Hb). }
+    cbn [dv]; rewrite !rv_dv.
+    split; [exact (proj2 (IHf _ _ _ _ _ _ _ _ _ _ _ K1) _ _ HT)|split; [exact (proj2 (IHf _ _ _ _ _ _ _ _ _ _ _ K2) _ _ HT)|split;
+      [exact (proj2 (IHf _ _ _ _ _ _ _ _ _ _ _ K3) _ _ HT)|exact (proj2 (IHf _ _ _ _ _ _ _ _ _ _ _ K4) _ _ HT)]]].
+- destruct He as (_&Ha&S&Hf); assert (Q := fun X (u : X ⊑ D) => Eq_rst _ _ _ _ _ _ _ _ u Ha); split.
+  + intros t g t' g' (A&B&B'&C).
+    assert (H0 : E (rl a _ _ a') D (w ∘ w0) (w' ∘ w0') (tFst t) (g1 g D hid) (tFst t') (g1 g' D hid)).
+    { pose proof (proj2 (proj2 (proj2 (A D hid D hid)))) as M; cbv zeta in M; change (@hid D ∘ hid) with (@hid D) in M; rewrite !Rh_id in M; exact M. }
+    assert (H1 : E (rl a _ _ a') D (hid ∘ w ∘ w0) (hid ∘ w' ∘ w0') (tFst t) (g1 g D hid) (tFst (Rh (@hid D) t')) (g1 g' D hid)) by (rewrite Rh_id; exact H0).
+    assert (H2 : E (rl a _ _ a') D (hid ∘ w ∘ w0) (hid ∘ w' ∘ w0') (tFst (Rh (@hid D) t)) (g1 g D hid) (tFst t') (g1 g' D hid)) by (rewrite Rh_id; exact H0).
+    destruct (Ks_get Ha S D hid _ _ _ _ H0 D hid) as (k&_&k'&_).
+    assert (kh : K D (hid ∘ hid ∘ w ∘ w0) (Rh (@hid D) (tFst t)) (g1 g D (hid ∘ hid))) by (rewrite Rh_id; exact k).
+    assert (kh' : K' D (hid ∘ hid ∘ w' ∘ w0') (Rh (@hid D) (tFst t')) (g1 g' D (hid ∘ hid))) by (rewrite Rh_id; exact k').
+    pose proof (B D hid _ H1) as q; pose proof (B' D hid _ H2) as q'.
+    assert (qh : gR g D (hid ∘ hid) (Rh (@hid D) (tFst t))) by (rewrite Rh_id; exact q). assert (qh' : gR g' D (hid ∘ hid) (Rh (@hid D) (tFst t'))) by (rewrite Rh_id; exact q').
+    pose proof (proj1 (C D hid _ _ H1 H2 D hid k kh k' kh' q qh q' qh')) as M; cbv zeta in M.
+    pose proof (proj1 (Hf D hid _ _ _ _ H0 D hid k (proj1 (proj2 (Ks_get Ha S D hid _ _ _ _ H0 D hid))) k' (proj2 (proj2 (proj2 (Ks_get Ha S D hid _ _ _ _ H0 D hid)))))) as F.
+    apply (IHf _ _ _ _ _ _ _ _ _ _ _ F) in M; change (@hid D ∘ hid) with (@hid D) in M; rewrite !Rh_id in M; destruct M as [M], (proj1 (IHa _ _ a' _ _ _ Ha) _ _ _ _ H0) as [N].
+    constructor; exact (eqNf_eta_tPair _ _ N M).
+  + intros t t' Ht; split; [|split; [|split]].
+    * intros X u Y y; cbn [dv g1]; cbv zeta; rewrite !rv_dv; pose proof (proj2 (IHa _ _ a' _ _ _ (Q Y (y ∘ u))) _ _ (N0_fst _ _ (Pred.N0_ren _ _ (act (y ∘ u) Y wk_id) _ _ Ht))) as M; exact (conj M (conj M (conj M M))).
+    * intros; exact I.
+    * intros; exact I.
+    * intros X u b b' Hb Hb' Y y k k1 k' k1' q q1 q' q1'; cbn [dv g1 g2] in *; cbv zeta.
+      pose proof (proj2 (IHa _ _ a' _ _ _ (Q X u)) _ _ (N0_fst _ _ (Pred.N0_ren _ _ (act u X wk_id) _ _ Ht))) as M.
+      pose proof (e_trans _ _ _ (Q X u) (q_sym _ _ (Q X u)) Hb (e_sym _ _ (Q X u) M)) as M1; pose proof (e_trans _ _ _ (q_l _ _ (Q X u)) (Q X u) M1 Hb') as M2.
+      rewrite !rv_dv; pose proof (Hf X u _ _ _ _ M2 Y y k) as F; rewrite !rv_dv in F; destruct (F k1 k' k1') as (K1&K2&K3&K4).
+      assert (HT : Pred.N0r (tSnd (Rh (y ∘ u) t)) (tSnd (Rh (y ∘ u) t'))) by (apply N0_snd, Pred.N0_ren, Ht).
+      split; [exact (proj2 (IHf _ _ _ _ _ _ _ _ _ _ _ K1) _ _ HT)|split; [exact (proj2 (IHf _ _ _ _ _ _ _ _ _ _ _ K2) _ _ HT)|split;
+        [exact (proj2 (IHf _ _ _ _ _ _ _ _ _ _ _ K3) _ _ HT)|exact (proj2 (IHf _ _ _ _ _ _ _ _ _ _ _ K4) _ _ HT)]]].
+Qed.
+Definition escape {G V} (c : code G V) {G' V'} (c' : code G' V') {D w w'} (H : c ≈[w, w'] c') {t v t' v'} := proj1 (esc_neu c _ _ c' D w w' H) t v t' v'.
+Definition neutral {G V} (c : code G V) {G' V'} (c' : code G' V') {D w w'} (H : c ≈[w, w'] c') {t t'} := proj2 (esc_neu c _ _ c' D w w' H) t t'.
+Theorem E_exp {G V} (c : code G V) : forall G' V' (c' : code G' V') D (w : D ⊑ G) (w' : D ⊑ G') t t1 v t' t1' v', c ≈[w, w'] c' ->
+  [t ⤳* t1] -> [t' ⤳* t1'] -> E (rl c _ _ c') D w w' t1 v t1' v' -> E (rl c _ _ c') D w w' t v t' v'.
+Proof.
+induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa K Vf f IHf|G G0 w0 Va a IHa K Vf f IHf]; intros G' V' c' D w w' t t1 v t' t1' v' He Hr Hr'; destruct c' as [G' P'|G'|G' so'|G' l'|G' G0' w0' so' Va' a' K' Vf' f'|G' G0' w0' Va' a' K' Vf' f']; try contradiction.
+- destruct He as (H1&H2&_); intros [H H']; split; [exact (c_exp _ H1 D hid _ _ _ _ Hr Hr' H)|exact (c_exp _ H2 D hid _ _ _ _ Hr Hr' H')].
+- intros [e H]; split; [exact e|exact (nrel_exp _ _ _ _ _ Hr Hr' H)].
+- intros [H M]; split; [exact (Pred.cv_exp _ _ _ _ Hr Hr' H)|exact M].
+- exact (L_exp L _ _ _ _ _ _ _ Hr Hr').
+- destruct He as (e&Ha&S&Hf); intros H X u b x b' x' Hb Y y k k1 k' k1'.
+  destruct (Hf X u _ _ _ _ Hb Y y k k1 k' k1') as (K1&K2&K3&K4), (H X u _ _ _ _ Hb Y y k k1 k' k1') as (Q1&Q2&Q3&Q4); cbv zeta in *.
+  pose proof (Rh_red _ _ y _ _ (redalg_app (s := so) (u := b) (Rh_red _ _ u _ _ Hr))) as R1; pose proof (Rh_red _ _ y _ _ (redalg_app (s := so') (u := b') (Rh_red _ _ u _ _ Hr'))) as R2.
+  split; [exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K1 R1 R2 Q1)|split; [exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K2 R1 R2 Q2)|split;
+    [exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K3 R1 R2 Q3)|exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K4 R1 R2 Q4)]]].
+- pose proof He as He0; destruct He as (_&Ha&S&Hf); assert (Q := fun X (u : X ⊑ D) => Eq_rst _ _ _ _ _ _ _ _ u Ha); intros (A&B&B'&C).
+  assert (R1 := fun X (u : X ⊑ D) => redalg_fst (Rh_red _ _ u _ _ Hr)); assert (R2 := fun X (u : X ⊑ D) => redalg_fst (Rh_red _ _ u _ _ Hr')).
+  assert (T1 := fun X (u : X ⊑ D) => redalg_snd (Rh_red _ _ u _ _ Hr)); assert (T2 := fun X (u : X ⊑ D) => redalg_snd (Rh_red _ _ u _ _ Hr')).
+  assert (A0 : forall X (u : X ⊑ D), E (rl a _ _ a') X (u ∘ w ∘ w0) (u ∘ w' ∘ w0') (tFst (Rh u t1)) (g1 v X u) (tFst (Rh u t1')) (g1 v' X u)) by (intros X u; exact (proj2 (proj2 (proj2 (A X u X hid))))).
+  assert (Z : forall X (u : X ⊑ D) b, E (rl a _ _ a') X (u ∘ w ∘ w0) (u ∘ w' ∘ w0') b (g1 v X u) (tFst (Rh u t')) (g1 v' X u) -> E (rl a _ _ a') X (u ∘ w ∘ w0) (u ∘ w' ∘ w0') b (g1 v X u) (tFst (Rh u t1')) (g1 v' X u)).
+  { intros X u b Hb; pose proof (IHa _ _ a' _ _ _ _ _ _ _ _ _ (Q X u) ltac:(reflexivity) (R2 X u) (A0 X u)) as M.
+    exact (e_trans _ _ _ (q_l _ _ (Q X u)) (Q X u) (e_trans _ _ _ (Q X u) (q_sym _ _ (Q X u)) Hb (e_sym _ _ (Q X u) M)) (A0 X u)). }
+  assert (Z' : forall X (u : X ⊑ D) b, E (rl a _ _ a') X (u ∘ w ∘ w0) (u ∘ w' ∘ w0') (tFst (Rh u t)) (g1 v X u) b (g1 v' X u) -> E (rl a _ _ a') X (u ∘ w ∘ w0) (u ∘ w' ∘ w0') (tFst (Rh u t1)) (g1 v X u) b (g1 v' X u)).
+  { intros X u b Hb; pose proof (IHa _ _ a' _ _ _ _ _ _ _ _ _ (Q X u) (R1 X u) ltac:(reflexivity) (A0 X u)) as M.
+    exact (e_trans _ _ _ (q_l _ _ (Q X u)) (Q X u) (e_trans _ _ _ (Q X u) (q_sym _ _ (Q X u)) (A0 X u) (e_sym _ _ (Q X u) M)) Hb). }
+  split; [|split; [|split]].
+  + intros X u Y y; destruct (A X u Y y) as (A1&A2&A3&A4); pose proof (fun x x' => IHa _ _ a' _ _ _ _ _ x _ _ x' (Q Y (y ∘ u)) (R1 Y (y ∘ u)) (R2 Y (y ∘ u))) as M.
+    exact (conj (M _ _ A1) (conj (M _ _ A2) (conj (M _ _ A3) (M _ _ A4)))).
+  + intros X u b Hb; exact (B X u b (Z X u b Hb)).
+  + intros X u b Hb; exact (B' X u b (Z' X u b Hb)).
+  + intros X u b b' Hb Hb' Y y k k1 k' k1' q q1 q' q1'; destruct (C X u b b' (Z X u b Hb) (Z' X u b' Hb') Y y k k1 k' k1' q q1 q' q1') as (C1&C2&C3&C4).
+    pose proof (G_E4 w0 a K f (laws a) (fun D w b v k => laws (f D w b v k)) D w _ _ w0' Va' a' K' Vf' f' w' He0 _ _ _ _ (conj A (conj B (conj B' C))) X u b b' (Z X u b Hb) (Z' X u b' Hb') Y y k k1 k' k1') as (K1&K2&K3&K4); cbv zeta in *.
+    split; [exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K1 (T1 _ _) (T2 _ _) C1)|split; [exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K2 (T1 _ _) (T2 _ _) C2)|split;
+      [exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K3 (T1 _ _) (T2 _ _) C3)|exact (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ K4 (T1 _ _) (T2 _ _) C4)]]].
+Qed.
 (** ** Terms and values are related independently *)
-Theorem mix2 {G V} (c : code G V) : forall G' V' (c' : code G' V') D (w : D ⊑ G) (w' : D ⊑ G') t v t' v', c ≈[w, w'] c' ->
+Theorem mix2 {G V} (c : code G V) G' V' (c' : code G' V') D (w : D ⊑ G) (w' : D ⊑ G') t v t' v' : c ≈[w, w'] c' ->
   E (rl c _ _ c') D w w' t v t' v' -> E (rl c _ _ c) D w w t v t' v.
-Proof.
-induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa K Vf f IHf]; intros G' V' c' D w w' t g t' g' He H; destruct c' as [G' P'|G'|G' so'|G' l'|G' G0' w0' so' Va' a' K' Vf' f']; try contradiction.
-- destruct H as [H _]; exact (conj H H).
-- destruct H as [_ H]; exact (conj eq_refl H).
-- destruct H as (H1&H2&_&_); split; [exact H1|split; [exact H2|split; [exact H2|split; auto]]].
-- exact (L_mix2 L _ _ _ _ _ H).
-- pose proof (e_l _ _ He H) as Hg; pose proof He as (e&Ha&S&Hf); subst so'.
-  intros X u b1 x1 b2 x2 Hb Y y k ky k2 k2y; pose proof (Eq_rst _ _ _ _ _ _ _ _ u Ha) as Ha'.
-  destruct (e_to a a' Ha' (e_r _ _ (q_l _ _ Ha') Hb)) as [x2' M0]; destruct (Ks_get Ha S _ u _ _ _ _ M0 _ y) as (_&_&k'&k'y).
-  destruct (Hg X u _ _ _ _ Hb Y y k ky k2 k2y) as (A1&A2&A3&A4), (H X u _ _ _ _ M0 Y y k2 k2y k' k'y) as (B1&B2&B3&B4), (Hf X u _ _ _ _ M0 Y y k2 k2y k' k'y) as (C1&C2&C3&C4).
-  destruct (proj2 (proj2 (proj2 (q_l _ _ He))) X u _ _ _ _ Hb Y y k ky k2 k2y) as (F1&F2&F3&F4); cbv zeta in *.
-  pose proof (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ C1 B1) as M; pose proof (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ C3 B3) as M'.
-  split; [exact (e_trans _ _ _ F1 (q_l _ _ C1) A1 M)|split; [exact (e_trans _ _ _ F2 (q_l _ _ C3) A2 M')|split;
-    [exact (e_trans _ _ _ F3 (q_l _ _ C1) A3 M)|exact (e_trans _ _ _ F4 (q_l _ _ C3) A4 M')]]].
-Qed.
-Theorem mix {G V} (c : code G V) : forall G' V' (c' : code G' V') D (w : D ⊑ G) (w' : D ⊑ G') t v t' v', c ≈[w, w'] c' ->
+Proof. exact (l_mix2 (laws c)). Qed.
+Theorem mix {G V} (c : code G V) G' V' (c' : code G' V') D (w : D ⊑ G) (w' : D ⊑ G') t v t' v' : c ≈[w, w'] c' ->
   E (rl c _ _ c') D w w' t v t v' -> E (rl c _ _ c) D w w t v t' v -> E (rl c _ _ c') D w w' t' v t' v'.
-Proof.
-induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa K Vf f IHf]; intros G' V' c' D w w' t g t' g' He H H'; destruct c' as [G' P'|G'|G' so'|G' l'|G' G0' w0' so' Va' a' K' Vf' f']; try contradiction.
-- pose proof (e_r _ _ (q_l _ _ He) H') as [K _]; split; [exact K|exact (proj1 (proj2 (proj2 He) D hid _ _) K)].
-- destruct H as [e _], (e_r _ _ (q_l _ _ He) H') as [_ K]; exact (conj e K).
-- destruct H as (_&H), (e_r _ _ (q_l _ _ He) H') as [K _]; exact (conj K H).
-- exact (L_mix L _ _ _ _ _ H H').
-- pose proof (e_r _ _ (q_l _ _ He) H') as Hg; pose proof He as (e&Ha&S&Hf); subst so'.
-  intros X u b1 x1 b2 x2 Hb Y y k ky k' k'y; pose proof (Eq_rst _ _ _ _ _ _ _ _ u Ha) as Ha'; pose proof (q_l _ _ Ha') as Hl.
-  destruct (e_from a a' Ha' (e_r _ _ Ha' Hb)) as [x M0]; destruct (Ks_get Ha S _ u _ _ _ _ M0 _ y) as (kx&kxy&_).
-  pose proof (e_trans _ _ _ Ha' (q_sym _ _ Ha') Hb (e_sym _ _ Ha' M0)) as Hb'; pose proof (e_l _ _ Ha' M0) as K0.
-  destruct (Hg X u _ _ _ _ Hb' Y y k ky kx kxy) as (A1&_&A3&_), (H X u _ _ _ _ M0 Y y kx kxy k' k'y) as (B1&B2&_), (H' X u _ _ _ _ K0 Y y kx kxy kx kxy) as (D1&_), (Hf X u _ _ _ _ M0 Y y kx kxy k' k'y) as (C1&C2&_).
-  destruct (proj2 (proj2 (proj2 (q_l _ _ He))) X u _ _ _ _ Hb' Y y k ky kx kxy) as (F1&_&F3&_); cbv zeta in *.
-  pose proof (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ C1 B1 D1) as M; pose proof (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ C2 B2 D1) as M'.
-  split; [exact (e_trans _ _ _ F1 C1 A1 M)|split; [exact (e_trans _ _ _ F1 C2 A1 M')|split; [exact (e_trans _ _ _ F3 C1 A3 M)|exact (e_trans _ _ _ F3 C2 A3 M')]]].
-Qed.
+Proof. exact (l_mix (laws c)). Qed.
 (* default values of equivalent codes correspond *)
 Theorem E_dv {G V} (c : code G V) : forall G' V' (c' : code G' V') D (w : D ⊑ G) (w' : D ⊑ G') t t', c ≈[w, w'] c' ->
   E (rl c _ _ c) D w w t (dv c D w) t' (dv c D w) -> E (rl c _ _ c') D w w' t (dv c D w) t' (dv c' D w').
 Proof.
-induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa K Vf f IHf]; intros G' V' c' D w w' t t' He H; destruct c' as [G' P'|G'|G' so'|G' l'|G' G0' w0' so' Va' a' K' Vf' f']; try contradiction; try exact H.
+induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa K Vf f IHf|G G0 w0 Va a IHa K Vf f IHf]; intros G' V' c' D w w' t t' He H; destruct c' as [G' P'|G'|G' so'|G' l'|G' G0' w0' so' Va' a' K' Vf' f'|G' G0' w0' Va' a' K' Vf' f']; try contradiction; try exact H.
 - destruct H as [K _]; split; [exact K|exact (proj1 (proj2 (proj2 He) D hid _ _) K)].
 - pose proof He as (e&Ha&S&Hf); subst so'.
   intros X u b1 x1 b2 x2 Hb Y y k ky k' k'y; pose proof (Eq_rst _ _ _ _ _ _ _ _ u Ha) as Ha'.
@@ -632,6 +1062,19 @@ induction c as [G P|G|G so|G l|G G0 w0 so Va a IHa K Vf f IHf]; intros G' V' c' 
   pose proof (e_r _ _ F1 A1) as Q.
   pose proof (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ C1 Q) as M; pose proof (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ C2 Q) as M'.
   split; [exact (e_trans _ _ _ F1 C1 A1 M)|split; [exact (e_trans _ _ _ F1 C2 A1 M')|split; [exact (e_trans _ _ _ F3 C1 A3 M)|exact (e_trans _ _ _ F3 C2 A3 M')]]].
+- pose proof He as (_&Ha&S&Hf); destruct (q_l _ _ He) as (_&Ha0&S0&Hf0); destruct H as (A&_&_&C); assert (Q := fun X (u : X ⊑ D) => Eq_rst _ _ _ _ _ _ _ _ u Ha).
+  assert (A0 : forall X (u : X ⊑ D), E (rl a _ _ a) X (u ∘ w ∘ w0) (u ∘ w ∘ w0) (tFst (Rh u t)) (dv a X (u ∘ w ∘ w0)) (tFst (Rh u t')) (dv a X (u ∘ w ∘ w0))) by (intros X u; exact (proj2 (proj2 (proj2 (A X u X hid))))).
+  split; [|split; [intros; exact I|split; [intros; exact I|]]].
+  + intros X u Y y; cbn [dv g1]; cbv zeta; rewrite !rv_dv; pose proof (IHa _ _ a' _ _ _ _ _ (Q Y (y ∘ u)) (A0 Y (y ∘ u))) as M; exact (conj M (conj M (conj M M))).
+  + intros X u b b' Hb Hb' Y y k k1 k' k1' q q1 q' q1'; cbn [dv g1 g2] in *; cbv zeta.
+    pose proof (l_mix2 (laws a) (Q X u) Hb) as N; pose proof (l_mix2 (laws a) (Q X u) Hb') as N'; pose proof (q_l _ _ (Q X u)) as Qr.
+    assert (M0 : E (rl a _ _ a') X (u ∘ w ∘ w0) (u ∘ w' ∘ w0') b' (dv a X (u ∘ w ∘ w0)) b' (dv a' X (u ∘ w' ∘ w0'))) by exact (IHa _ _ a' _ _ _ _ _ (Q X u) (e_r _ _ Qr N')).
+    assert (Nb : E (rl a _ _ a) X (u ∘ w ∘ w0) (u ∘ w ∘ w0) b (dv a X (u ∘ w ∘ w0)) b' (dv a X (u ∘ w ∘ w0))) by exact (e_trans _ _ _ Qr Qr (e_trans _ _ _ Qr Qr N (e_sym _ _ Qr (A0 X u))) N').
+    destruct (Ks_get Ha S X u _ _ _ _ M0 Y y) as (k2&k2y&_); rewrite rv_dv in k2y.
+    destruct (C X u b b' N N' Y y k k1 k2 k2y I I I I) as (C1&_&C3&_).
+    pose proof (Hf X u _ _ _ _ M0 Y y k2) as F; pose proof (Hf0 X u _ _ _ _ Nb Y y k) as F0; rewrite !rv_dv in F; rewrite !rv_dv in F0; destruct (F k2y k' k1') as (K1&K2&_), (F0 k1 k2 k2y) as (F1&_&F3&_).
+    cbv zeta in *; rewrite !rv_dv in *; pose proof (e_r _ _ F1 C1) as Z; pose proof (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ K1 Z) as M1; pose proof (IHf _ _ _ _ _ _ _ _ _ _ _ _ _ K2 Z) as M2.
+    split; [exact (e_trans _ _ _ F1 K1 C1 M1)|split; [exact (e_trans _ _ _ F1 K2 C1 M2)|split; [exact (e_trans _ _ _ F3 K1 C3 M1)|exact (e_trans _ _ _ F3 K2 C3 M2)]]].
 Qed.
 End Codes.
 Arguments Eq {G V G' V'}. Arguments E {G V G' V'}.
@@ -639,7 +1082,8 @@ Arguments mix {L G V} c {G' V'} c' {D w w' t v t' v'}. Arguments mix2 {L G V} c 
 Arguments l_eq {L G V c} _ {D w G1 V1 c1 w1 G2 V2 c2 w2}. Arguments l_eq2 {L G V c} _ {D w G1 V1 c1 w1 G2 V2 c2 w2}.
 
 (** * Two levels *)
-Definition no_leaf : leaf.
+(* the leaves are monomorphic: comparing two instances of them would compare the proofs of all the laws *)
+Monomorphic Definition no_leaf : leaf.
 Proof.
 refine {| lf := Empty_set; LV := fun _ => unit; Ld := fun _ => tt; Lr := fun _ _ _ v => v; LE := fun _ t _ t' _ => cv t t' |}; try reflexivity.
 - intros D t _ t' _; apply cv_sym.
@@ -655,7 +1099,8 @@ Notation scode := (code no_leaf).
 (* restriction of a small code *)
 Definition rc {L D G} (u : D ⊑ G) {V} (c : code L G V) : code L D (fun X y => V X (y ∘ u)) := match c in code _ G V return forall u : D ⊑ G, code L D (fun X y => V X (y ∘ u)) with
 | cS _ _ P => fun u => cS L D (rst u P) | cN _ _ => fun _ => cN L D | cT _ _ so => fun _ => cT L D so | cL _ _ l => fun _ => cL L D l
-| cP _ _ G0 w0 so Va a K Vf f => fun u => cP L D G0 (u ∘ w0) so Va a K Vf f end u.
+| cP _ _ G0 w0 so Va a K Vf f => fun u => cP L D G0 (u ∘ w0) so Va a K Vf f
+| cG _ _ G0 w0 Va a K Vf f => fun u => cG L D G0 (u ∘ w0) Va a K Vf f end u.
 Lemma Eq_rc L G V (c : code L G V) G' V' (c' : code L G' V') D (w : D ⊑ G) X (y : X ⊑ D) X' (z : X ⊑ X') (z' : X' ⊑ G') : 
   Eq (rl L c _ _ c') X (y ∘ w) (z ∘ z') -> Eq (rl L (rc w c) _ _ (rc z' c')) X y z.
 Proof. destruct c, c'; intros H; exact H. Qed.
@@ -671,7 +1116,7 @@ Proof. intros H; exact (l_eq (laws L c) H (l_eq2 (laws L c) H H)). Qed.
 (* the values of U: small codes *)
 Record Uval (D : context) := mkU { Uv : forall X, X ⊑ D -> Type; Uc : scode D Uv }.
 Arguments mkU {D Uv}. Arguments Uv {D}. Arguments Uc {D}.
-Definition U_leaf : leaf.
+Monomorphic Definition U_leaf : leaf.
 Proof.
 refine {| lf := unit; LV := Uval; Ld := fun D => mkU (cS no_leaf D N0);
   Lr := fun D X u v => mkU (rc u (Uc v));
@@ -695,24 +1140,36 @@ Notation bcode := (code U_leaf).
 (* decoding: a small code is a code, with the same values *)
 Fixpoint El {G V} (c : scode G V) : bcode G V := match c with
 | cS _ G P => cS _ G P | cN _ G => cN _ G | cT _ G so => cT _ G so | cL _ G l => match l with end
-| cP _ G G0 w0 so Va a K Vf f => cP _ G G0 w0 so Va (El a) K Vf (fun D w b v k => El (f D w b v k)) end.
+| cP _ G G0 w0 so Va a K Vf f => cP _ G G0 w0 so Va (El a) K Vf (fun D w b v k => El (f D w b v k))
+| cG _ G G0 w0 Va a K Vf f => cG _ G G0 w0 Va (El a) K Vf (fun D w b v k => El (f D w b v k)) end.
 Lemma rv_El G V (c : scode G V) D w X u v : rv U_leaf (El c) D w X u v = rv no_leaf c D w X u v.
-Proof. destruct c as [| | |? []|]; reflexivity. Qed.
+Proof. destruct c as [| | |? []| |]; reflexivity. Qed.
 Lemma rv_El_eq G V (c : scode G V) : rv U_leaf (El c) = rv no_leaf c.
-Proof. destruct c as [| | |? []|]; reflexivity. Qed.
+Proof. destruct c as [| | |? []| |]; reflexivity. Qed.
 Theorem El_iff G V (c : scode G V) : forall G' V' (c' : scode G' V') D w w',
   (Eq (rl _ (El c) _ _ (El c')) D w w' <-> Eq (rl _ c _ _ c') D w w') /\
   (forall t v t' v', E (rl _ (El c) _ _ (El c')) D w w' t v t' v' <-> E (rl _ c _ _ c') D w w' t v t' v').
 Proof.
-induction c as [G P|G|G so|G []|G G0 w0 so Va a IHa K Vf f IHf]; intros G' V' c' D w w'; destruct c' as [G' P'|G'|G' so'|G' []|G' G0' w0' so' Va' a' K' Vf' f']; try (split; intros; reflexivity).
-assert (HE : forall X (u : X ⊑ G0) (u' : X ⊑ G0') b v b' v', E (rl _ (El a) _ _ (El a')) X u u' b v b' v' <-> E (rl _ a _ _ a') X u u' b v b' v') by (intros; apply (IHa _ _ a' X)).
-assert (HS : Ks (rl _ (El a) _ _ (El a')) K K' D (w ∘ w0) (w' ∘ w0') <-> Ks (rl _ a _ _ a') K K' D (w ∘ w0) (w' ∘ w0')).
-{ split; intros [S1 S2]; (split; intros X u b v; [rewrite S1|rewrite S2]; split; intros (b'&v'&M); eexists _, _; apply HE; exact M). }
-split; [|intros t g t' g']; cbn [El rl Eq E]; rewrite (rv_El_eq _ _ a), (rv_El_eq _ _ a').
+induction c as [G P|G|G so|G []|G G0 w0 so Va a IHa K Vf f IHf|G G0 w0 Va a IHa K Vf f IHf]; intros G' V' c' D w w'; destruct c' as [G' P'|G'|G' so'|G' []|G' G0' w0' so' Va' a' K' Vf' f'|G' G0' w0' Va' a' K' Vf' f']; try (split; intros; reflexivity);
+  assert (HE : forall X (u : X ⊑ G0) (u' : X ⊑ G0') b v b' v', E (rl _ (El a) _ _ (El a')) X u u' b v b' v' <-> E (rl _ a _ _ a') X u u' b v b' v') by (intros; apply (IHa _ _ a' X));
+  assert (HS : Ks (rl _ (El a) _ _ (El a')) K K' D (w ∘ w0) (w' ∘ w0') <-> Ks (rl _ a _ _ a') K K' D (w ∘ w0) (w' ∘ w0'))
+  by (split; intros [S1 S2]; (split; intros X u b v; [rewrite S1|rewrite S2]; split; intros (b'&v'&M); eexists _, _; apply HE; exact M));
+  (split; [|intros t g t' g']); cbn [El rl Eq E]; rewrite (rv_El_eq _ _ a), (rv_El_eq _ _ a').
 - split; intros (e&Ha&S&H); (split; [exact e|split; [now apply IHa|split; [now apply HS|]]]); intros X u b v b' v' Hb Y y k k1 k' k1'; apply HE in Hb;
     destruct (H X u b v b' v' Hb Y y k k1 k' k1') as (H1&H2&H3&H4); cbv zeta; (split; [now apply IHf|split; [now apply IHf|split; [now apply IHf|now apply IHf]]]).
 - split; intros H X u b v b' v' Hb Y y k k1 k' k1'; apply HE in Hb;
     destruct (H X u b v b' v' Hb Y y k k1 k' k1') as (H1&H2&H3&H4); cbv zeta in *; rewrite ?rv_El in *; (split; [now apply IHf|split; [now apply IHf|split; [now apply IHf|now apply IHf]]]).
+- split; intros (e&Ha&S&H); (split; [exact e|split; [now apply IHa|split; [now apply HS|]]]); intros X u b v b' v' Hb Y y k k1 k' k1'; apply HE in Hb;
+    destruct (H X u b v b' v' Hb Y y k k1 k' k1') as (H1&H2&H3&H4); cbv zeta; (split; [now apply IHf|split; [now apply IHf|split; [now apply IHf|now apply IHf]]]).
+- split; intros (A&B&B'&C); (split; [|split; [|split]]);
+    [intros X u Y y; destruct (A X u Y y) as (A1&A2&A3&A4); cbv zeta; split; [now apply HE|split; [now apply HE|split; now apply HE]]
+    |intros X u b Hb; apply B, HE, Hb|intros X u b Hb; apply B', HE, Hb
+    |intros X u b b' Hb Hb' Y y k k1 k' k1' q q1 q' q1'; apply HE in Hb, Hb'; destruct (C X u b b' Hb Hb' Y y k k1 k' k1' q q1 q' q1') as (H1&H2&H3&H4); cbv zeta in *; rewrite ?rv_El in *;
+      (split; [now apply IHf|split; [now apply IHf|split; [now apply IHf|now apply IHf]]])
+    |intros X u Y y; destruct (A X u Y y) as (A1&A2&A3&A4); cbv zeta; split; [now apply HE|split; [now apply HE|split; now apply HE]]
+    |intros X u b Hb; apply B, HE, Hb|intros X u b Hb; apply B', HE, Hb
+    |intros X u b b' Hb Hb' Y y k k1 k' k1' q q1 q' q1'; apply HE in Hb, Hb'; destruct (C X u b b' Hb Hb' Y y k k1 k' k1' q q1 q' q1') as (H1&H2&H3&H4); cbv zeta in *; rewrite ?rv_El in *;
+      (split; [now apply IHf|split; [now apply IHf|split; [now apply IHf|now apply IHf]]])].
 Qed.
 
 (** * PROP : U, and types whose codomain has no fixed kind *)

@@ -1,7 +1,7 @@
 (* The fundamental lemma. *)
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Pred.
-From ImpredToy Require Import Codes AccRel LR Subst Irr Valid Sem Rules Nat Empty Id Acc AccElim AccRules Typing.
+From ImpredToy Require Import Codes AccRel LR Subst Irr Valid Sem Rules Nat Empty Id Sig Acc AccElim AccRules Typing.
 Import Pred (cv, cv_sym, cv_trans).
 
 (** * Types *)
@@ -110,6 +110,17 @@ refine (tm_code prop (fun G r Hr => sqr (Pi (fun G r H => proj1 (ty_ok eA G r H)
 intros G r Hr; exact (ty_ok (ty_pi eA (univ_ty eB)) _ _ Hr).
 Defined.
 
+Definition tm_sig_set {Γ sA sB A C B D} (eA : ETm Γ set A C (tSort sA)) (eB : ETm (Γ ,, A @ sA) set B D (tSort sB)) : ETm Γ set (tSig A B) (tSig C D) (tSort set).
+Proof.
+refine (tm_code set (fun G r Hr => mkU (cG no_leaf G G hid _ (Uc (sm sA (smf eA G r Hr))) _ _ (fun X w b v (k : okE (Ex b (tyc (univ_ty eA) G r Hr) w v)) =>
+  Uc (sm sB (smf eB X (bnd (tyc (univ_ty eA)) Hr X w b v) (bnd_VE (fun G r H => proj1 (ty_ok (univ_ty eA) G r H)) Hr w k)))))) _).
+intros G r Hr; exact (ty_ok (ty_sig (univ_ty eA) (univ_ty eB)) _ _ Hr).
+Defined.
+(* the type of the second projection of a pair mentions the first one *)
+Definition tm_sndBeta {Γ sA sB A A' B B' a a' b b'} (eA : ETy Γ sA A A') (eB : ETy (Γ ,, A @ sA) sB B B') (ea : ETm Γ sA a a' A) (eb : ETm Γ sB b b' B[a..]) A1 B1 :
+  ETm Γ sB (tSnd (tPair A1 B1 a b)) b B[(tFst (tPair A1 B1 a b))..].
+Proof. exact (tm_conv (tm_sndBeta0 eb A1 B1) (ty_subst eA (ty_l eB) (tm_sym (tm_fstBeta ea A1 B1)))). Defined.
+
 (* accessibility is in PROP, even on a large type *)
 Definition tm_acc {Γ sA A A' R R' x x'} (eA : ETy Γ sA A A') (eR : ETm Γ set R R' (accRelTy sA A)) (ex : ETm Γ sA x x' A) : ETm Γ set (tAcc sA A R x) (tAcc sA A' R' x') (tSort prop).
 Proof. exact (tm_code prop (fun G r Hr => aW eA eR ex Hr) (fun G r Hr => acc_ok eA eR ex Hr)). Defined.
@@ -152,6 +163,7 @@ apply (typing_r IdE (fun Γ s A => ETy Γ s A A) (fun Γ s t A => ETm Γ s t t A
 - apply ty_nat.
 - apply ty_empty.
 - now apply ty_pi.
+- eapply ty_sig; eassumption.
 - now apply univ_ty.
 - now apply tm_var.
 - apply tm_prop.
@@ -171,8 +183,13 @@ apply (typing_r IdE (fun Γ s A => ETy Γ s A A) (fun Γ s t A => ETm Γ s t t A
 - eapply tm_id; eassumption.
 - eapply tm_refl; eassumption.
 - eapply tm_idElim; eassumption.
+- eapply tm_sig_set; eassumption.
+- eapply tm_pair; eassumption.
+- eapply tm_fst; eassumption.
+- eapply tm_snd; eassumption.
 - eapply tm_conv; eassumption.
 - now apply ty_pi.
+- eapply ty_sig; eassumption.
 - assumption.
 - now apply univ_ty.
 - now apply ty_sym.
@@ -196,6 +213,13 @@ apply (typing_r IdE (fun Γ s A => ETy Γ s A A) (fun Γ s t A => ETm Γ s t t A
 - eapply tm_refl; eassumption.
 - eapply tm_idElim; eassumption.
 - apply tm_idBeta; assumption.
+- eapply tm_sig_set; eassumption.
+- match goal with eA : ETy ?G ?sA ?A _, eB : ETy (?G ,, ?A @ ?sA) _ ?B _ |- ETm _ _ _ _ (tSig ?A ?B) => eapply (tm_pair eA eB); eassumption end.
+- eapply tm_fst; eassumption.
+- eapply tm_snd; eassumption.
+- eapply tm_sigEta; eassumption.
+- eapply tm_fstBeta; eassumption.
+- eapply tm_sndBeta; eassumption.
 - assumption.
 - eapply tm_conv; eassumption.
 - now apply tm_sym.

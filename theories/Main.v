@@ -140,4 +140,16 @@ rewrite (inst_id _ _ e Hn) in K; pose proof (Datatypes.fst (Datatypes.snd (Datat
 destruct K as [[n _ R _ W _ _]|(_&K&_&HE)]; [destruct (closed0_whne n (reds_closed _ _ R Hc) W)|split; [exact K|]].
 pose proof (escape _ _ _ (LR_wf _ _ _ _ _ _ HA) HE) as L; rewrite !Rh_id, !(inst_id _ _ _ Hn) in L; exact L.
 Qed.
-Print Assumptions norm_tm. Print Assumptions consistency. Print Assumptions consistency_set. Print Assumptions consistency_empty. Print Assumptions canonicity. Print Assumptions canonicity_id.
+(* a closed element of a type of pairs reduces to a pair *)
+Theorem canonicity_sig A B p : [ ε ⊢ p : tSig A B @ set ] -> exists A' B' a b, inhabited ([p ⤳* tPair A' B' a b]).
+Proof.
+intros H; destruct (Datatypes.fst fundamental _ cNil) as (G&r&Hr&Hn).
+destruct (tm_ok (Datatypes.fst (Datatypes.snd (Datatypes.snd fundamental)) _ _ _ _ H) _ _ Hr) as [H1 H2].
+destruct (LR_inv _ _ _ _ _ _ H1) as [(o&A'&Hred&_)|(_&sA&sB&G0&w0&Va&a&Ka&Vf&f&_&_&Hc&HQ)]; [inversion Hred|].
+destruct (V2_cst _ _ _ _ _ _ _ (cSg G G0 w0 a f) _ (q_sym _ _ _ HQ) (proj1 Hr) H2) as (_&_&K).
+destruct (escape _ _ _ (sg_a _ _ _ Hc) (sg_A _ _ _ _ _ _ K)) as [[v _ [R N] _ _]]; rewrite (inst_id _ _ p Hn) in R.
+pose proof (Datatypes.fst (Datatypes.snd (Datatypes.snd typing_closed)) _ _ _ _ H) as Hp; pose proof (dredalg_bigstep _ _ R N) as E; inversion E; subst.
+- eexists _, _, _, _; constructor; eapply bigstep_dredalg; eassumption.
+- match goal with W : whne ?n, E' : bigstep false p ?n |- _ => destruct (closed0_whne n (reds_closed _ _ (bigstep_dredalg _ _ _ E') Hp) W) end.
+Qed.
+Print Assumptions norm_tm. Print Assumptions consistency. Print Assumptions consistency_set. Print Assumptions consistency_empty. Print Assumptions canonicity. Print Assumptions canonicity_id. Print Assumptions canonicity_sig.

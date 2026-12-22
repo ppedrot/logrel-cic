@@ -55,14 +55,14 @@ Proof.
 intros Hr H; pose proof (VAL_inv _ _ _ _ _ _ H) as K; destruct S as [W c]; cbn [VALi Uc] in K.
 destruct (LR_inv _ _ _ _ _ _ K) as [(o&A'&R&_)|(G0&w0&Va&a&Ka&Vf&f&HF&_&_&HQ)]; [inversion R|].
 destruct (LR_inv _ _ _ _ _ _ HF) as [(o&A'&R&_)|[_ HU]]; [inversion R|].
-destruct c as [| | |? []|G G0' w0' so' Va' a' Ka' Vf' f']; try contradiction; cbn [El pc] in HQ.
-pose proof (q_trans _ (cL U_leaf G tt) (rc w0 a) (rc w0' (El a')) HU (proj2 (pi_dom _ _ _ _ _ _ _ _ HQ) G hid)) as K2; destruct a' as [| | |? []|]; exact K2.
+destruct c as [| | |? []|G G0' w0' so' Va' a' Ka' Vf' f'|]; try contradiction; cbn [El pc] in HQ.
+pose proof (q_trans _ (cL U_leaf G tt) (rc w0 a) (rc w0' (El a')) HU (proj2 (pi_dom _ _ _ _ _ _ _ _ HQ) G hid)) as K2; destruct a' as [| | |? []| |]; exact K2.
 Qed.
 (* nor is U *)
 Theorem U_not_in_U G (r : env G) S : ~ VAL G r (tSort set) _ (cL U_leaf G tt) S.
 Proof.
 intros H; pose proof (VAL_inv _ _ _ _ _ _ H) as K; destruct S as [W c]; cbn [VALi Uc] in K.
-destruct (LR_inv _ _ _ _ _ _ K) as [(o&A'&R&_)|[_ HU]]; [inversion R|]; destruct c as [| | |? []|]; exact HU.
+destruct (LR_inv _ _ _ _ _ _ K) as [(o&A'&R&_)|[_ HU]]; [inversion R|]; destruct c as [| | |? []| |]; exact HU.
 Qed.
 
 Print Assumptions prop_cS. Print Assumptions PROP_in_U. Print Assumptions pi_PROP. Print Assumptions pi_U. Print Assumptions pi_elim. Print Assumptions U_pred. Print Assumptions U_not_in_U.

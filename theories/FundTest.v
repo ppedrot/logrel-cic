@@ -1,6 +1,7 @@
 (* Examples. An impredicative term: the polymorphic identity on PROP, applied to its own type. *)
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Import Typing Main.
+Import Pred (cv).
 Notation Imp A := (tProd A prop (ren_term shift A)).
 Definition IdT := tProd (tSort prop) set (Imp (tRel 0)).
 Definition idt := tLambda (tSort prop) set (tLambda (tRel 0) prop (tRel 0)).
@@ -246,3 +247,44 @@ Proof.
 intros H; destruct (canonicity_id _ _ _ _ H) as [_ [K]]; apply eqNf_dnf in K; [discriminate K|constructor|do 2 constructor].
 Qed.
 Print Assumptions cast_norm. Print Assumptions selfe_norm. Print Assumptions zero_one.
+
+(* Pairs. A type of U with a component in PROP: the natural numbers equal to 0, with its inhabitant *)
+Definition Z0 := tSig tNat (tId tNat (tRel 0) tZero).
+Definition z0 := tPair tNat (tId tNat (tRel 0) tZero) tZero (tRefl tNat tZero).
+Lemma Z0_ty Γ : [ ⊢ Γ ] -> [ Γ ⊢ Z0 : tSort set @ set ].
+Proof.
+intros H; apply (tmSig _ _ set _ prop); [now apply tmNat|]; apply (tmId _ set); [now apply N_ty, N_ctx|now apply v0|now apply tmZero, N_ctx].
+Qed.
+Lemma P0_ty Γ : [ ⊢ Γ ] -> [ (Γ ,, tNat @ set) ⊢ tId tNat (tRel 0) tZero @ prop ].
+Proof. intros H; apply IdN_ty; [now apply N_ctx|now apply v0|now apply tmZero, N_ctx]. Qed.
+Lemma z0_ty : [ ε ⊢ z0 : Z0 @ set ].
+Proof.
+assert (C : [ ⊢ ε ]) by constructor; refine (tmPair _ _ set _ prop _ _ (N_ty _ C) (P0_ty _ C) (tmZero _ C) _).
+exact (tmRefl _ set _ _ (N_ty _ C) (tmZero _ C)).
+Qed.
+Theorem z0_norm : exists v, inhabited (isNf z0 v). Proof. exact (norm_tm _ _ _ _ z0_ty). Qed.
+(* surjective pairing for a variable: the two functions have the same normal form, up to eta *)
+Lemma Z0_eta : [ ε ⊢ tLambda Z0 set (tPair tNat (tId tNat (tRel 0) tZero) (tFst (tRel 0)) (tSnd (tRel 0))) ≡ tLambda Z0 set (tRel 0) : tProd Z0 set Z0 @ set ].
+Proof.
+assert (C : [ ⊢ ε ]) by constructor; pose proof (tyUniv _ _ _ (Z0_ty _ C)) as HZ; assert (C1 : [ ⊢ (ε ,, Z0 @ set) ]) by now constructor.
+apply (cqLam _ _ _ _ _ _ _ Z0 _ HZ (ceRefl _ _ _ HZ) (ceRefl _ _ _ HZ)).
+exact (cqPairEta _ _ set _ prop _ (N_ty _ C1) (P0_ty _ C1) (tmVar _ 0 Z0 set C1 (in_here ε Z0 set))).
+Qed.
+Theorem Z0_eta_nf : cv (tLambda Z0 set (tPair tNat (tId tNat (tRel 0) tZero) (tFst (tRel 0)) (tSnd (tRel 0)))) (tLambda Z0 set (tRel 0)).
+Proof. exact (conv_tm _ _ _ _ _ Z0_eta). Qed.
+(* pointed types: a large type of pairs, whose second component has the first one as type *)
+Definition Pt := tSig (tSort set) (tRel 0).
+Definition ptN := tPair (tSort set) (tRel 0) tNat (tSucc tZero).
+Lemma El_ty Γ : [ ⊢ Γ ] -> [ (Γ ,, tSort set @ set) ⊢ tRel 0 @ set ].
+Proof. intros H; apply tyUniv; exact (tmVar _ 0 _ _ (U_ctx _ H) (in_here Γ (tSort set) set)). Qed.
+Lemma ptN_ty : [ ε ⊢ ptN : Pt @ set ].
+Proof. assert (C : [ ⊢ ε ]) by constructor; exact (tmPair _ _ set _ set _ _ (U_ty _ C) (El_ty _ C) (tmNat _ C) (tmSucc _ _ (tmZero _ C))). Qed.
+(* the second projection is a natural number, by conversion with the first one *)
+Lemma ptN_snd_ty : [ ε ⊢ tSnd ptN : tNat @ set ].
+Proof.
+assert (C : [ ⊢ ε ]) by constructor; refine (tmConv _ _ _ _ _ (tmSnd _ _ set _ set _ (U_ty _ C) (El_ty _ C) ptN_ty) (ceUniv _ _ _ _ _)).
+exact (cqFstBeta _ _ set _ set _ _ (U_ty _ C) (El_ty _ C) (tmNat _ C) (tmSucc _ _ (tmZero _ C))).
+Qed.
+Theorem ptN_snd_red : [ tSnd ptN ⤳* tSucc tZero ]. Proof. exact (redalg_one_step sndPair). Qed.
+Theorem ptN_snd_nf : ∑ n, [ tSnd ptN ⇊ qNat n ]. Proof. exact (canonicity _ ptN_snd_ty). Qed.
+Print Assumptions z0_norm. Print Assumptions Z0_eta_nf. Print Assumptions ptN_snd_nf.

@@ -86,9 +86,20 @@ destruct (red_inst _ _ _ _ _ Hred') as [R2]; pose proof (REN_ext _ _ w id r r' o
 refine (E_exp _ _ _ _ _ _ _ _ _ _ _ _ _ _ (Q_rst _ _ _ _ _ _ w Hc) (Rh_red _ _ w _ _ R1) R2 _).
 rewrite inst_x; exact (H2 D w (fun n => ext o' r' (shr o id n)) H3).
 Qed.
+(* up to a renaming, with the relation between the two instances *)
+Lemma STB_red_ren G (r0 r : env G) t t' o x V (c : bcode G V) v : okenv r0 -> okenv r -> wf c -> red r t o (ren_term x t') -> REN hid x r0 (ext o r) -> STB r0 t' c v ->
+  STB r t c v /\ T c c (inst r0 t') v (inst r t) v.
+Proof.
+intros Hr0 Hr Hc Hred Hx Hu; pose proof (sim_ext _ _ _ (red_ok _ _ _ _ _ Hred) Hr) as Ho; split.
+- refine (STB_red _ _ _ _ _ _ _ _ Hr Hc Hred _).
+  exact (STB_ren _ _ hid x r0 (ext o r) t' _ c v _ c v Hr0 Ho Hc Hx Hu (EQ_hidl _ _ _ _ _ _ _ _ (EQ_refl _ _ _ _ Hc (proj1 Hu)))).
+- pose proof (proj2 Hu G hid (fun n => ext o r (x n)) Hx) as K; rewrite Rh_id in K.
+  pose proof (EQ_T _ _ _ _ _ _ _ _ (EQ_hid _ _ _ _ Hc (proj1 Hu)) K) as K'; destruct (red_inst _ _ _ _ _ Hred) as [R]; rewrite inst_x in R.
+  refine (E_exp _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hc _ R K'); reflexivity.
+Qed.
 Lemma VAL_red_gen G r0 t' V (c : bcode G V) v : VAL G r0 t' _ c v -> okenv r0 -> forall r t o x, okenv r -> red r t o (ren_term x t') -> REN hid x r0 (ext o r) -> VAL G r t _ c v.
 Proof.
-induction 1 as [G r0 u0 P v|G r0 u0 v|G r0 t' so C H|G r0 t' l S H|G r0 t' G0 w0 so Va a Ka Vf f g _ IH]; intros Hr0 r t o x Hr Hred Hx; try constructor.
+induction 1 as [G r0 u0 P v|G r0 u0 v|G r0 t' so C H|G r0 t' l S H|G r0 t' G0 w0 so Va a Ka Vf f g _ IH|G r0 t' G0 w0 Va a Ka Vf f g Hs Hu _ IH1 _ IH2]; intros Hr0 r t o x Hr Hred Hx; try constructor.
 - eapply lrRed; [exact Hred|].
   exact (proj1 renaming _ _ _ _ _ _ H _ hid x _ _ _ Hr0 (sim_ext _ _ _ (red_ok _ _ _ _ _ Hred) Hr) Hx (Q_hid _ _ _ (LR_wf _ _ _ _ _ _ H))).
 - eapply lrRed; [exact Hred|].
@@ -106,6 +117,13 @@ induction 1 as [G r0 u0 P v|G r0 u0 v|G r0 t' so C H|G r0 t' l S H|G r0 t' G0 w0
     * eapply eqE_trans; [exact (rstE_id _ _ (Ho0 (S n)))|].
       pose proof (REN_ext _ _ w shift _ _ o o' (REN_shift _ _ w e _ Hr) Horel (x n)) as K.
       refine (eqE_trans _ _ _ _ (eqE_rst _ _ w _ _ _) K); exact (eqE_trans _ _ _ _ (eqE_sym _ _ _ (rstE_id _ _ (Hr0 n))) (Hx n)).
+- exact Hs.
+- exact (proj1 (STB_red_ren _ _ _ _ _ _ _ _ (cSg G G0 w0 a f) g Hr0 Hr Hs Hred Hx Hu)).
+- exact (IH1 Hr0 r (tFst t) o x Hr (rFc _ _ _ _ Hred) Hx).
+- intros k q; destruct (STB_red_ren _ _ _ _ _ _ _ _ (cSg G G0 w0 a f) g Hr0 Hr Hs Hred Hx Hu) as [[Ht _] HT].
+  pose proof (sg_k _ _ _ Hs (proj1 Hu)) as k0; pose proof (sg_q _ _ _ _ _ _ (proj1 Hu) (sg_A _ _ _ _ _ _ (proj1 Hu))) as q0.
+  refine (VAL_sim _ r r _ _ _ _ _ _ _ Hr _ (IH2 k0 q0 Hr0 r (tSnd t) o x Hr (rGc _ _ _ _ Hred) Hx)).
+  exact (sg_B _ _ _ _ _ _ Hs Ht (sg_A _ _ _ _ _ _ HT) (sg_A _ _ _ _ _ _ Ht) k0 q0 k q).
 Qed.
 Lemma Vd_red G (r : env G) t o t' V (c : bcode G V) v : okenv r -> wf c -> red r t o t' -> Vd (ext o r) t' c v -> Vd r t c v.
 Proof.

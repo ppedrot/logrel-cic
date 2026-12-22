@@ -43,6 +43,9 @@ generated `allfv` lemmas for binders of two variables.
   - The codomain of a product and its elements take a proof that their argument is
     valid. Validity is defined after codes, so a product stores an arbitrary
     predicate `K` instead, and equivalence of codes (`Ks`) forces it to be validity.
+  - The value of a pair (`sgv`) is a presheaf of first components, and a second component. The type
+    of the latter depends on a term for the first projection, which the value does not determine:
+    it is defined on any representative, among those allowed by a predicate (`gR`) stored in the value.
   - Casts take a proof that the two codes are equivalent.
   - `laws`: equivalence, symmetry, transitivity and coherence of casts.
   - `esc_neu`, `E_exp`: escape, neutrals, closure under weak-head expansion.
@@ -103,6 +106,10 @@ generated `allfv` lemmas for binders of two variables.
   sort which also depends on the proof.
   - `J_Q`: when the proof reduces to `tRefl`, the motive has equivalent codes at both ends.
     The value of the eliminator (`Jv`) is then that of the branch, cast along this equivalence.
+- `theories/Sig.v`: the same for `tSig`, with surjective pairing.
+  - `pv`: the value of a pair, from the values of its components; `pair_E`, `pair_Vd`: it is valid.
+  - `sg_exp`, `sg_eta`: the relation is closed under expansion of both projections, whence eta.
+  - The components have any sort, which the terms do not mention.
 - `theories/Acc.v`, `theories/AccElim.v`, `theories/AccRules.v`: the same for `tAcc`,
   a proposition for any type `A`, with a motive of any sort.
   - `inv_LR`, `br_LR`: codes of the type of the argument of `tAccIntro`, and of the
@@ -118,6 +125,8 @@ generated `allfv` lemmas for binders of two variables.
     motive of any sort. The motive does not depend on the proof.
   - `tId` has the rules of `eq` in Rocq: it is in `PROP`, and its eliminator has a motive of
     any sort, which depends on the right-hand side and on the proof. It has no eta nor K.
+  - `tSig` has components of any sort, and eta. It is of sort `set`, and in `U` when both components
+    are small.
   - `typing_closed`: well-typed terms are well scoped.
 - `theories/Fund.v`: `fundamental`, the fundamental lemma.
 - `theories/Main.v`: its consequences.
@@ -130,19 +139,21 @@ generated `allfv` lemmas for binders of two variables.
   - `canonicity`: a closed natural number has a numeral as deep normal form.
   - `canonicity_id`: a closed proof of `tId A x y` reduces to `tRefl`, and `x` and `y` are
     convertible.
+  - `canonicity_sig`: a closed element of `tSig A B` reduces to a `tPair`.
 - `theories/FundTest.v`: the polymorphic identity on `PROP`, applied to its own
   type; `False` in `PROP` eliminated into `U`; an induction on
   `tNat` with a motive in `PROP`; a proposition quantifying over `U`; an accessibility
   proof for the empty order on `tNat`, eliminated into `tNat`, and the same for a variable;
   a cast between equal types of `U`; an elimination of equality with a motive that depends
-  on the proof; `zero_one`: 0 and 1 are not equal.
+  on the proof; `zero_one`: 0 and 1 are not equal; the natural numbers equal to 0, as pairs; eta
+  for a variable; pointed types, with a second projection typed by conversion.
 
 ## Limits
 
-- Types covered: `tSort`, `tNat`, `tEmpty`, `tProd`, `tAcc`, `tId`, and neutrals (variables,
-  applications, `tNatElim`, `tEmptyElim`, `tAccElim`, `tIdElim`). `Pred.v` does not cover
-  `tEmpty`, `tAcc` and `tId`, nor motives of `tNatElim` in `PROP`.
-- In `Typing.v`, application and eta have the formation of the product as extra
+- Types covered: `tSort`, `tNat`, `tEmpty`, `tProd`, `tSig`, `tAcc`, `tId`, and neutrals (variables,
+  applications, `tNatElim`, `tEmptyElim`, `tAccElim`, `tIdElim`, projections). `Pred.v` does not cover
+  `tEmpty`, `tAcc`, `tId` and `tSig`, nor motives of `tNatElim` in `PROP`.
+- In `Typing.v`, application, projections and eta have the formation of the type as extra
   premises, unlike in `logrel-quote`. The equivalence with the rules without them
   is not proved.
 - No typing-level results: subject reduction, injectivity of products and

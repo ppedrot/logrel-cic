@@ -171,7 +171,7 @@ split; intros X u r2 Hs; rewrite <- inst_rst; pose proof (sim_rst _ _ u _ _ (pro
 Qed.
 Lemma tp_ERS t : Vd r1 t (cS U_leaf D (AW D w x v)) tt -> Pred.N0r (inst r1 t) (inst r1 t) -> ERS r1 t.
 Proof.
-intros Ht N; split; [exact (neutral _ _ _ (wfE _) N)|]; intros X u r' Hs; refine (neutral _ _ _ (Q_rst _ _ _ _ _ _ u (wfE _)) _).
+intros Ht N; split; [exact (neutral _ (cE _) (cE _) (wfE _) N)|]; intros X u r' Hs; refine (neutral _ (rc u (cE D)) (rc u (cE D)) (Q_rst _ _ (cE D) _ (cE D) _ u (wfE D)) _).
 exact (AW_NA _ _ _ _ _ _ _ _ (proj1 (proj2 (proj2 Ht) X u r' Hs)) (N0_Rh _ _ u _ _ N)).
 Qed.
 Lemma P_LR P0 t : PK a s Cn G hid r P0 -> Vd r1 t (rc w a) v -> T (rc w a) (rc w a) x v (inst r1 t) v -> LR s D r1 (ren_term (upRen_term_term ρ) P0)[t..] _ (Cn D w x v kx).

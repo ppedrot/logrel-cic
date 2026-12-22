@@ -36,6 +36,7 @@ theories/Rules.v
 theories/Nat.v
 theories/Empty.v
 theories/Id.v
+theories/Sig.v
 theories/Acc.v
 theories/AccElim.v
 theories/AccRules.v

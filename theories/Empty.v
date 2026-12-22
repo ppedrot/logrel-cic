@@ -24,7 +24,7 @@ Lemma emp_cv G (r r' : env G) n n' : VE Γ r -> sim r r' -> Pred.N0r n n' ->
 Proof.
 intros Hr Hs [m m' R R' W W' [K]]; refine (Pred.cv_exp _ _ _ _ (redalg_natEmpty R) (redalg_natEmpty R') _).
 set (u := of_wk (Pred.nxt G));
-assert (He : okE (@Ent (G ,, tNat @ set) (tRel 0) _ (cE _) tt)) by exact (conj (wfE _) (neutral _ _ _ (wfE _) (Pred.N0_var 0))).
+assert (He : okE (@Ent (G ,, tNat @ set) (tRel 0) _ (cE _) tt)) by exact (conj (wfE _) (neutral _ (cE _) (cE _) (wfE _) (Pred.N0_var 0))).
 pose proof (bnd_VE (HE Γ s) Hr u He) as Hu; pose proof (VE_sim _ _ _ _ Hr Hs) as Hr'.
 destruct (ty_cv _ _ _ _ eP _ _ (bnd caE Hr' _ u (tRel 0) tt) Hu (sim_cons _ _ _ _ _ He (sim_rst _ _ u _ _ Hs))) as [KP].
 unfold bnd in KP; rewrite !inst_up in KP by reflexivity; constructor; now apply eqNf_tEmptyElim.

@@ -1,7 +1,7 @@
 (* Declarative typing for the toy: products over both sorts, natural numbers and empty
    types with elimination into both sorts, accessibility, a proposition, with elimination
-   into both sorts, equality, likewise, and two universes, U, predicative, and PROP, impredicative, with PROP : U. The rules follow LogRel.DeclarativeTyping, except that
-   application and eta also have the formation of the product as premises. *)
+   into both sorts, equality, likewise, dependent pairs, with eta, and two universes, U, predicative, and PROP, impredicative, with PROP : U. The rules follow LogRel.DeclarativeTyping, except that
+   application and eta also have the formation of the product as premises, and likewise for projections. *)
 From LogRel Require Import Utils Syntax.All.
 
 Reserved Notation "[ ⊢ Γ ]" (at level 0, Γ at level 50).
@@ -20,6 +20,7 @@ with wfT : context -> sort -> term -> Type :=
 | tyNat Γ : [ ⊢ Γ ] -> [ Γ ⊢ tNat @ set ]
 | tyEmpty Γ s : [ ⊢ Γ ] -> [ Γ ⊢ tEmpty s @ s ]
 | tyProd Γ A sA B sB : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ tProd A sA B @ sB ]
+| tySig Γ A sA B sB : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ tSig A B @ set ]
 | tyUniv Γ A s : [ Γ ⊢ A : tSort s @ set ] -> [ Γ ⊢ A @ s ]
 with wfE : context -> sort -> term -> term -> Type :=
 | tmVar Γ n A s : [ ⊢ Γ ] -> in_ctx Γ n A s -> [ Γ ⊢ tRel n : A @ s ]
@@ -50,9 +51,15 @@ with wfE : context -> sort -> term -> term -> Type :=
 | tmRefl Γ sA A x : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ tRefl A x : tId A x x @ prop ]
 | tmIdElim Γ sA s A x P hr y e : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ x : A @ sA ] -> [ (Γ ,, A @ sA ,, idMotTy A x @ prop) ⊢ P @ s ] -> [ Γ ⊢ hr : P[(tRefl A x) .: x..] @ s ] ->
     [ Γ ⊢ y : A @ sA ] -> [ Γ ⊢ e : tId A x y @ prop ] -> [ Γ ⊢ tIdElim A x P hr y e : P[e .: y..] @ s ]
+(* pairs: the components have any sort, which the term does not mention; the type of pairs is in U when both components are small *)
+| tmSig Γ A sA B sB : [ Γ ⊢ A : tSort sA @ set ] -> [ (Γ ,, A @ sA) ⊢ B : tSort sB @ set ] -> [ Γ ⊢ tSig A B : tSort set @ set ]
+| tmPair Γ A sA B sB a b : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ a : A @ sA ] -> [ Γ ⊢ b : B[a..] @ sB ] -> [ Γ ⊢ tPair A B a b : tSig A B @ set ]
+| tmFst Γ A sA B sB p : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ p : tSig A B @ set ] -> [ Γ ⊢ tFst p : A @ sA ]
+| tmSnd Γ A sA B sB p : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ p : tSig A B @ set ] -> [ Γ ⊢ tSnd p : B[(tFst p)..] @ sB ]
 | tmConv Γ t A B s : [ Γ ⊢ t : A @ s ] -> [ Γ ⊢ A ≡ B @ s ] -> [ Γ ⊢ t : B @ s ]
 with cvT : context -> sort -> term -> term -> Type :=
 | ceProd Γ A B C D sA sB : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ A ≡ B @ sA ] -> [ (Γ ,, A @ sA) ⊢ C ≡ D @ sB ] -> [ Γ ⊢ tProd A sA C ≡ tProd B sA D @ sB ]
+| ceSig Γ A A' B B' sA sB : [ Γ ⊢ A ≡ A' @ sA ] -> [ (Γ ,, A @ sA) ⊢ B ≡ B' @ sB ] -> [ Γ ⊢ tSig A B ≡ tSig A' B' @ set ]
 | ceRefl Γ A s : [ Γ ⊢ A @ s ] -> [ Γ ⊢ A ≡ A @ s ]
 | ceUniv Γ A B s : [ Γ ⊢ A ≡ B : tSort s @ set ] -> [ Γ ⊢ A ≡ B @ s ]
 | ceSym Γ A B s : [ Γ ⊢ A ≡ B @ s ] -> [ Γ ⊢ B ≡ A @ s ]
@@ -95,6 +102,15 @@ with cvE : context -> sort -> term -> term -> term -> Type :=
     [ Γ ⊢ tIdElim A x P hr y e ≡ tIdElim A' x' P' hr' y' e' : P[e .: y..] @ s ]
 | cqIdBeta Γ sA s A x P hr : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ x : A @ sA ] -> [ (Γ ,, A @ sA ,, idMotTy A x @ prop) ⊢ P @ s ] -> [ Γ ⊢ hr : P[(tRefl A x) .: x..] @ s ] ->
     [ Γ ⊢ tIdElim A x P hr x (tRefl A x) ≡ hr : P[(tRefl A x) .: x..] @ s ]
+| cqSig Γ A A' B B' sA sB : [ Γ ⊢ A ≡ A' : tSort sA @ set ] -> [ (Γ ,, A @ sA) ⊢ B ≡ B' : tSort sB @ set ] -> [ Γ ⊢ tSig A B ≡ tSig A' B' : tSort set @ set ]
+| cqPair Γ A A' A'' B B' B'' a a' b b' sA sB : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ A ≡ A'' @ sA ] -> [ (Γ ,, A @ sA) ⊢ B ≡ B' @ sB ] -> [ (Γ ,, A @ sA) ⊢ B ≡ B'' @ sB ] ->
+    [ Γ ⊢ a ≡ a' : A @ sA ] -> [ Γ ⊢ b ≡ b' : B[a..] @ sB ] -> [ Γ ⊢ tPair A' B' a b ≡ tPair A'' B'' a' b' : tSig A B @ set ]
+| cqFst Γ A sA B sB p p' : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ p ≡ p' : tSig A B @ set ] -> [ Γ ⊢ tFst p ≡ tFst p' : A @ sA ]
+| cqSnd Γ A sA B sB p p' : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ p ≡ p' : tSig A B @ set ] -> [ Γ ⊢ tSnd p ≡ tSnd p' : B[(tFst p)..] @ sB ]
+| cqPairEta Γ A sA B sB p : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ p : tSig A B @ set ] -> [ Γ ⊢ tPair A B (tFst p) (tSnd p) ≡ p : tSig A B @ set ]
+| cqFstBeta Γ A sA B sB a b : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ a : A @ sA ] -> [ Γ ⊢ b : B[a..] @ sB ] -> [ Γ ⊢ tFst (tPair A B a b) ≡ a : A @ sA ]
+| cqSndBeta Γ A sA B sB a b : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ a : A @ sA ] -> [ Γ ⊢ b : B[a..] @ sB ] ->
+    [ Γ ⊢ tSnd (tPair A B a b) ≡ b : B[(tFst (tPair A B a b))..] @ sB ]
 | cqRefl Γ t A s : [ Γ ⊢ t : A @ s ] -> [ Γ ⊢ t ≡ t : A @ s ]
 | cqConv Γ t u A B s : [ Γ ⊢ t ≡ u : A @ s ] -> [ Γ ⊢ A ≡ B @ s ] -> [ Γ ⊢ t ≡ u : B @ s ]
 | cqSym Γ t u A s : [ Γ ⊢ t ≡ u : A @ s ] -> [ Γ ⊢ u ≡ t : A @ s ]

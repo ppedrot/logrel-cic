@@ -348,9 +348,9 @@ intros * [A₀ A₁] [t₀ t₁] [u₀ u₁]; exists (tId A₀ t₀ u₀) (tId A
 eauto using isNf_tId, eqnf_tId.
 Qed.
 
-Lemma eqNf_tRefl : forall A A' t t', eqNf A A' -> eqNf t t' -> eqNf (tRefl A t) (tRefl A' t').
+Lemma eqNf_tRefl : forall A A' t t', eqNf A A -> eqNf A' A' -> eqNf t t -> eqNf t' t' -> eqNf (tRefl A t) (tRefl A' t').
 Proof.
-intros * [A₀ A₁] [t₀ t₁]; exists (tRefl A₀ t₀) (tRefl A₁ t₁);
+intros * [A₀ ? ?] [A₁ ? ?] [t₀ ? ?] [t₁ ? ?]; exists (tRefl A₀ t₀) (tRefl A₁ t₁);
 eauto using isNf_tRefl, eqnf_tRefl.
 Qed.
 

@@ -24,6 +24,7 @@ theories/Pred.v
 theories/PredTest.v
 theories/Codes.v
 theories/AccRel.v
+theories/IdRel.v
 theories/LR.v
 theories/LRTest.v
 theories/Subst.v
@@ -34,6 +35,7 @@ theories/Sem.v
 theories/Rules.v
 theories/Nat.v
 theories/Empty.v
+theories/Id.v
 theories/Acc.v
 theories/AccElim.v
 theories/AccRules.v

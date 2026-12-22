@@ -1,7 +1,7 @@
 (* The substitution lemma for the logical relation over dependent codes. *)
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Pred.
-From ImpredToy Require Import Codes AccRel LR.
+From ImpredToy Require Import Codes AccRel IdRel LR.
 
 Polymorphic Lemma Q_step G V (c : bcode G V) X (w : X ⊑ G) V' (c' : bcode X V') Y (y : Y ⊑ X) V'' (c'' : bcode Y V'') :
   Q (rc w c) c' -> Q (rc y c') c'' -> Q (rc (y ∘ w) c) c''.
@@ -94,6 +94,8 @@ induction 1; cbn [shs].
     intros X u r1 Hu; destruct (H4 X u _ (sub_env _ _ _ _ Hr Hs _ _ _ Hu)) as (f'&K1&K2); exists f'; split; [|exact K2].
     refine (eq_ind _ (fun t => toI t f') K1 _ _); unfold inst; rewrite substSubst_term; now apply ext_term.
   + rewrite accRed_sub, !Pred.shf_sub, Pred.shf_up_sub; reflexivity.
+- constructor; destruct H as [H1 H2]; split; [now rewrite Hi|]; intros X u r1 Hu; pose proof (H2 X u _ (sub_env _ _ _ _ Hr Hs _ _ _ Hu)) as K.
+  refine (eq_ind _ isR K _ _); unfold inst; rewrite substSubst_term; now apply ext_term.
 Qed.
 Lemma REN_shift D G (w : D ⊑ G) e (r : env G) : okenv r -> REN w shift r (cons e (rste w r)).
 Proof. intros H n; apply eqE_rst, H. Qed.
@@ -156,6 +158,9 @@ apply LR_mut.
 - intros sA G r A R b V a vR v V' c HA IHA _ IHR HR _ IHb Hb He σ r' Hr Hr' H; pose proof (LR_wf _ _ _ _ _ _ HA) as Ha.
   apply (lrAcc sA G r' _ _ _ _ a vR v); [now apply IHA|now apply IHR|exact (STB_sub _ _ _ _ _ _ _ _ Hr Hr' H (cRB_Eq sA _ _ a _ _ a G hid hid Ha) HR)|now apply IHb|exact (STB_sub _ _ _ _ _ _ _ _ Hr Hr' H Ha Hb)|].
   rewrite (SUB_inst _ _ _ _ _ H); exact He.
+- intros sA G r A y z V a v v' V' c HA IHA _ IHy Hy _ IHz Hz He σ r' Hr Hr' H; pose proof (LR_wf _ _ _ _ _ _ HA) as Ha.
+  apply (lrId sA G r' _ _ _ _ a v v'); [now apply IHA|now apply IHy|exact (STB_sub _ _ _ _ _ _ _ _ Hr Hr' H Ha Hy)|now apply IHz|exact (STB_sub _ _ _ _ _ _ _ _ Hr Hr' H Ha Hz)|].
+  rewrite !(SUB_inst _ _ _ _ _ H); exact He.
 - intros so G r A C V c HN IH HC σ r' Hr Hr' H; destruct (IH σ r' Hr Hr' H) as [K|[_ K]]; [exact (lrNeP _ _ _ _ C _ _ K HC)|].
   exact (LR_Q _ _ _ _ _ _ _ _ Hr' (VAL_inv _ _ _ _ _ _ K) HC).
 - intros G r A l S V c HN IH HC σ r' Hr Hr' H; destruct (IH σ r' Hr Hr' H) as [K|[_ K]]; [exact (lrNeU _ _ _ l S _ _ K HC)|].
@@ -191,6 +196,12 @@ apply LR_mut.
   assert (He' : EQ (inst r' (subst_term σ (tAccElim sA s A R P F b n))) c0 (dv0 c0) c v) by (rewrite (SUB_inst _ _ _ _ _ H); exact He).
   refine (neAcc _ _ _ _ _ _ _ _ _ _ _ c0 _ c v (STB_sub _ _ _ _ _ _ (cE G) tt Hr Hr' H (wfE G) Hn) _ _ He').
   + replace (subst_term (up_term_term σ) P)[(subst_term σ b)..] with (subst_term σ P[b..]) by now asimpl.
+    now apply IH.
+  + exact (CVS_sub _ _ _ _ _ Hr H Hc).
+- intros s' G r A y P hr z n V0 c0 V c v Hn HL IH Hc He σ r' Hr Hr' H; left.
+  assert (He' : EQ (inst r' (subst_term σ (tIdElim A y P hr z n))) c0 (dv0 c0) c v) by (rewrite (SUB_inst _ _ _ _ _ H); exact He).
+  refine (neId s' _ _ _ _ _ _ _ _ _ c0 _ c v (STB_sub _ _ _ _ _ _ (cE G) tt Hr Hr' H (wfE G) Hn) _ _ He').
+  + replace (subst_term (up_term_term (up_term_term σ)) P)[(subst_term σ n) .: (subst_term σ z)..] with (subst_term σ P[n .: z..]) by now asimpl.
     now apply IH.
   + exact (CVS_sub _ _ _ _ _ Hr H Hc).
 - intros; constructor.

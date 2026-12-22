@@ -1,7 +1,7 @@
 (* Irrelevance: the code of a type is unique up to equivalence, and so is the value of a term. *)
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Pred.
-From ImpredToy Require Import Codes AccRel LR Subst.
+From ImpredToy Require Import Codes AccRel IdRel LR Subst.
 
 (** * Shrinking candidates *)
 (* Reduction chooses a candidate for the argument of an introduction of accessibility, so two derivations may
@@ -66,11 +66,12 @@ Lemma NE_nored_sh G (r r1 : env G) t V (c : bcode G V) v : okenv r -> okenv r1 -
 Proof.
 intros Hr Hr1 Hsh; assert (HN : forall n v v', NRS r n v -> NRS r1 n v' -> v = v').
 { intros n v0 v0' H H'; refine (NRS_uniq _ _ _ _ _ _ H'); rewrite <- (instId'_term n); exact (STB_sub _ _ _ _ _ _ (cN U_leaf G) v0 Hr Hr1 (SH_SUB _ _ _ Hr1 Hsh) I H). }
-induction 1 as [| |s G r P a b n V0 c0 V c v Hn| |sA s G r A R P F b p V0 c0 V c v Hn]; intros o t' Hred; inversion Hred; subst; eauto.
+induction 1 as [| |s G r P a b n V0 c0 V c v Hn| |sA s G r A R P F b p V0 c0 V c v Hn|s' G r A x P hr y e V0 c0 V c v Hn]; intros o t' Hred; inversion Hred; subst; eauto.
 - match goal with H : NE _ _ (tLambda _ _ _) _ _ _ |- _ => exact (NE_inv _ _ _ _ _ _ H) end.
 - match goal with K : NRS _ _ vZ |- _ => discriminate (HN _ _ _ Hn K) end.
 - match goal with K : NRS _ _ (vS _) |- _ => discriminate (HN _ _ _ Hn K) end.
 - match goal with K : IRS _ _ _ _ |- _ => pose proof (proj1 (proj2 (proj2 K))) as K'; rewrite (SH_inst _ _ _ _ Hsh) in K'; exact (toI_ne _ _ _ (proj1 (proj1 Hn)) K') end.
+- match goal with K : RFS _ _ |- _ => pose proof (proj1 K) as K'; rewrite (SH_inst _ _ _ _ Hsh) in K'; exact (isR_ne _ _ (proj1 (proj1 Hn)) K') end.
 Qed.
 Lemma LR_ne_inv' so G (r r1 : env G) A V0 (c0 : bcode G V0) v0 V (c : bcode G V) : okenv r -> okenv r1 -> SH r r1 -> NE G r A V0 c0 v0 -> LR so G r1 A V c ->
   (exists C, NE G r1 A _ (cT U_leaf G so) C /\ Q (cS U_leaf G C) c) \/ (so = set /\ exists l S, NE G r1 A _ (cL U_leaf G l) S /\ Q (El (Uc S)) c).
@@ -129,6 +130,14 @@ apply LR_mut.
   rewrite (SH_inst _ _ _ _ Hsh) in O2; rewrite (SH_inst _ _ _ _ Hsh) in He'.
   refine (q_trans _ _ _ _ (q_sym _ _ _ He) (q_trans _ (cAcc sA a vR (inst r b) v) (cAcc sA a' vR' (inst r b) v') c1 _ He')).
   exact (acc_Q _ _ _ _ _ _ _ _ _ _ _ _ _ _ O1 O2 Ha ER Eb).
+- intros sA G r A x y V a v v' V' c HA IHA _ IHx Hx _ IHy Hy He s1 r1 V1 c1 Hr Hr1 Hsh Hj.
+  destruct (LR_inv _ _ _ _ _ _ Hj) as [(o'&A''&Hred'&_)|(e&sA'&V0&a'&v1&v1'&HA'&HVx'&Hx'&HVy'&Hy'&He')]; [inversion Hred'|]; split; [exact (eq_sym e)|].
+  pose proof (proj2 (IHA _ _ _ _ Hr Hr1 Hsh HA')) as Ha.
+  pose proof (proj1 Hx') as T1; pose proof (proj1 Hy') as T2; rewrite (SH_inst _ _ _ _ Hsh) in T1; rewrite (SH_inst _ _ _ _ Hsh) in T2.
+  pose proof (IHx _ _ _ _ Hr Hr1 Hsh Ha (proj1 Hx) T1 HVx') as [_ Ex]; pose proof (IHy _ _ _ _ Hr Hr1 Hsh Ha (proj1 Hy) T2 HVy') as [_ Ey].
+  rewrite !(SH_inst _ _ _ _ Hsh) in He'.
+  refine (q_trans _ _ _ _ (q_sym _ _ _ He) (q_trans _ (cId a (inst r x) v (inst r y) v') (cId a' (inst r x) v1 (inst r y) v1') c1 _ He')).
+  exact (id_Q _ _ _ _ _ _ _ _ _ _ _ _ _ (LR_wf _ _ _ _ _ _ HA) (LR_wf _ _ _ _ _ _ HA') Ha Ex Ey).
 - intros so G r A C V c HN IH H s1 r1 V' c' Hr Hr1 Hsh Hj.
   destruct (LR_ne_inv' _ _ _ _ _ _ _ _ _ _ Hr Hr1 Hsh HN Hj) as [(C'&HN'&H')|(_&l&S&HN'&_)]; destruct (IH _ _ _ _ Hr Hr1 Hsh HN') as [[K1 K2]|(_&[]&_)]; [|destruct K1].
   split; [exact K1|]; refine (q_trans _ _ _ _ (q_sym _ _ _ H) (q_trans _ (cS U_leaf G C) (cS U_leaf G C') c' _ H')); destruct K2 as (_&E1&E2&E3).
@@ -158,6 +167,10 @@ apply LR_mut.
   pose proof (proj2 (IH _ _ _ _ Hr Hr1 Hsh HL1)) as Hi.
   refine (EQ_trans _ _ _ _ _ _ _ _ _ _ (EQ_sym _ _ _ _ _ _ _ He) (EQ_trans _ _ _ _ _ _ _ _ _ _ _ He1)); split; [exact Hi|].
   exact (neutral _ _ _ Hi (N0_acc _ _ _ _ _ _ _ _ _ _ _ _ _ _ (proj1 (proj1 Hn)) (CVS_i _ _ _ Hr Hc))).
+- intros s' G r A x P hr y n V0 c0 V c v Hn HL IH Hc He r1 V' c' v' Hr Hr1 Hsh HN; left; apply NE_inv in HN; destruct HN as (s1&V1&c1&_&HL1&He1); rewrite (SH_inst _ _ _ _ Hsh) in He1.
+  pose proof (proj2 (IH _ _ _ _ Hr Hr1 Hsh HL1)) as Hi.
+  refine (EQ_trans _ _ _ _ _ _ _ _ _ _ (EQ_sym _ _ _ _ _ _ _ He) (EQ_trans _ _ _ _ _ _ _ _ _ _ _ He1)); split; [exact Hi|].
+  exact (neutral _ _ _ Hi (N0_id _ _ _ _ _ _ _ _ _ _ _ _ (proj1 (proj1 Hn)) (CVS_i _ _ _ Hr Hc))).
 - intros G r u P v r1 V' c' v' _ _ _ HQ H1 H2 _; split; [exact HQ|]; destruct c'; try contradiction; exact (conj (proj1 H1) (proj1 H2)).
 - intros G r u v r1 V' c' v' _ _ _ HQ H1 H2 _; split; [exact HQ|]; destruct c'; try contradiction; split; [exact (nrel_uniq _ _ _ _ _ (proj2 H1) (proj2 H2))|exact (proj2 H1)].
 - intros G r u so C _ IH r1 V' c' v' Hr Hr1 Hsh HQ H1 H2 H; split; [exact HQ|]; destruct c'; try contradiction; cbn in HQ; subst.

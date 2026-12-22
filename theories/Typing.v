@@ -1,6 +1,6 @@
 (* Declarative typing for the toy: products over both sorts, natural numbers and empty
    types with elimination into both sorts, accessibility, a proposition, with elimination
-   into both sorts, and two universes, U, predicative, and PROP, impredicative, with PROP : U. The rules follow LogRel.DeclarativeTyping, except that
+   into both sorts, equality, likewise, and two universes, U, predicative, and PROP, impredicative, with PROP : U. The rules follow LogRel.DeclarativeTyping, except that
    application and eta also have the formation of the product as premises. *)
 From LogRel Require Import Utils Syntax.All.
 
@@ -10,6 +10,8 @@ Reserved Notation "[ Γ ⊢ t : A @ s ]" (at level 0, Γ, t, A, s at level 50).
 Reserved Notation "[ Γ ⊢ A ≡ B @ s ]" (at level 0, Γ, A, B, s at level 50).
 Reserved Notation "[ Γ ⊢ t ≡ u : A @ s ]" (at level 0, Γ, t, u, A, s at level 50).
 
+(* the type of the proof in the context of a motive of [tIdElim]: the equality of [x] and the last variable *)
+Notation idMotTy A x := (tId (ren_term shift A) (ren_term shift x) (tRel 0)).
 Inductive wfC : context -> Type :=
 | cNil : [ ⊢ ε ]
 | cCons Γ A s : [ ⊢ Γ ] -> [ Γ ⊢ A @ s ] -> [ ⊢ (Γ ,, A @ s) ]
@@ -43,6 +45,11 @@ with wfE : context -> sort -> term -> term -> Type :=
     [ Γ ⊢ tAccIntro sA A R x f : tAcc sA A R x @ prop ]
 | tmAccElim Γ sA s A R P F x p : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ R : accRelTy sA A @ set ] -> [ (Γ ,, A @ sA) ⊢ P @ s ] -> [ Γ ⊢ F : elimAccHypTy sA s A R P @ s ] ->
     [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ p : tAcc sA A R x @ prop ] -> [ Γ ⊢ tAccElim sA s A R P F x p : P[x..] @ s ]
+(* equality is a proposition too, whatever the size of its type; the motive of its eliminator has any sort, and depends on the proof *)
+| tmId Γ sA A x y : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ y : A @ sA ] -> [ Γ ⊢ tId A x y : tSort prop @ set ]
+| tmRefl Γ sA A x : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ tRefl A x : tId A x x @ prop ]
+| tmIdElim Γ sA s A x P hr y e : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ x : A @ sA ] -> [ (Γ ,, A @ sA ,, idMotTy A x @ prop) ⊢ P @ s ] -> [ Γ ⊢ hr : P[(tRefl A x) .: x..] @ s ] ->
+    [ Γ ⊢ y : A @ sA ] -> [ Γ ⊢ e : tId A x y @ prop ] -> [ Γ ⊢ tIdElim A x P hr y e : P[e .: y..] @ s ]
 | tmConv Γ t A B s : [ Γ ⊢ t : A @ s ] -> [ Γ ⊢ A ≡ B @ s ] -> [ Γ ⊢ t : B @ s ]
 with cvT : context -> sort -> term -> term -> Type :=
 | ceProd Γ A B C D sA sB : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ A ≡ B @ sA ] -> [ (Γ ,, A @ sA) ⊢ C ≡ D @ sB ] -> [ Γ ⊢ tProd A sA C ≡ tProd B sA D @ sB ]
@@ -81,6 +88,13 @@ with cvE : context -> sort -> term -> term -> term -> Type :=
     [ Γ ⊢ tAccElim sA s A R P F x p ≡ tAccElim sA s A' R' P' F' x' p' : P[x..] @ s ]
 | cqAccBeta Γ sA s A R P F x f : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ R : accRelTy sA A @ set ] -> [ (Γ ,, A @ sA) ⊢ P @ s ] -> [ Γ ⊢ F : elimAccHypTy sA s A R P @ s ] ->
     [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ f : accInvTy sA A R x @ prop ] -> [ Γ ⊢ tAccElim sA s A R P F x (tAccIntro sA A R x f) ≡ accRed sA s A R P F x f : P[x..] @ s ]
+| cqId Γ sA A A' x x' y y' : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ x ≡ x' : A @ sA ] -> [ Γ ⊢ y ≡ y' : A @ sA ] -> [ Γ ⊢ tId A x y ≡ tId A' x' y' : tSort prop @ set ]
+| cqIdRefl Γ sA A A' x x' : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ x ≡ x' : A @ sA ] -> [ Γ ⊢ tRefl A x ≡ tRefl A' x' : tId A x x @ prop ]
+| cqIdElim Γ sA s A A' x x' P P' hr hr' y y' e e' : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ x ≡ x' : A @ sA ] -> [ (Γ ,, A @ sA ,, idMotTy A x @ prop) ⊢ P ≡ P' @ s ] ->
+    [ Γ ⊢ hr ≡ hr' : P[(tRefl A x) .: x..] @ s ] -> [ Γ ⊢ y ≡ y' : A @ sA ] -> [ Γ ⊢ e ≡ e' : tId A x y @ prop ] ->
+    [ Γ ⊢ tIdElim A x P hr y e ≡ tIdElim A' x' P' hr' y' e' : P[e .: y..] @ s ]
+| cqIdBeta Γ sA s A x P hr : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ x : A @ sA ] -> [ (Γ ,, A @ sA ,, idMotTy A x @ prop) ⊢ P @ s ] -> [ Γ ⊢ hr : P[(tRefl A x) .: x..] @ s ] ->
+    [ Γ ⊢ tIdElim A x P hr x (tRefl A x) ≡ hr : P[(tRefl A x) .: x..] @ s ]
 | cqRefl Γ t A s : [ Γ ⊢ t : A @ s ] -> [ Γ ⊢ t ≡ t : A @ s ]
 | cqConv Γ t u A B s : [ Γ ⊢ t ≡ u : A @ s ] -> [ Γ ⊢ A ≡ B @ s ] -> [ Γ ⊢ t ≡ u : B @ s ]
 | cqSym Γ t u A s : [ Γ ⊢ t ≡ u : A @ s ] -> [ Γ ⊢ u ≡ t : A @ s ]

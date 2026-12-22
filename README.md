@@ -17,13 +17,14 @@ generated `allfv` lemmas for binders of two variables.
 
 - `logrel/`: the syntax, reduction and normal forms of `logrel-quote`, under the
   logical name `LogRel`. Copy of the 18 files needed, from commit `c49ed15` (branch
-  `hack-impred`); see `logrel/LICENSE` (MIT). Two changes:
+  `hack-impred`); see `logrel/LICENSE` (MIT). Three changes:
   - `tNatElim` and `elimSuccHypTy` take the sort of the motive as first argument, as
     the successor rule applies the step to a recursive call, and applications carry a sort.
   - Accessibility: `tAcc sA A R x`, `tAccIntro sA A R x f` and
     `tAccElim sA s A R P F x p`, with their types and reduct (`accInvTy`, `elimAccHypTy`,
     `accRed`) in `Extra.v`. Equality of normal forms ignores the annotations `A`, `R` and
     `x` of `tAccIntro`, and `A` and `R` of `tAccElim`.
+  - Equality of normal forms also ignores both annotations of `tRefl`.
 - `theories/Pred.v`: the model.
   - `LR G r A k s` is an inductive graph: in the environment `r`, the type `A`
     has kind `k` and semantics `s`. Environments give each variable a term and a
@@ -54,6 +55,9 @@ generated `allfv` lemmas for binders of two variables.
     `AccRel_cand`: it is a candidate.
   - `dom`: the domain of the recursion on a proof. It is a proposition with a single
     constructor, hence can be eliminated into `Type`. `AccC_dom`: it contains all related proofs.
+- `theories/IdRel.v`: the relation of equality proofs: neutral proofs, or proofs that both
+  reduce to `tRefl`, when the two sides are related. `IdRel_cand`, `IdRel_eq` as above;
+  `isR_dec`: reducing to `tRefl` is decidable for a term with a weak-head normal form.
 - `theories/LR.v`: the logical relation over dependent codes. `LR so G r A V c`
   is a graph in `Prop`: the type `A` of sort `so` has code `c`. At sort `prop` a
   product is collapsed to a code without values.
@@ -61,6 +65,7 @@ generated `allfv` lemmas for binders of two variables.
     and related environments.
   - The code of `tEmpty`, at both sorts, is the relation of neutral terms; that of
     `tAcc` is `AccRel`, for the order and the index given by their values.
+    That of `tId` is `IdRel`, for the values of the two sides.
   - Reducing `tAccElim` on an introduction binds its argument in the environment,
     with a candidate which contains it (`accE`). This candidate is not unique, so
     reduction is only deterministic up to its choice.
@@ -94,6 +99,10 @@ generated `allfv` lemmas for binders of two variables.
     is given by a term, `prd`.
 - `theories/Empty.v`: the same for `tEmpty`, whose eliminator has a motive of any
   sort.
+- `theories/Id.v`: the same for `tId`, a proposition for any type, with a motive of any
+  sort which also depends on the proof.
+  - `J_Q`: when the proof reduces to `tRefl`, the motive has equivalent codes at both ends.
+    The value of the eliminator (`Jv`) is then that of the branch, cast along this equivalence.
 - `theories/Acc.v`, `theories/AccElim.v`, `theories/AccRules.v`: the same for `tAcc`,
   a proposition for any type `A`, with a motive of any sort.
   - `inv_LR`, `br_LR`: codes of the type of the argument of `tAccIntro`, and of the
@@ -107,6 +116,8 @@ generated `allfv` lemmas for binders of two variables.
     type as domain, for instance `U` itself (`tmProdProp`).
   - `tAcc` has the rules of `Acc` in Rocq: it is in `PROP`, and its eliminator has a
     motive of any sort. The motive does not depend on the proof.
+  - `tId` has the rules of `eq` in Rocq: it is in `PROP`, and its eliminator has a motive of
+    any sort, which depends on the right-hand side and on the proof. It has no eta nor K.
   - `typing_closed`: well-typed terms are well scoped.
 - `theories/Fund.v`: `fundamental`, the fundamental lemma.
 - `theories/Main.v`: its consequences.
@@ -117,16 +128,20 @@ generated `allfv` lemmas for binders of two variables.
     are not inhabited in the empty context. `consistency_empty`: neither is
     `tEmpty s`, at both sorts.
   - `canonicity`: a closed natural number has a numeral as deep normal form.
+  - `canonicity_id`: a closed proof of `tId A x y` reduces to `tRefl`, and `x` and `y` are
+    convertible.
 - `theories/FundTest.v`: the polymorphic identity on `PROP`, applied to its own
   type; `False` in `PROP` eliminated into `U`; an induction on
   `tNat` with a motive in `PROP`; a proposition quantifying over `U`; an accessibility
-  proof for the empty order on `tNat`, eliminated into `tNat`, and the same for a variable.
+  proof for the empty order on `tNat`, eliminated into `tNat`, and the same for a variable;
+  a cast between equal types of `U`; an elimination of equality with a motive that depends
+  on the proof; `zero_one`: 0 and 1 are not equal.
 
 ## Limits
 
-- Types covered: `tSort`, `tNat`, `tEmpty`, `tProd`, `tAcc`, and neutrals (variables,
-  applications, `tNatElim`, `tEmptyElim`, `tAccElim`). `Pred.v` does not cover `tEmpty`
-  and `tAcc`, nor motives of `tNatElim` in `PROP`.
+- Types covered: `tSort`, `tNat`, `tEmpty`, `tProd`, `tAcc`, `tId`, and neutrals (variables,
+  applications, `tNatElim`, `tEmptyElim`, `tAccElim`, `tIdElim`). `Pred.v` does not cover
+  `tEmpty`, `tAcc` and `tId`, nor motives of `tNatElim` in `PROP`.
 - In `Typing.v`, application and eta have the formation of the product as extra
   premises, unlike in `logrel-quote`. The equivalence with the rules without them
   is not proved.

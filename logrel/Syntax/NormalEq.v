@@ -85,9 +85,9 @@ Proof.
 unfold eqnf; cbn; now intros -> -> ->.
 Qed.
 
-Lemma eqnf_tRefl {A A' x x'} : eqnf A A' -> eqnf x x' -> eqnf (tRefl A x) (tRefl A' x').
+Lemma eqnf_tRefl {A A' x x'} : eqnf (tRefl A x) (tRefl A' x').
 Proof.
-unfold eqnf; cbn; now intros -> ->.
+reflexivity.
 Qed.
 
 Lemma eqnf_tRel {v} : eqnf (tRel v) (tRel v).

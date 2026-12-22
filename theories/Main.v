@@ -2,7 +2,7 @@
 From Stdlib Require Import ConstructiveEpsilon.
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Pred.
-From ImpredToy Require Import Codes AccRel LR Subst Irr Valid Sem Rules Nat Empty Typing Fund.
+From ImpredToy Require Import Codes AccRel IdRel LR Subst Irr Valid Sem Rules Nat Empty Id Typing Fund.
 Import Pred (cv, cv_sym, cv_trans).
 
 (** * Normalisation and convertibility, at both sorts *)
@@ -128,4 +128,16 @@ intros H; destruct (Datatypes.fst fundamental _ cNil) as (G&r&Hr&Hn); set (e := 
 exists (to_nat (nv e G r Hr)); apply nf_ex; apply nrel_closed; [exact (Datatypes.fst (Datatypes.snd (Datatypes.snd typing_closed)) _ _ _ _ H)|].
 destruct (nv_V2 _ _ e _ _ Hr) as (_&_&_&K); now rewrite (inst_id _ _ _ Hn) in K.
 Qed.
-Print Assumptions norm_tm. Print Assumptions consistency. Print Assumptions consistency_set. Print Assumptions consistency_empty. Print Assumptions canonicity.
+(* a closed equality proof reduces to reflexivity, and its two sides are convertible *)
+Theorem canonicity_id A x y e : [ ε ⊢ e : tId A x y @ prop ] -> isR e /\ inhabited (eqNf x y).
+Proof.
+intros H; destruct (Datatypes.fst fundamental _ cNil) as (G&r&Hr&Hn).
+destruct (tm_ok (Datatypes.fst (Datatypes.snd (Datatypes.snd fundamental)) _ _ _ _ H) _ _ Hr) as [H1 H2].
+destruct (LR_inv _ _ _ _ _ _ H1) as [(o&A'&Hred&_)|(_&sA&V0&a&v&v'&HA&_&Hx&_&Hy&HQ)]; [inversion Hred|].
+assert (HL : LR prop G r (tId A x y) _ (cId a (inst r x) v (inst r y) v')) by (refine (LR_Q _ _ _ _ _ _ _ _ (proj1 Hr) H1 _); apply q_sym; exact HQ).
+pose proof (cS_ty _ _ _ _ _ _ _ _ _ (proj1 Hr) H1 HL H2) as (_&_&[K _]).
+rewrite (inst_id _ _ e Hn) in K; pose proof (Datatypes.fst (Datatypes.snd (Datatypes.snd typing_closed)) _ _ _ _ H) as Hc.
+destruct K as [[n _ R _ W _ _]|(_&K&_&HE)]; [destruct (closed0_whne n (reds_closed _ _ R Hc) W)|split; [exact K|]].
+pose proof (escape _ _ _ (LR_wf _ _ _ _ _ _ HA) HE) as L; rewrite !Rh_id, !(inst_id _ _ _ Hn) in L; exact L.
+Qed.
+Print Assumptions norm_tm. Print Assumptions consistency. Print Assumptions consistency_set. Print Assumptions consistency_empty. Print Assumptions canonicity. Print Assumptions canonicity_id.

@@ -23,6 +23,7 @@ logrel/Syntax/All.v
 theories/Pred.v
 theories/PredTest.v
 theories/Codes.v
+theories/AccRec.v
 theories/LR.v
 theories/LRTest.v
 theories/Subst.v

@@ -12,26 +12,26 @@ Qed.
 (* forall (X : PROP), X is a proposition *)
 Theorem pi_PROP G (r : env G) : okenv r -> exists V (c : bcode G V), LR prop G r (tProd (tSort prop) set (tRel 0)) V c.
 Proof.
-intros Hr; eexists _, _; refine (proj2 (lrPi_free prop G r _ set _ G hid _ (cT U_leaf G prop) _ (fun D w b C => cS U_leaf D C) Hr _ _)).
+intros Hr; eexists _, _; refine (proj2 (lrPi_free prop G r _ set _ G hid _ (cT U_leaf G prop) (vK _) _ (fun D w b C _ => cS U_leaf D C) Hr (Kok_vK G G hid _ (cT U_leaf G prop) eq_refl) _ _)).
 - apply lrProp; exact eq_refl.
-- intros D w b C [_ H]; apply (lrNeP prop _ _ _ C); [constructor; split; [exact eq_refl|]|].
+- intros D w b C k [_ H]; apply (lrNeP prop _ _ _ C); [constructor; split; [exact eq_refl|]|].
   + destruct H as (H1&H2&_); exact (conj H1 (conj H2 (conj H2 (fun X u t t' => conj (fun k => k) (fun k => k))))).
   + destruct H as (_&H2&_); exact (conj (cand_rst _ _ hid _ H2) (conj (cand_rst _ _ hid _ H2) (fun X u t t' => conj (fun k => k) (fun k => k)))).
 Qed.
 (* forall (X : U), X is a type, whose codomain has no fixed shape *)
 Theorem pi_U G (r : env G) : okenv r -> LR set G r (tProd (tSort set) set (tRel 0)) _ (PiUX G).
 Proof.
-intros Hr; refine (proj2 (lrPi_free set G r _ set _ G hid _ (cL U_leaf G tt) _ (fun D w b (S : Uval D) => El (Uc S)) Hr _ _)).
+intros Hr; refine (proj2 (lrPi_free set G r _ set _ G hid _ (cL U_leaf G tt) (vK _) _ (fun D w b (S : Uval D) _ => El (Uc S)) Hr (Kok_vK G G hid _ (cL U_leaf G tt) I) _ _)).
 - apply lrU; exact I.
-- intros D w b S H; apply (lrNeU _ _ _ tt S); [constructor; exact H|]; apply El_iff; exact (proj2 (proj2 H)).
+- intros D w b S k H; apply (lrNeU _ _ _ tt S); [constructor; exact H|]; apply El_iff; exact (proj2 (proj2 H)).
 Qed.
 (* forall (n : N), T n, where T 0 = PROP and T (S _) = N, by large elimination *)
 Definition Tt := tNatElim set (tSort set) (tSort prop) (tLambda tNat set (tLambda (tSort set) set tNat)) (tRel 0).
 Theorem pi_elim G (r : env G) : okenv r -> LR set G r (tProd tNat set Tt) _ (El (PiNT G)).
 Proof.
-intros Hr; refine (proj2 (lrPi_free set G r _ set _ G hid _ (cN U_leaf G) _ (fun D w b v => El (Uc (Tn D v))) Hr _ _)).
+intros Hr; refine (proj2 (lrPi_free set G r _ set _ G hid _ (cN U_leaf G) (vK _) _ (fun D w b v _ => El (Uc (Tn D v))) Hr (Kok_vK G G hid _ (cN U_leaf G) I) _ _)).
 - apply lrNat; exact I.
-- intros D w b v Hb; set (r1 := cons _ _); assert (Hr1 : okenv r1) by (apply sim_cons; [exact Hb|now apply sim_rst]).
+- intros D w b v k Hb; set (r1 := cons _ _); assert (Hr1 : okenv r1) by (apply sim_cons; [exact Hb|now apply sim_rst]).
   assert (Hn : STB r1 (tRel 0) (cN U_leaf D) v) by exact (STB_var _ r1 0 Hr1).
   destruct v as [|v|]; cbn [Tn Uc].
   + eapply lrRed; [apply rZ; exact Hn|]; apply lrProp; exact eq_refl.
@@ -53,9 +53,9 @@ Qed.
 Theorem U_pred G (r : env G) so B S : okenv r -> ~ VAL G r (tProd (tSort set) so B) _ (cL U_leaf G tt) S.
 Proof.
 intros Hr H; pose proof (VAL_inv _ _ _ _ _ _ H) as K; destruct S as [W c]; cbn [VALi Uc] in K.
-destruct (LR_inv _ _ _ _ _ _ K) as [(o&A'&R&_)|(G0&w0&Va&a&Vf&f&HF&_&_&HQ)]; [inversion R|].
+destruct (LR_inv _ _ _ _ _ _ K) as [(o&A'&R&_)|(G0&w0&Va&a&Ka&Vf&f&HF&_&_&HQ)]; [inversion R|].
 destruct (LR_inv _ _ _ _ _ _ HF) as [(o&A'&R&_)|[_ HU]]; [inversion R|].
-destruct c as [| | |? []|G G0' w0' so' Va' a' Vf' f']; try contradiction; cbn [El pc] in HQ.
+destruct c as [| | |? []|G G0' w0' so' Va' a' Ka' Vf' f']; try contradiction; cbn [El pc] in HQ.
 pose proof (q_trans _ (cL U_leaf G tt) (rc w0 a) (rc w0' (El a')) HU (proj2 (pi_dom _ _ _ _ _ _ _ _ HQ) G hid)) as K2; destruct a' as [| | |? []|]; exact K2.
 Qed.
 (* nor is U *)

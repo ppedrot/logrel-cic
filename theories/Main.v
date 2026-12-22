@@ -63,8 +63,8 @@ pose (r := (fun _ => Ent b (cT U_leaf ε prop) (@N0 ε)) : env ε).
 assert (Hr : VE ε r) by (split; [intros n; exact (conj eq_refl HT)|exact I]).
 assert (HB : LRf (ε ,, tSort prop @ set) prop (tRel 0) (tyc (univ_ty (tm_var (ε ,, tSort prop @ set) 0 _ set (in_here _ _ _))))) by (intros X x Hx; exact (proj1 (ty_ok (univ_ty _) _ _ Hx))).
 pose proof (tm_ok (Datatypes.fst (Datatypes.snd (Datatypes.snd fundamental)) _ _ _ _ H) _ _ Hr) as [H1 H2].
-pose proof (fn_V2 _ _ _ _ _ _ _ (fun G r H => proj1 (ty_ok (ty_sort ε prop) G r H)) HB _ Hr _ _ _ _ _ H1 H2) as F.
-pose proof (proj1 (proj2 (proj1 F)) ε hid b (@N0 ε) b (@N0 ε) HT ε hid) as [K _].
+pose proof (fn_V2 (fun G r H => proj1 (ty_ok (ty_sort ε prop) G r H)) HB Hr _ _ _ _ _ H1 H2) as F.
+pose proof (proj1 (proj2 (proj1 F)) ε hid b (@N0 ε) b (@N0 ε) HT ε hid (conj eq_refl HT) (conj eq_refl HT) (conj eq_refl HT) (conj eq_refl HT)) as [K _].
 assert (K' : Pred.N0r (Rh (@hid ε) (tApp (Rh (@hid ε) (inst r t)) b set)) (Rh (@hid ε) (tApp (Rh (@hid ε) (inst r t)) b set))) by exact (proj1 K); rewrite !Rh_id in K'.
 destruct K' as [n _ R _ W _ _].
 apply (closed0_whne n); [|exact W].
@@ -81,8 +81,8 @@ pose (r := (fun _ => Ent b (cL U_leaf ε tt) E0) : env ε).
 assert (Hr : VE ε r) by (split; [intros n; exact (conj I HT)|exact I]).
 assert (HB : LRf (ε ,, tSort set @ set) set (tRel 0) (tyc (univ_ty (tm_var (ε ,, tSort set @ set) 0 _ set (in_here _ _ _))))) by (intros X x Hx; exact (proj1 (ty_ok (univ_ty _) _ _ Hx))).
 pose proof (tm_ok (Datatypes.fst (Datatypes.snd (Datatypes.snd fundamental)) _ _ _ _ H) _ _ Hr) as [H1 H2].
-pose proof (fn_V2 _ _ _ _ _ _ _ (fun G r H => proj1 (ty_ok (ty_sort ε set) G r H)) HB _ Hr _ _ _ _ _ H1 H2) as F.
-pose proof (proj1 (proj2 (proj1 F)) ε hid b E0 b E0 HT ε hid) as [K _].
+pose proof (fn_V2 (fun G r H => proj1 (ty_ok (ty_sort ε set) G r H)) HB Hr _ _ _ _ _ H1 H2) as F.
+pose proof (proj1 (proj2 (proj1 F)) ε hid b E0 b E0 HT ε hid (conj I HT) (conj I HT) (conj I HT) (conj I HT)) as [K _].
 assert (K' : Pred.N0r (Rh (@hid ε) (tApp (Rh (@hid ε) (inst r t)) b set)) (Rh (@hid ε) (tApp (Rh (@hid ε) (inst r t)) b set))) by exact (proj1 K); rewrite !Rh_id in K'.
 destruct K' as [n _ R _ W _ _].
 apply (closed0_whne n); [|exact W].
@@ -113,7 +113,7 @@ Qed.
 Theorem canonicity t : [ ε ⊢ t : tNat @ set ] -> ∑ n : nat, [t ⇊ qNat n].
 Proof.
 intros H; destruct (Datatypes.fst fundamental _ cNil) as (G&r&Hr&Hn); set (e := Datatypes.fst (Datatypes.snd (Datatypes.snd fundamental)) _ _ _ _ H).
-exists (to_nat (nv e G r)); apply nf_ex; apply nrel_closed; [exact (Datatypes.fst (Datatypes.snd (Datatypes.snd typing_closed)) _ _ _ _ H)|].
+exists (to_nat (nv e G r Hr)); apply nf_ex; apply nrel_closed; [exact (Datatypes.fst (Datatypes.snd (Datatypes.snd typing_closed)) _ _ _ _ H)|].
 destruct (nv_V2 _ _ e _ _ Hr) as (_&_&_&K); now rewrite (inst_id _ _ _ Hn) in K.
 Qed.
 Print Assumptions norm_tm. Print Assumptions consistency. Print Assumptions consistency_set. Print Assumptions consistency_empty. Print Assumptions canonicity.

@@ -45,18 +45,12 @@ intros Hr (H&H'&K) He; pose proof (q_l _ _ _ (proj1 He)) as Hc.
 split; [exact (Vd_EQ _ _ _ _ _ _ _ _ _ _ Hr H He)|split; [exact (Vd_EQ _ _ _ _ _ _ _ _ _ _ Hr H' (EQ_tm _ _ _ _ _ _ _ _ _ _ _ He Hc K))|exact (EQ_T _ _ _ _ _ _ _ _ He K)]].
 Qed.
 
-(** total casts between the values of two codes *)
-Definition cst {G V} (c : bcode G V) {V'} (c' : bcode G V') (v : V G hid) : V' G hid := cl _ _ (cast U_leaf c _ _ c') G hid hid v.
-Lemma cst_EQ G t V (c : bcode G V) V' (c' : bcode G V') v : Q c c' -> T c c t v t v -> EQ t c v c' (cst c c' v).
-Proof. intros H K; split; [exact H|exact (@l_cl _ _ _ _ (laws U_leaf c) _ _ _ _ _ _ _ _ _ _ _ _ (q_l _ _ _ H) H K)]. Qed.
-Lemma V2_cst G (r : env G) t u V (c : bcode G V) V' (c' : bcode G V') v : okenv r -> Q c c' -> V2 r t u c v -> V2 r t u c' (cst c c' v).
-Proof. intros Hr HQ H; exact (V2_EQ _ _ _ _ _ _ _ _ _ _ Hr H (cst_EQ _ _ _ _ _ _ _ HQ (proj1 (proj2 (proj1 H))))). Qed.
-Lemma T_cst G t t' V (c : bcode G V) v V' (c' : bcode G V') v' W (d : bcode G W) W' (d' : bcode G W') :
-  Q c d -> Q c' d' -> Q c c' -> T c c' t v t' v' -> T d d' t (cst c d v) t' (cst c' d' v').
-Proof.
-intros H H' HQ K; pose proof (cst_EQ _ _ _ _ _ _ _ H (e_l _ _ _ HQ K)) as [_ E]; pose proof (cst_EQ _ _ _ _ _ _ _ H' (e_r _ _ _ HQ K)) as [_ E'].
-exact (e_trans _ _ _ _ (q_sym _ _ _ H) (q_trans _ _ _ _ HQ H') (e_sym _ _ _ H E) (e_trans _ _ _ _ HQ H' K E')).
-Qed.
+(** casts between the values of two equivalent codes *)
+Definition cst {G V} {c : bcode G V} {V'} {c' : bcode G V'} (H : Q c c') (v : V G hid) : V' G hid := up U_leaf c (laws U_leaf c) G hid G V' c' hid H v.
+Lemma cst_EQ G t V (c : bcode G V) V' (c' : bcode G V') v (H : Q c c') : T c c t v t v -> EQ t c v c' (cst H v).
+Proof. intros K; split; [exact H|exact (l_up U_leaf c (laws U_leaf c) G hid G V' c' hid H t v K)]. Qed.
+Lemma V2_cst G (r : env G) t u V (c : bcode G V) V' (c' : bcode G V') v (HQ : Q c c') : okenv r -> V2 r t u c v -> V2 r t u c' (cst HQ v).
+Proof. intros Hr H; exact (V2_EQ _ _ _ _ _ _ _ _ _ _ Hr H (cst_EQ _ _ _ _ _ _ _ HQ (proj1 (proj2 (proj1 H))))). Qed.
 
 (** * Restriction *)
 Lemma LR_rst so G r A V (c : bcode G V) D (w : D ⊑ G) : okenv r -> LR so G r A _ c -> LR so D (rste w r) A _ (rc w c).
@@ -107,17 +101,17 @@ rewrite inst_x; exact (H2 D w (fun n => ext o' r' (shr o id n)) H3).
 Qed.
 Lemma VAL_red_gen G r0 t' V (c : bcode G V) v : VAL G r0 t' _ c v -> okenv r0 -> forall r t o x, okenv r -> red r t o (ren_term x t') -> REN hid x r0 (ext o r) -> VAL G r t _ c v.
 Proof.
-induction 1 as [G r0 u0 P v|G r0 u0 v|G r0 t' so C H|G r0 t' l S H|G r0 t' G0 w0 so Va a Vf f g _ IH]; intros Hr0 r t o x Hr Hred Hx; try constructor.
+induction 1 as [G r0 u0 P v|G r0 u0 v|G r0 t' so C H|G r0 t' l S H|G r0 t' G0 w0 so Va a Ka Vf f g _ IH]; intros Hr0 r t o x Hr Hred Hx; try constructor.
 - eapply lrRed; [exact Hred|].
   exact (proj1 renaming _ _ _ _ _ _ H _ hid x _ _ _ Hr0 (sim_ext _ _ _ (red_ok _ _ _ _ _ Hred) Hr) Hx (Q_hid _ _ _ (LR_wf _ _ _ _ _ _ H))).
 - eapply lrRed; [exact Hred|].
   exact (proj1 renaming _ _ _ _ _ _ H _ hid x _ _ _ Hr0 (sim_ext _ _ _ (red_ok _ _ _ _ _ Hred) Hr) Hx (Q_hid _ _ _ (LR_wf _ _ _ _ _ _ H))).
-- intros D w b v Hb; set (e := Ent b (rc (w ∘ w0) a) v).
+- intros D w b v k Hb; set (e := Ent b (rc (w ∘ w0) a) v).
   assert (Ho : okenv (cons e (rste w r))) by (apply sim_cons; [exact Hb|now apply sim_rst]).
   assert (Ho0 : okenv (cons e (rste w r0))) by (apply sim_cons; [exact Hb|now apply sim_rst]).
   destruct (red_ren _ _ w shift _ (cons e (rste w r)) _ _ _ Hr Ho (REN_shift _ _ w e _ Hr) Hred) as (o'&Horel&Hred').
   pose (x' := fun n => match n with 0 => match o' with None => 0 | Some _ => 1 end | S n => shr o shift (x n) end).
-  refine (IH D w b v Hb Ho0 (cons e (rste w r)) _ o' x' Ho _ _).
+  refine (IH D w b v k Hb Ho0 (cons e (rste w r)) _ o' x' Ho _ _).
   + refine (eq_ind _ (fun z => red (cons e (rste w r)) (tApp (shf t) (tRel 0) so) o' z) (rApp _ _ _ _ (tRel 0) so Hred') _ _).
     refine (f_equal2 (fun a b => tApp a b so) _ _); [rewrite !renRen_term; now apply extRen_term|destruct o'; reflexivity].
   + intros [|n].

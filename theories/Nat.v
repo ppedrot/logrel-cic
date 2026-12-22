@@ -19,11 +19,8 @@ pose proof (LR_escape _ _ _ _ _ _ H2 (proj1 Hr) G hid r' (fun n => eqE_trans _ _
 Qed.
 
 (** * Numerals *)
-Definition caN : cfam := fun G _ => mkCd (cN U_leaf G).
-Lemma HN Γ : LRf Γ set tNat caN. Proof. intros G r _; exact (lrNat G r _ (cN U_leaf G) I). Qed.
-Definition gn {G} (e : ent G) : num := cst (ec e) (cN U_leaf G) (ev e).
-Lemma gn_ok G (e : ent G) : okE e -> Q (ec e) (cN U_leaf G) -> nrel (gn e) (et e) (et e).
-Proof. intros [H K] HQ; pose proof (cst_EQ _ _ _ _ _ _ _ HQ K) as He; exact (proj2 (EQ_T _ _ _ _ _ _ _ _ He K)). Qed.
+Definition caN {Γ} : cfam Γ := fun G _ _ => mkCd (cN U_leaf G).
+Lemma HN Γ : LRf Γ set tNat caN. Proof. intros G r Hr; exact (lrNat G r _ (cN U_leaf G) I). Qed.
 Lemma okN G b v b' : nrel v b b' -> eqE (Ent b (cN U_leaf G) v) (Ent b' (cN U_leaf G) v). Proof. intros H; exact (conj I (conj eq_refl H)). Qed.
 Lemma nrel_sym v t t' : nrel v t t' -> nrel v t' t.
 Proof. intros H; exact (proj2 (e_sym _ (cN U_leaf ε) (cN U_leaf ε) (I : wf (cN U_leaf ε)) (conj eq_refl H : T (cN U_leaf ε) (cN U_leaf ε) t v t' v))). Qed.
@@ -46,6 +43,10 @@ Proof.
 intros (n&n'&[H]&[H']&K) L; pose proof (Pred.wh_det _ _ _ H' L ltac:(constructor) ltac:(constructor)) as e; injection e; intros; subst.
 refine (nrel_exp _ _ _ _ _ (prd_red _ _ H) _ K); reflexivity.
 Qed.
+Lemma nl v a b : nrel v a b -> nrel v a a. Proof. intros H; exact (nrel_trans _ _ _ _ H (nrel_sym _ _ _ H)). Qed.
+Lemma nr v a b : nrel v a b -> nrel v b b. Proof. intros H; exact (nrel_trans _ _ _ _ (nrel_sym _ _ _ H) H). Qed.
+Lemma prd_nrel v b : nrel (vS v) b b -> nrel v (prd b) (prd b).
+Proof. intros H; pose proof H as (n&n'&_&[H']&_); exact (nl _ _ _ (prd_ok _ _ _ _ H H')). Qed.
 Lemma V2_N G (r : env G) t u v : Vd r t (cN U_leaf G) v -> Vd r u (cN U_leaf G) v -> nrel v (inst r t) (inst r u) -> V2 r t u (cN U_leaf G) v.
 Proof. intros H H' K; split; [exact H|split; [exact H'|exact (conj eq_refl K)]]. Qed.
 Lemma V2_zero G (r : env G) : V2 r tZero tZero (cN U_leaf G) vZ.
@@ -62,8 +63,12 @@ assert (B : forall t, Vd r t (cN U_leaf G) v -> Vd r (tSucc t) (cN U_leaf G) (vS
 exact (V2_N _ _ _ _ _ (B _ H) (B _ H') (A _ _ (proj2 K))).
 Qed.
 
-Lemma num_Q Γ G (r : env G) : VE (Γ ,, tNat @ set) r -> Q (ec (r 0)) (cN U_leaf G).
+Lemma num_Q {Γ G} {r : env G} : VE (Γ ,, tNat @ set) r -> Q (ec (r 0)) (cN U_leaf G).
 Proof. intros H; exact (proj1 irr _ _ _ _ _ _ (proj2 (proj2 H)) _ _ (proj1 (VE_tl _ _ _ _ _ H)) (HN Γ _ _ (VE_tl _ _ _ _ _ H))). Qed.
+(* the value of the last variable, in a context ending with a natural number *)
+Definition gn {Γ G} {r : env G} (H : VE (Γ ,, tNat @ set) r) : num := cst (num_Q H) (ev (r 0)).
+Lemma gn_ok Γ G (r : env G) (H : VE (Γ ,, tNat @ set) r) : nrel (gn H) (et (r 0)) (et (r 0)).
+Proof. pose proof (proj2 (proj1 H 0)) as K; exact (proj2 (EQ_T _ _ _ _ _ _ _ _ (cst_EQ _ _ _ _ _ _ _ (num_Q H) K) K)). Qed.
 
 (** * Eliminator *)
 Lemma succ_ty P : P[tSucc (tRel 0)]⇑⟨↑⟩ = subst_term (fun n => match n with 0 => tSucc (tRel 1) | S n => tRel (S (S n)) end) P.
@@ -108,63 +113,52 @@ Section Elim.
 (* [s] is the sort of the motive *)
 Context {Γ : context} {s : sort} {P P' hz hz' hs hs' : term} (eP : ETy (Γ ,, tNat @ set) s P P').
 Context (eZ : ETm Γ s hz hz' P[tZero..]) (eS : ETm Γ s hs hs' (elimSuccHypTy s P)).
+Notation ΓN := (Γ ,, tNat @ set). Notation ΓP := (Γ ,, tNat @ set ,, P @ s).
 Notation cb := (tyc eP).
-Definition sgE {G} (r : env G) : env G := cons (Ent (tSucc (et (r 1))) (cN U_leaf G) (vS (gn (r 1)))) (fun n => r (S (S n))).
-Definition c3 : cfam := fun G r => cb G (sgE r).
-Definition cpi : cfam := fun G r => mkCd (pc s (Pi s cb c3 r)).
-Lemma HP : LRf (Γ ,, tNat @ set) s P cb. Proof. intros G r Hr; exact (proj1 (ty_ok eP _ _ Hr)). Qed.
+Lemma HP : LRf ΓN s P cb. Proof. intros G r Hr; exact (proj1 (ty_ok eP _ _ Hr)). Qed.
+Lemma HP' : LRf ΓN s P' cb. Proof. intros G r Hr; exact (proj1 (proj2 (ty_ok eP _ _ Hr))). Qed.
 Lemma succ_nrel v a b : nrel v a b -> nrel (vS v) (tSucc a) (tSucc b).
 Proof. intros H; exists a, b; split; [constructor; reflexivity|split; [constructor; reflexivity|exact H]]. Qed.
-Lemma sgE_ok G (r : env G) : VE (Γ ,, tNat @ set ,, P @ s) r -> VE (Γ ,, tNat @ set) (sgE r).
+Definition sgE {G} {r : env G} (Hr : VE ΓP r) : env G := cons (Ent (tSucc (et (r 1))) (cN U_leaf G) (vS (gn (VE_tl _ _ _ _ _ Hr)))) (fun n => r (S (S n))).
+Lemma sgE_ok {G} {r : env G} (Hr : VE ΓP r) : VE ΓN (sgE Hr).
 Proof.
-intros Hr; pose proof (VE_tl _ _ _ _ _ Hr) as H1; pose proof (VE_tl _ _ _ _ _ H1) as H2.
-pose proof (num_Q _ _ _ H1) as K.
-refine (VE_cons _ _ _ _ _ _ (cN U_leaf G) _ _ H2 (HN _ _ _ H2) (okN _ _ _ _ (succ_nrel _ _ _ (gn_ok _ _ (proj1 Hr 1) K)))).
+pose proof (VE_tl _ _ _ _ _ Hr) as H1; pose proof (VE_tl _ _ _ _ _ H1) as H2.
+exact (VE_cons _ _ _ _ _ _ (cN U_leaf G) _ _ H2 (HN _ _ _ H2) (okN _ _ _ _ (succ_nrel _ _ _ (gn_ok _ _ _ (VE_tl _ _ _ _ _ Hr))))).
 Qed.
-Lemma H3 : LRf (Γ ,, tNat @ set ,, P @ s) s P[tSucc (tRel 0)]⇑⟨↑⟩ c3.
+Definition c3 : cfam ΓP := fun G r Hr => cb G (sgE Hr) (sgE_ok Hr).
+Lemma H3 : LRf ΓP s P[tSucc (tRel 0)]⇑⟨↑⟩ c3.
 Proof.
-intros G r Hr; pose proof (sgE_ok _ _ Hr) as Hs; rewrite succ_ty.
-refine (proj1 substitution_all _ _ _ _ _ _ (HP _ _ Hs) _ r (proj1 Hs) (proj1 Hr) _).
+intros G r Hr; pose proof (sgE_ok Hr) as Hs; rewrite succ_ty.
+refine (proj1 substitution_all _ _ _ _ _ _ (HP _ _ (sgE_ok Hr)) _ r (proj1 Hs) (proj1 Hr) _).
 intros [|n]; [|split; [reflexivity|left; exists (S (S n)); split; [reflexivity|exact (proj1 Hr (S (S n)))]]].
-pose proof (VE_tl _ _ _ _ _ Hr) as H1; pose proof (num_Q _ _ _ H1) as K.
+pose proof (num_Q (VE_tl _ _ _ _ _ Hr)) as K.
 split; [reflexivity|right]; split; [exact (HS_wf _ _ (cN U_leaf G) I)|].
-destruct (VAL_var _ r 1 (proj1 Hr)) as [V1 V2]; pose proof (Vd_EQ _ _ _ _ _ _ _ _ _ _ (proj1 Hr) (conj V1 V2) (cst_EQ _ _ _ _ _ _ _ K (proj2 (proj1 Hr 1)))) as W.
+destruct (VAL_var _ r 1 (proj1 Hr)) as [V1 V2]; pose proof (Vd_EQ _ _ _ _ _ _ _ _ _ _ (proj1 Hr) (conj V1 V2) (cst_EQ _ _ _ _ _ _ _ (num_Q (VE_tl _ _ _ _ _ Hr)) (proj2 (proj1 Hr 1)))) as W.
 refine (proj1 (V2_succ _ _ _ (tRel 1) _ (V2_N _ _ _ _ _ W W (proj2 (proj1 (proj2 W)))))).
 Qed.
-Lemma Hpi : LRf (Γ ,, tNat @ set) s (tProd P s P[tSucc (tRel 0)]⇑⟨↑⟩) cpi.
-Proof. intros G r Hr; exact (proj2 (Pi_ok _ _ _ _ _ _ _ HP H3 _ _ Hr)). Qed.
+Definition cpi : cfam ΓN := fun G r Hr => mkCd (pc s (Pi HP c3 Hr)).
+Lemma Hpi : LRf ΓN s (tProd P s P[tSucc (tRel 0)]⇑⟨↑⟩) cpi.
+Proof. intros G r Hr; exact (proj2 (Pi_ok HP _ H3 _ _ Hr)). Qed.
 
-(* the value, by recursion on the numeral; [b] is a representative *)
-Definition Cn {G} (r : env G) b v := cc (cb G (bnd caN r G hid b v)).
-Definition Fs {G} (r : env G) := fnv set s caN cpi r (pc0 (tmc eS G r)) (pv0 (tmc eS G r)).
-Fixpoint natv {G} (r : env G) (v : num) (b : term) {struct v} : cV (cb G (bnd caN r G hid b v)) G hid :=
-match v return cV (cb G (bnd caN r G hid b v)) G hid with
-| vZ => cst (pc0 (tmc eZ G r)) (Cn r b vZ) (pv0 (tmc eZ G r))
-| vN => dv0 (Cn r b vN)
-| vS v0 => let r1 := bnd caN r G hid (prd b) v0 in let x := natv r v0 (prd b) in let b2 := elt s r P hz hs (prd b) in
-    cst (cc (c3 G (bnd cb r1 G hid b2 x))) (Cn r b (vS v0)) (pout s (Pi s cb c3 r1) (Fs r G hid (prd b) v0) G hid b2 x)
-end.
-
-Lemma bN_VE G (r : env G) b v : VE Γ r -> nrel v b b -> VE (Γ ,, tNat @ set) (bnd caN r G hid b v).
-Proof. intros Hr H; exact (bnd_VE _ _ _ _ (HN Γ) _ _ _ hid b v Hr (okN _ _ _ _ H)). Qed.
-Lemma bN_sim G (r : env G) b b' v : VE Γ r -> nrel v b b' -> sim (bnd caN r G hid b v) (cons (Ent b' (cN U_leaf G) v) r).
-Proof. intros Hr H; apply sim_cons; [exact (okN _ _ _ _ H)|intros n; exact (rstE_id _ _ (proj1 Hr n))]. Qed.
-Lemma nl v a b : nrel v a b -> nrel v a a. Proof. intros H; exact (nrel_trans _ _ _ _ H (nrel_sym _ _ _ H)). Qed.
-Lemma nr v a b : nrel v a b -> nrel v b b. Proof. intros H; exact (nrel_trans _ _ _ _ (nrel_sym _ _ _ H) H). Qed.
+Definition bN_VE {G} {r : env G} (Hr : VE Γ r) b v (Hb : nrel v b b) : VE ΓN (bnd caN Hr G hid b v) := bnd_VE (HN Γ) Hr hid (okN _ _ _ _ Hb).
+Definition Cn {G} {r : env G} (Hr : VE Γ r) b v Hb := cc (cb G (bnd caN Hr G hid b v) (bN_VE Hr b v Hb)).
+Definition Fs {G} {r : env G} (Hr : VE Γ r) := fnv (HN Γ) Hpi Hr (proj1 (tm_ok eS G r Hr)) (pv0 (tmc eS G r Hr)).
+Lemma bN_sim G (r : env G) (Hr : VE Γ r) b b' v : nrel v b b' -> sim (bnd caN Hr G hid b v) (cons (Ent b' (cN U_leaf G) v) r).
+Proof. intros H; apply sim_cons; [exact (okN _ _ _ _ H)|intros n; exact (rstE_id _ _ (proj1 Hr n))]. Qed.
 (* the code of the motive, for a term in an extended environment *)
-Lemma Cn_LR G (r1 : env G) x n b v P0 : (forall G (r : env G), VE (Γ ,, tNat @ set) r -> LR s G r P0 _ (cc (cb G r))) ->
-  okenv r1 -> VE Γ (fun k => r1 (x k)) -> NRS r1 n v -> nrel v b (inst r1 n) -> LR s G r1 (ren_term (upRen_term_term x) P0)[n..] _ (Cn (fun k => r1 (x k)) b v).
+Lemma Cn_LR G (r1 : env G) x n b v P0 : (forall G (r : env G) (H : VE ΓN r), LR s G r P0 _ (cc (cb G r H))) ->
+  okenv r1 -> forall (Hr : VE Γ (fun k => r1 (x k))) Hb0, NRS r1 n v -> nrel v b (inst r1 n) -> LR s G r1 (ren_term (upRen_term_term x) P0)[n..] _ (Cn Hr b v Hb0).
 Proof.
-intros H0 Hr1 Hr Hn Hb; set (r := fun k => r1 (x k)) in *.
-pose proof (LR_sim _ _ _ _ _ _ _ (bN_sim _ _ _ _ _ Hr Hb) (H0 _ _ (bN_VE _ _ _ _ Hr (nl _ _ _ Hb)))) as H.
+intros H0 Hr1 Hr Hb0 Hn Hb; set (r := fun k => r1 (x k)) in *.
+pose proof (LR_sim _ _ _ _ _ _ _ (bN_sim _ _ Hr _ _ _ Hb) (H0 _ _ (bN_VE Hr _ _ Hb0))) as H.
 assert (He : okE (Ent (inst r1 n) (cN U_leaf G) v)) by exact (okN _ _ _ _ (nr _ _ _ Hb)).
 refine (substitution _ _ _ _ _ _ (cN U_leaf G) v _ _ Hr1 I (vlN _ _ _ _) Hn _).
 refine (proj1 renaming _ _ _ _ _ _ H _ hid (upRen_term_term x) _ _ _ (sim_cons _ _ _ _ _ He (proj1 Hr)) (sim_cons _ _ _ _ _ He Hr1) _ _).
 - intros [|k]; [exact (rstE_id _ _ He)|exact (rstE_id _ _ (proj1 Hr k))].
 - exact (Q_hid _ _ _ (LR_wf _ _ _ _ _ _ H)).
 Qed.
-Lemma Cn_wf G (r : env G) b v : VE Γ r -> nrel v b b -> wf (Cn r b v).
-Proof. intros Hr Hb; exact (LR_wf _ _ _ _ _ _ (HP _ _ (bN_VE _ _ _ _ Hr Hb))). Qed.
+Lemma Cn_wf G (r : env G) (Hr : VE Γ r) b v Hb : wf (Cn Hr b v Hb).
+Proof. exact (LR_wf _ _ _ _ _ _ (HP _ _ (bN_VE Hr _ _ Hb))). Qed.
 
 (* neutral scrutinee *)
 Lemma elt_cv G (r r' : env G) n n' : VE Γ r -> sim r r' -> Pred.N0r n n' -> cv (elt s r P hz hs n) (elt s r' P' hz' hs' n').
@@ -173,8 +167,9 @@ intros Hr Hs [m m' R R' W W' K].
 refine (Pred.cv_exp _ _ _ _ (redalg_natElim R) (redalg_natElim R') _).
 destruct (tm_cv _ _ _ _ _ eZ _ _ _ Hr Hs) as [Kz], (tm_cv _ _ _ _ _ eS _ _ _ Hr Hs) as [Ks], K as [K].
 set (u := of_wk (Pred.nxt G)); assert (V0 : nrel vN (tRel 0) (tRel 0)) by exact (Pred.N0_var 0).
-pose proof (bnd_VE _ _ _ _ (HN Γ) _ _ _ u (tRel 0) vN Hr (okN _ _ _ _ V0)) as Hu.
-destruct (ty_cv _ _ _ _ eP _ _ (bnd caN r' _ u (tRel 0) vN) Hu (sim_cons _ _ _ _ _ (okN _ _ _ _ V0) (sim_rst _ _ u _ _ Hs))) as [KP].
+pose proof (VE_sim _ _ _ _ Hr Hs) as Hr'.
+pose proof (bnd_VE (HN Γ) Hr u (okN _ _ _ _ V0)) as Hu.
+destruct (ty_cv _ _ _ _ eP _ _ (bnd caN Hr' _ u (tRel 0) vN) Hu (sim_cons _ _ _ _ _ (okN _ _ _ _ V0) (sim_rst _ _ u _ _ Hs))) as [KP].
 unfold bnd in KP; rewrite !inst_up in KP by reflexivity; constructor; now apply eqNf_tNatElim.
 Qed.
 Lemma N0_NRS G (r : env G) n D (w : D ⊑ G) r' : NRS r n vN -> sim (rste w r) r' -> Pred.N0r (inst (rste w r) n) (inst r' n).
@@ -187,82 +182,120 @@ intros Hr1 Hr Hn; split; intros D w r' Hs; rewrite <- inst_rst, !inst_wkE; pose 
 - exact (cv_trans _ _ _ (cv_sym _ _ (elt_cv _ _ _ _ _ Hw (proj1 Hw) (Pred.N0_trans _ _ _ N (Pred.N0_sym _ _ N)))) (elt_cv _ _ _ _ _ Hw Hs' N)).
 Qed.
 
-(** ** The step at a successor *)
-Definition KK v := forall G (r1 : env G) x n n' b, okenv r1 -> VE Γ (fun k => r1 (x k)) -> NRS r1 n v -> NRS r1 n' v -> nrel v (inst r1 n) (inst r1 n') -> nrel v b (inst r1 n) ->
-  V2 r1 (wkE s x P hz hs n) (wkE s x P' hz' hs' n') (Cn (fun k => r1 (x k)) b v) (natv (fun k => r1 (x k)) v b).
-Lemma elim_step v0 : KK v0 -> forall G (r1 : env G) x b m, okenv r1 -> VE Γ (fun k => r1 (x k)) -> nrel (vS v0) b (tSucc m) ->
-  V2 (cons (numE (m, v0)) r1) (stp s (ren_term (upRen_term_term x) P) (ren_term x hz) (ren_term x hs)) (stp s (ren_term (upRen_term_term x) P') (ren_term x hz') (ren_term x hs'))
-    (Cn (fun k => r1 (x k)) b (vS v0)) (natv (fun k => r1 (x k)) (vS v0) b).
+(** ** Correct values *)
+(* [x] is a value of the eliminator at the numeral [v], of which [b] is a representative.
+   The step at a successor applies functions to the recursive value, hence needs it to be valid: values are built together with this property. *)
+Definition KK {G} {r : env G} (Hr : VE Γ r) b v Hb (x : cV (cb G (bnd caN Hr G hid b v) (bN_VE Hr b v Hb)) G hid) : Prop :=
+  forall (r1 : env G) y n n', okenv r1 -> (fun k => r1 (y k)) = r -> NRS r1 n v -> NRS r1 n' v -> nrel v (inst r1 n) (inst r1 n') -> nrel v b (inst r1 n) ->
+  V2 r1 (wkE s y P hz hs n) (wkE s y P' hz' hs' n') (Cn Hr b v Hb) x.
+Lemma KK_T G (r : env G) (Hr : VE Γ r) b v Hb x : KK Hr b v Hb x -> T (Cn Hr b v Hb) (Cn Hr b v Hb) (elt s r P hz hs b) x (elt s r P hz hs b) x.
 Proof.
-intros IH G r1 x b m Hr1 Hr Hb; pose proof (prd_ok _ _ _ m Hb ltac:(reflexivity)) as Hp.
-rewrite !stp_wkE; set (r := fun k => r1 (x k)) in *; set (r2 := cons (numE (m, v0)) r1); set (x2 := fun n => S (x n)).
-assert (Hr2 : okenv r2) by (apply sim_cons; [exact (okN _ _ _ _ (nr _ _ _ Hp))|exact Hr1]).
-pose proof (tm_ok eS _ _ Hr) as [S1 S2].
-pose proof (fn_V2 _ _ _ _ _ _ _ (HN Γ) Hpi _ Hr _ _ _ _ _ S1 S2) as F; pose proof (proj1 (Pi_ok _ _ _ _ _ _ _ (HN Γ) Hpi _ _ Hr)) as Hc.
-pose proof (V2_wk _ r2 x2 _ _ _ _ _ Hr2 Hc F) as F2.
-assert (N0 : V2 r2 (tRel 0) (tRel 0) (cN U_leaf G) v0) by (destruct (VAL_var _ r2 0 Hr2) as [V1 V2]; exact (V2_N _ _ _ _ _ (conj V1 V2) (conj V1 V2) (nr _ _ _ Hp))).
-pose proof (app_V2 G r2 _ _ (tRel 0) (tRel 0) set G hid _ (cc (caN G r)) _ (fun D w b v => cc (cpi D (bnd caN r D w b v))) (Fs r) v0 (prd b) Hr2 Hc F2 N0 (conj eq_refl Hp)) as A1.
-pose proof (IH G r2 x2 (tRel 0) (tRel 0) (prd b) Hr2 Hr (proj2 (proj1 N0)) (proj2 (proj1 N0)) (nr _ _ _ Hp) Hp) as X.
-set (r' := bnd caN r G hid (prd b) v0) in *; change (fun k => r2 (x2 k)) with r in X.
-assert (Hr' : VE (Γ ,, tNat @ set) r') by exact (bN_VE _ _ _ _ Hr (nl _ _ _ Hp)).
-pose proof (LR_wf _ _ _ _ _ _ (HP _ _ Hr')) as Hc1.
-assert (B : T (Cn r (prd b) v0) (Cn r (prd b) v0) (elt s r P hz hs (prd b)) (natv r v0 (prd b)) (inst r2 (wkE s x2 P hz hs (tRel 0))) (natv r v0 (prd b))).
-{ pose (r5 := cons (numE (G := G) (prd b, v0)) r1); assert (Hs : sim r2 r5) by (apply sim_cons; [exact (okN _ _ _ _ (nrel_sym _ _ _ Hp))|exact Hr1]).
-  pose proof (Vd_EQ _ _ _ _ _ _ _ _ _ _ Hs (proj1 X) (EQ_refl _ _ _ _ Hc1 (proj1 (proj2 (proj1 X))))) as X5.
-  pose proof (Vd_rel _ _ _ _ _ _ _ _ _ _ (sim_sym _ _ _ Hs) Hc1 X5 (proj1 X)) as K; rewrite (inst_wkE _ _ r5) in K; exact K. }
-pose proof (proj1 (Pi_ok _ _ _ _ _ _ _ HP H3 _ _ Hr')) as Hc2.
-pose proof (out_V2 hid s (Cn r (prd b) v0) (fun D w b v => cc (c3 D (bnd cb r' D w b v))) s (Pi_SC _ _ _ _ _ _ _ _ _ HP H3 Hr') r2 _ _ _ A1) as A1'.
-pose proof (app_V2 G r2 _ _ _ _ s G hid _ (Cn r (prd b) v0) _ (fun D w b v => cc (c3 D (bnd cb r' D w b v))) (pout s (Pi s cb c3 r') (Fs r G hid (prd b) v0)) (natv r v0 (prd b)) (elt s r P hz hs (prd b))
-  Hr2 Hc2 A1' (V2_rhid _ _ _ _ _ _ _ Hr2 Hc1 X) (T_rhid _ _ _ _ _ _ _ B)) as A2.
-refine (V2_cst _ _ _ _ _ _ _ _ _ Hr2 _ A2).
-assert (V3 : VE (Γ ,, tNat @ set ,, P @ s) (bnd cb r' G hid (elt s r P hz hs (prd b)) (natv r v0 (prd b)))).
-{ refine (bnd_VE _ _ _ _ HP _ _ _ hid _ _ Hr' (conj (Q_rst _ _ _ _ _ _ hid Hc1) _)); exact (T_rhid _ _ _ _ _ _ _ (e_l _ _ _ Hc1 B)). }
-refine (irr_sim _ _ _ _ _ _ _ _ _ _ (HP _ _ (sgE_ok _ _ V3)) (HP _ _ (bN_VE _ _ _ _ Hr (nl _ _ _ Hb)))).
+intros H; pose (r5 := cons (numE (G := G) (b, v)) r); assert (Hr5 : okenv r5) by (apply sim_cons; [exact (okN _ _ _ _ Hb)|exact (proj1 Hr)]).
+assert (N0 : NRS r5 (tRel 0) v) by exact (STB_var _ r5 0 Hr5).
+pose proof (proj1 (proj2 (proj1 (H r5 S (tRel 0) (tRel 0) Hr5 eq_refl N0 N0 Hb Hb)))) as K; rewrite (inst_wkE _ _ r5) in K; exact K.
+Qed.
+Lemma rec_ok G (r : env G) (Hr : VE Γ r) b v Hb x : KK Hr b v Hb x -> okE (Ex (elt s r P hz hs b) (cb G (bnd caN Hr G hid b v) (bN_VE Hr b v Hb)) hid x).
+Proof. intros H; exact (conj (Q_rst _ _ _ _ _ _ hid (Cn_wf _ _ Hr b v Hb)) (T_rhid _ _ _ _ _ _ _ (KK_T _ _ _ _ _ _ _ H))). Qed.
+Lemma step_Q G (r : env G) (Hr : VE Γ r) b v0 Hb Hp b2 x k2 :
+  Q (cc (c3 G (bnd cb (bN_VE Hr (prd b) v0 Hp) G hid b2 x) (bnd_VE HP (bN_VE Hr (prd b) v0 Hp) hid k2))) (Cn Hr b (vS v0) Hb).
+Proof.
+set (V3 := bnd_VE HP (bN_VE Hr (prd b) v0 Hp) hid k2).
+refine (irr_sim _ _ _ _ _ _ _ _ _ _ (HP _ _ (sgE_ok V3)) (HP _ _ (bN_VE Hr _ _ Hb))).
 apply sim_cons; [|intros k; exact (rstE_id _ _ (sim_rst _ _ hid _ _ (proj1 Hr) k))].
-assert (E0 : nrel (vS v0) (tSucc (Rh (@hid G) (prd b))) b) by (rewrite Rh_id; exact (nrel_trans _ _ _ _ (succ_nrel _ _ _ Hp) (nrel_sym _ _ _ Hb))).
+assert (E0 : nrel (vS v0) (tSucc (Rh (@hid G) (prd b))) b).
+{ rewrite Rh_id; pose proof Hb as (n&n'&[R]&[R']&_); pose proof (prd_ok _ _ _ _ Hb R') as Hn.
+  exact (nrel_trans _ _ _ _ (succ_nrel _ _ _ Hn) (nrel_exp _ _ _ _ _ ltac:(reflexivity) R' (succ_nrel _ _ _ (nr _ _ _ Hn)))). }
 exact (okN G _ (vS v0) _ E0).
 Qed.
+Definition stepv {G} {r : env G} (Hr : VE Γ r) b v0 (Hb : nrel (vS v0) b b) x (H : KK Hr (prd b) v0 (prd_nrel _ _ Hb) x) : cV (cb G (bnd caN Hr G hid b (vS v0)) (bN_VE Hr b (vS v0) Hb)) G hid :=
+  let Hp := prd_nrel _ _ Hb in
+  cst (step_Q _ _ Hr b v0 Hb Hp _ x (rec_ok _ _ _ _ _ _ _ H))
+    (pout s (Pi HP c3 (bN_VE Hr (prd b) v0 Hp)) (Fs Hr G hid (prd b) v0 (okN _ _ _ _ Hp)) G hid (elt s r P hz hs (prd b)) x (rec_ok _ _ _ _ _ _ _ H)).
 
-Lemma Cz_Q G (r : env G) b : VE Γ r -> nrel vZ b tZero -> Q (pc0 (tmc eZ G r)) (Cn r b vZ).
+Lemma elim_step G (r : env G) (Hr : VE Γ r) b v0 Hb x (IH : KK Hr (prd b) v0 (prd_nrel _ _ Hb) x) : forall (r1 : env G) y m, okenv r1 -> (fun k => r1 (y k)) = r -> nrel (vS v0) b (tSucc m) ->
+  V2 (cons (numE (m, v0)) r1) (stp s (ren_term (upRen_term_term y) P) (ren_term y hz) (ren_term y hs)) (stp s (ren_term (upRen_term_term y) P') (ren_term y hz') (ren_term y hs'))
+    (Cn Hr b (vS v0) Hb) (stepv Hr b v0 Hb x IH).
 Proof.
-intros Hr Hb; pose proof (Cn_LR _ r (fun k => k) tZero b vZ P HP (proj1 Hr) Hr (proj2 (proj1 (V2_zero _ r))) Hb) as H; rewrite upid in H.
+intros r1 y m Hr1 e Hbm; pose proof (prd_ok _ _ _ m Hbm ltac:(reflexivity)) as Hpm; unfold stepv; cbv zeta; set (Hp := prd_nrel _ _ Hb) in *.
+rewrite !stp_wkE; set (r2 := cons (numE (m, v0)) r1); set (x2 := fun n => S (y n)).
+assert (Hr2 : okenv r2) by (apply sim_cons; [exact (okN _ _ _ _ (nr _ _ _ Hpm))|exact Hr1]).
+assert (e2 : (fun k => r2 (x2 k)) = r) by exact e.
+pose proof (tm_ok eS _ _ Hr) as [_ S2].
+pose proof (fn_V2 (HN Γ) Hpi Hr _ _ _ _ _ (proj1 (tm_ok eS _ _ Hr)) S2) as F; pose proof (proj1 (Pi_ok (HN Γ) _ Hpi _ _ Hr)) as Hc.
+assert (F2 : V2 r2 (ren_term x2 hs) (ren_term x2 hs') (Pi (HN Γ) cpi Hr) (Fs Hr)) by (apply V2_wk; [exact Hr2|exact Hc|rewrite e2; exact F]).
+assert (N0 : V2 r2 (tRel 0) (tRel 0) (cN U_leaf G) v0) by (destruct (VAL_var _ r2 0 Hr2) as [V1 V2]; exact (V2_N _ _ _ _ _ (conj V1 V2) (conj V1 V2) (nr _ _ _ Hpm))).
+pose proof (app_V2 G r2 _ _ (tRel 0) (tRel 0) set G hid _ (cc (caN G r Hr)) _ _ (fun D w b v (k : okE (Ex b (caN G r Hr) w v)) => cc (cpi D (bnd caN Hr D w b v) (bnd_VE (HN Γ) Hr w k))) (Fs Hr) v0 (prd b)
+  Hr2 Hc F2 N0 (conj eq_refl Hpm) (okN _ _ _ _ Hp)) as A1.
+pose proof (IH r2 x2 (tRel 0) (tRel 0) Hr2 e2 (proj2 (proj1 N0)) (proj2 (proj1 N0)) (nr _ _ _ Hpm) Hpm) as X.
+set (V' := bN_VE Hr (prd b) v0 Hp) in *; pose proof (Cn_wf _ _ Hr _ _ Hp) as Hc1.
+assert (B : T (Cn Hr (prd b) v0 Hp) (Cn Hr (prd b) v0 Hp) (elt s r P hz hs (prd b)) x (inst r2 (wkE s x2 P hz hs (tRel 0))) x).
+{ pose (r5 := cons (numE (G := G) (prd b, v0)) r1); assert (Hs : sim r2 r5) by (apply sim_cons; [exact (okN _ _ _ _ (nrel_sym _ _ _ Hpm))|exact Hr1]).
+  pose proof (Vd_EQ _ _ _ _ _ _ _ _ _ _ Hs (proj1 X) (EQ_refl _ _ _ _ Hc1 (proj1 (proj2 (proj1 X))))) as X5.
+  pose proof (Vd_rel _ _ _ _ _ _ _ _ _ _ (sim_sym _ _ _ Hs) Hc1 X5 (proj1 X)) as K; rewrite (inst_wkE _ _ r5) in K; change (fun k => r5 (x2 k)) with (fun k => r1 (y k)) in K; rewrite e in K; exact K. }
+pose proof (proj1 (Pi_ok HP _ H3 _ _ V')) as Hc2.
+pose proof (out_V2 hid s (Cn Hr (prd b) v0 Hp) (fun D w b v (k : okE (Ex b (cb G _ V') w v)) => cc (c3 D (bnd cb V' D w b v) (bnd_VE HP V' w k))) s (Pi_SC _ _ _ _ _ _ _ _ _ HP H3 V') r2 _ _ _ A1) as A1'.
+pose proof (app_V2 G r2 _ _ _ _ s G hid _ (Cn Hr (prd b) v0 Hp) _ _ (fun D w b v (k : okE (Ex b (cb G _ V') w v)) => cc (c3 D (bnd cb V' D w b v) (bnd_VE HP V' w k)))
+  (pout s (Pi HP c3 V') (Fs Hr G hid (prd b) v0 (okN _ _ _ _ Hp))) x (elt s r P hz hs (prd b)) Hr2 Hc2 A1' (V2_rhid _ _ _ _ _ _ _ Hr2 Hc1 X) (T_rhid _ _ _ _ _ _ _ B) (rec_ok _ _ _ _ _ _ _ IH)) as A2.
+exact (V2_cst _ _ _ _ _ _ _ _ _ (step_Q _ _ Hr b v0 Hb Hp _ x (rec_ok _ _ _ _ _ _ _ IH)) Hr2 A2).
+Qed.
+Lemma KK_succ G (r : env G) (Hr : VE Γ r) b v0 Hb x (IH : KK Hr (prd b) v0 (prd_nrel _ _ Hb) x) : KK Hr b (vS v0) Hb (stepv Hr b v0 Hb x IH).
+Proof.
+intros r1 y n n' Hr1 e Hn Hn' Hnn Hbn; pose proof (Cn_wf _ _ Hr _ _ Hb) as Hc.
+pose proof Hnn as (m&m'&[Rm]&[Rm']&Hm); assert (Hb' : nrel (vS v0) b (tSucc m)) by exact (nrel_trans _ _ _ _ Hbn (nrel_exp _ _ _ _ _ Rm ltac:(reflexivity) (succ_nrel _ _ _ (nl _ _ _ Hm)))).
+refine (V2_red2 _ _ _ _ (Some (m, v0)) (Some (m', v0)) _ _ _ _ _ Hr1 Hc _ (rS _ _ _ _ _ _ _ _ Hn (inhabits Rm)) (rS _ _ _ _ _ _ _ _ Hn' (inhabits Rm')) (elim_step _ _ Hr _ _ Hb _ IH _ _ _ Hr1 e Hb')).
+apply sim_cons; [exact (okN _ _ _ _ Hm)|exact Hr1].
+Qed.
+Lemma Cz_Q G (r : env G) (Hr : VE Γ r) b (Hb : nrel vZ b b) : Q (pc0 (tmc eZ G r Hr)) (Cn Hr b vZ Hb).
+Proof.
+assert (Hb' : nrel vZ b tZero) by (split; [exact (proj1 Hb)|constructor; reflexivity]).
+pose proof (Cn_LR _ r (fun k => k) tZero b vZ P HP (proj1 Hr) Hr Hb (proj2 (proj1 (V2_zero _ r))) Hb') as H; rewrite upid in H.
 exact (proj1 irr _ _ _ _ _ _ (proj1 (tm_ok eZ _ _ Hr)) _ _ (proj1 Hr) H).
 Qed.
-Lemma HP' : LRf (Γ ,, tNat @ set) s P' cb. Proof. intros G r Hr; exact (proj1 (proj2 (ty_ok eP _ _ Hr))). Qed.
-Theorem elim_all v : KK v.
+Lemma KK_zero G (r : env G) (Hr : VE Γ r) b Hb : KK Hr b vZ Hb (cst (Cz_Q _ _ Hr b Hb) (pv0 (tmc eZ G r Hr))).
 Proof.
-induction v as [|v0 IH|]; intros G r1 x n n' b Hr1 Hr Hn Hn' Hnn Hb; pose proof (Cn_wf _ _ _ _ Hr (nl _ _ _ Hb)) as Hc.
-- refine (V2_red2 _ _ _ _ None None _ _ _ _ _ Hr1 Hc Hr1 (rZ _ _ _ _ _ _ Hn) (rZ _ _ _ _ _ _ Hn') _).
-  pose proof (tm_ok eZ _ _ Hr) as [Z1 Z2]; refine (V2_cst _ _ _ _ _ _ _ _ _ Hr1 _ (V2_wk _ _ x _ _ _ _ _ Hr1 (LR_wf _ _ _ _ _ _ Z1) Z2)).
-  apply (Cz_Q _ _ _ Hr); split; [exact (proj1 Hb)|constructor; reflexivity].
-- pose proof Hnn as (m&m'&[Rm]&[Rm']&Hm); assert (Hb' : nrel (vS v0) b (tSucc m)) by exact (nrel_trans _ _ _ _ Hb (nrel_exp _ _ _ _ _ Rm ltac:(reflexivity) (succ_nrel _ _ _ (nl _ _ _ Hm)))).
-  refine (V2_red2 _ _ _ _ (Some (m, v0)) (Some (m', v0)) _ _ _ _ _ Hr1 Hc _ (rS _ _ _ _ _ _ _ _ Hn (inhabits Rm)) (rS _ _ _ _ _ _ _ _ Hn' (inhabits Rm')) (elim_step _ IH _ _ _ _ _ Hr1 Hr Hb')).
-  apply sim_cons; [exact (okN _ _ _ _ Hm)|exact Hr1].
-- destruct (wkE_CVS _ _ _ _ Hr1 Hr Hn) as [C1 _], (wkE_CVS _ _ _ _ Hr1 Hr Hn') as [_ C2].
-  assert (Hb' : nrel vN b (inst r1 n')) by exact (nrel_trans _ _ _ _ Hb Hnn).
-  pose proof (neutral _ _ _ Hc (nl _ _ _ Hb)) as Hd0.
-  assert (E : Pred.N0r (inst r1 (wkE s x P hz hs n)) (inst r1 (wkE s x P' hz' hs' n'))).
-  { refine (Pred.N0_elim _ _ _ _ _ _ _ _ _ Hnn _); exact (eq_ind_r (fun z => cv z _) (eq_ind_r (fun z => cv _ z) (elt_cv _ _ _ _ _ Hr (proj1 Hr) Hnn) (inst_wkE _ _ _ _ _ _ _ _)) (inst_wkE _ _ _ _ _ _ _ _)). }
-  split; [split; [|exact (STB_stk _ _ _ _ _ _ _ _ _ Hr1 Hc Hn C1)]|split; [split; [|exact (STB_stk _ _ _ _ _ _ _ _ _ Hr1 Hc Hn' C2)]|exact (neutral _ _ _ Hc E)]].
-  + apply reflect; [exact Hr1|]; refine (neStk _ _ _ _ _ _ _ _ _ _ _ _ Hn (Cn_LR _ _ _ _ _ _ _ HP Hr1 Hr Hn Hb) C1 (EQ_refl _ _ _ _ Hc _)).
-    exact (neutral _ _ _ Hc (Pred.N0_trans _ _ _ E (Pred.N0_sym _ _ E))).
-  + apply reflect; [exact Hr1|]; refine (neStk _ _ _ _ _ _ _ _ _ _ _ _ Hn' (Cn_LR _ _ _ _ _ _ _ HP' Hr1 Hr Hn' Hb') C2 (EQ_refl _ _ _ _ Hc _)).
-    exact (neutral _ _ _ Hc (Pred.N0_trans _ _ _ (Pred.N0_sym _ _ E) E)).
+intros r1 y n n' Hr1 e Hn Hn' _ _; pose proof (Cn_wf _ _ Hr _ _ Hb) as Hc.
+refine (V2_red2 _ _ _ _ None None _ _ _ _ _ Hr1 Hc Hr1 (rZ _ _ _ _ _ _ Hn) (rZ _ _ _ _ _ _ Hn') _).
+pose proof (tm_ok eZ _ _ Hr) as [Z1 Z2]; refine (V2_cst _ _ _ _ _ _ _ _ _ (Cz_Q _ _ Hr b Hb) Hr1 _); apply V2_wk; [exact Hr1|exact (LR_wf _ _ _ _ _ _ Z1)|rewrite e; exact Z2].
+Qed.
+Lemma KK_neu G (r : env G) (Hr : VE Γ r) b Hb : KK Hr b vN Hb (dv0 (Cn Hr b vN Hb)).
+Proof.
+intros r1 y n n' Hr1 e Hn Hn' Hnn Hbn; subst r; pose proof (Cn_wf _ _ Hr _ _ Hb) as Hc.
+destruct (wkE_CVS _ _ _ _ Hr1 Hr Hn) as [C1 _], (wkE_CVS _ _ _ _ Hr1 Hr Hn') as [_ C2].
+assert (Hb' : nrel vN b (inst r1 n')) by exact (nrel_trans _ _ _ _ Hbn Hnn).
+assert (E : Pred.N0r (inst r1 (wkE s y P hz hs n)) (inst r1 (wkE s y P' hz' hs' n'))).
+{ refine (Pred.N0_elim _ _ _ _ _ _ _ _ _ Hnn _); exact (eq_ind_r (fun z => cv z _) (eq_ind_r (fun z => cv _ z) (elt_cv _ _ _ _ _ Hr (proj1 Hr) Hnn) (inst_wkE _ _ _ _ _ _ _ _)) (inst_wkE _ _ _ _ _ _ _ _)). }
+split; [split; [|exact (STB_stk _ _ _ _ _ _ _ _ _ Hr1 Hc Hn C1)]|split; [split; [|exact (STB_stk _ _ _ _ _ _ _ _ _ Hr1 Hc Hn' C2)]|exact (neutral _ _ _ Hc E)]].
+- apply reflect; [exact Hr1|]; refine (neStk _ _ _ _ _ _ _ _ _ _ _ _ Hn (Cn_LR _ _ _ _ _ _ _ HP Hr1 Hr Hb Hn Hbn) C1 (EQ_refl _ _ _ _ Hc _)).
+  exact (neutral _ _ _ Hc (Pred.N0_trans _ _ _ E (Pred.N0_sym _ _ E))).
+- apply reflect; [exact Hr1|]; refine (neStk _ _ _ _ _ _ _ _ _ _ _ _ Hn' (Cn_LR _ _ _ _ _ _ _ HP' Hr1 Hr Hb Hn' Hb') C2 (EQ_refl _ _ _ _ Hc _)).
+  exact (neutral _ _ _ Hc (Pred.N0_trans _ _ _ (Pred.N0_sym _ _ E) E)).
 Qed.
 
+(* the value, by recursion on the numeral *)
+Fixpoint natS {G} {r : env G} (Hr : VE Γ r) (v : num) {struct v} : forall b (Hb : nrel v b b), { x | KK Hr b v Hb x } :=
+match v return forall b (Hb : nrel v b b), { x | KK Hr b v Hb x } with
+| vZ => fun b Hb => exist _ _ (KK_zero _ _ Hr b Hb)
+| vN => fun b Hb => exist _ _ (KK_neu _ _ Hr b Hb)
+| vS v0 => fun b Hb => let p := natS Hr v0 (prd b) (prd_nrel _ _ Hb) in exist _ _ (KK_succ _ _ Hr b v0 Hb (proj1_sig p) (proj2_sig p))
+end.
+Definition natv {G} {r : env G} (Hr : VE Γ r) b v Hb := proj1_sig (natS Hr v b Hb).
+Theorem elim_all G (r : env G) (Hr : VE Γ r) b v Hb : KK Hr b v Hb (natv Hr b v Hb).
+Proof. exact (proj2_sig (natS Hr v b Hb)). Qed.
+
 (** ** The rules *)
-Definition nv {n n'} (e : ETm Γ set n n' tNat) G (r : env G) : num := cst (pc0 (tmc e G r)) (cN U_leaf G) (pv0 (tmc e G r)).
-Lemma nv_V2 n n' (e : ETm Γ set n n' tNat) G (r : env G) : VE Γ r -> V2 r n n' (cN U_leaf G) (nv e G r).
-Proof.
-intros Hr; destruct (tm_ok e _ _ Hr) as [H1 H2].
-exact (V2_cst _ _ _ _ _ _ _ _ _ (proj1 Hr) (proj1 irr _ _ _ _ _ _ H1 _ _ (proj1 Hr) (HN Γ _ _ Hr)) H2).
-Qed.
+Lemma nv_Q n n' (e : ETm Γ set n n' tNat) G (r : env G) (Hr : VE Γ r) : Q (pc0 (tmc e G r Hr)) (cN U_leaf G).
+Proof. exact (proj1 irr _ _ _ _ _ _ (proj1 (tm_ok e _ _ Hr)) _ _ (proj1 Hr) (HN Γ _ _ Hr)). Qed.
+Definition nv {n n'} (e : ETm Γ set n n' tNat) G (r : env G) (Hr : VE Γ r) : num := cst (nv_Q _ _ e G r Hr) (pv0 (tmc e G r Hr)).
+Lemma nv_V2 n n' (e : ETm Γ set n n' tNat) G (r : env G) (Hr : VE Γ r) : V2 r n n' (cN U_leaf G) (nv e G r Hr).
+Proof. exact (V2_cst _ _ _ _ _ _ _ _ _ (nv_Q _ _ e G r Hr) (proj1 Hr) (proj2 (tm_ok e _ _ Hr))). Qed.
+Lemma nv_ok n n' (e : ETm Γ set n n' tNat) G (r : env G) (Hr : VE Γ r) : nrel (nv e G r Hr) (inst r n) (inst r n).
+Proof. exact (proj2 (proj1 (proj2 (proj1 (nv_V2 _ _ e _ _ Hr))))). Qed.
 Definition elim_tm n n' (e : ETm Γ set n n' tNat) : ETm Γ s (tNatElim s P hz hs n) (tNatElim s P' hz' hs' n') P[n..].
 Proof.
-refine {| tmc := fun G r => mkPt (Cn r (inst r n) (nv e G r)) (natv r (nv e G r) (inst r n)) |}.
+refine {| tmc := fun G r Hr => mkPt (Cn Hr (inst r n) (nv e G r Hr) (nv_ok _ _ e G r Hr)) (natv Hr (inst r n) (nv e G r Hr) (nv_ok _ _ e G r Hr)) |}.
 intros G r Hr; destruct (nv_V2 _ _ e _ _ Hr) as (H1&H2&H3'); destruct H3' as [_ H4]; split.
-- pose proof (Cn_LR _ r (fun k => k) n (inst r n) _ P HP (proj1 Hr) Hr (proj2 H1) (nl _ _ _ H4)) as H; rewrite upid in H; exact H.
-- pose proof (elim_all (nv e G r) G r (fun k => k) n n' (inst r n) (proj1 Hr) Hr (proj2 H1) (proj2 H2) H4 (nl _ _ _ H4)) as H; rewrite !wkE_id in H; exact H.
+- pose proof (Cn_LR _ r (fun k => k) n (inst r n) _ P HP (proj1 Hr) Hr (nv_ok _ _ e _ _ Hr) (proj2 H1) (nl _ _ _ H4)) as H; rewrite upid in H; exact H.
+- pose proof (elim_all G r Hr _ _ (nv_ok _ _ e _ _ Hr) r (fun k => k) n n' (proj1 Hr) eq_refl (proj2 H1) (proj2 H2) H4 (nl _ _ _ H4)) as H; rewrite !wkE_id in H; exact H.
 Defined.
 Definition elim_zero : ETm Γ s (tNatElim s P hz hs tZero) hz P[tZero..].
 Proof.
@@ -272,11 +305,11 @@ exact (V2_red _ _ _ _ _ _ _ (proj1 Hr) (LR_wf _ _ _ _ _ _ H1) (rZ _ _ _ _ _ _ (p
 Defined.
 Definition elim_succ n n' (e : ETm Γ set n n' tNat) : ETm Γ s (tNatElim s P hz hs (tSucc n)) (tApp (tApp hs n set) (tNatElim s P hz hs n) s) P[(tSucc n)..].
 Proof.
-refine {| tmc := fun G r => mkPt (Cn r (inst r (tSucc n)) (vS (nv e G r))) (natv r (vS (nv e G r)) (inst r (tSucc n))) |}.
-intros G r Hr; pose proof (nv_V2 _ _ e _ _ Hr) as N; pose proof (proj1 (V2_succ _ _ _ _ _ N)) as NS; destruct N as (H1&_&_); set (v0 := nv e G r) in *.
-pose proof (proj2 (proj1 (proj2 NS))) as Hb; pose proof (Cn_wf _ _ _ _ Hr Hb) as Hc; split.
-- pose proof (Cn_LR _ r (fun k => k) (tSucc n) _ _ P HP (proj1 Hr) Hr (proj2 NS) Hb) as H; rewrite upid in H; exact H.
-- pose proof (proj1 (elim_step v0 (elim_all v0) G r (fun k => k) (inst r (tSucc n)) (inst r n) (proj1 Hr) Hr Hb)) as H.
+refine {| tmc := fun G r Hr => mkPt (Cn Hr (inst r (tSucc n)) (vS (nv e G r Hr)) (succ_nrel _ _ _ (nv_ok _ _ e _ _ Hr))) (natv Hr (inst r (tSucc n)) (vS (nv e G r Hr)) (succ_nrel _ _ _ (nv_ok _ _ e _ _ Hr))) |}.
+intros G r Hr; pose proof (nv_V2 _ _ e _ _ Hr) as N; pose proof (proj1 (V2_succ _ _ _ _ _ N)) as NS; destruct N as (H1&_&_).
+set (Hb := succ_nrel _ _ _ (nv_ok _ _ e _ _ Hr)); set (v0 := nv e G r Hr) in *; pose proof (Cn_wf _ _ Hr _ _ Hb) as Hc; split.
+- pose proof (Cn_LR _ r (fun k => k) (tSucc n) _ _ P HP (proj1 Hr) Hr Hb (proj2 NS) Hb) as H; rewrite upid in H; exact H.
+- pose proof (proj1 (elim_step G r Hr (inst r (tSucc n)) v0 Hb _ (proj2_sig (natS Hr v0 _ (prd_nrel _ _ Hb))) r (fun k => k) (inst r n) (proj1 Hr) eq_refl Hb)) as H.
   assert (R : red r (wkE s (fun k => k) P hz hs (tSucc n)) (Some (inst r n, v0)) (stp s (ren_term (upRen_term_term (fun k => k)) P) (ren_term (fun k => k) hz) (ren_term (fun k => k) hs)))
     by (constructor; [exact (proj2 NS)|constructor; reflexivity]).
   pose proof (Vd_red _ _ _ _ _ _ _ _ (proj1 Hr) Hc R H) as L; pose proof (Vd_subst _ _ _ _ _ _ _ _ _ _ (proj1 Hr) (I : wf (cN U_leaf G)) Hc H1 H) as M.

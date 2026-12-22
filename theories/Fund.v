@@ -7,12 +7,12 @@ Import Pred (cv, cv_sym, cv_trans).
 (** * Types *)
 Definition ty_pi {Γ sA sB A C B D} (eA : ETy Γ sA A C) (eB : ETy (Γ ,, A @ sA) sB B D) : ETy Γ sB (tProd A sA B) (tProd C sA D).
 Proof.
-refine {| tyc := fun G r => mkCd (pc sB (Pi sA (tyc eA) (tyc eB) r)) |}; intros G r Hr.
-exact (Pi_cong _ _ _ _ _ _ _ _ _ (fun G r H => proj1 (ty_ok eA G r H)) (fun G r H => proj1 (proj2 (ty_ok eA G r H))) (fun G r H => proj1 (ty_ok eB G r H)) (fun G r H => proj1 (proj2 (ty_ok eB G r H)))
+refine {| tyc := fun G r Hr => mkCd (pc sB (Pi (fun G r H => proj1 (ty_ok eA G r H)) (tyc eB) Hr)) |}; intros G r Hr.
+exact (Pi_cong (fun G r H => proj1 (ty_ok eA G r H)) (fun G r H => proj1 (proj2 (ty_ok eA G r H))) (fun G r H => proj1 (ty_ok eB G r H)) (fun G r H => proj1 (proj2 (ty_ok eB G r H)))
   (fun G r H => proj2 (proj2 (ty_ok eA G r H))) (fun G r H => proj2 (proj2 (ty_ok eB G r H))) _ _ Hr).
 Defined.
 Definition ty_sort Γ s : ETy Γ set (tSort s) (tSort s).
-Proof. refine {| tyc := fun G r => mkCd (ucd s G) |}; intros G r Hr; split; [apply ucd_LR|split; [apply ucd_LR|apply Pred.cv_dnf; constructor]]. Defined.
+Proof. refine {| tyc := fun G r _ => mkCd (ucd s G) |}; intros G r Hr; split; [apply ucd_LR|split; [apply ucd_LR|apply Pred.cv_dnf; constructor]]. Defined.
 Definition ty_nat Γ : ETy Γ set tNat tNat.
 Proof. refine {| tyc := caN |}; intros G r Hr; split; [exact (HN _ _ _ Hr)|split; [exact (HN _ _ _ Hr)|apply Pred.cv_dnf; constructor]]. Defined.
 Definition ty_sym {Γ s A B} (e : ETy Γ s A B) : ETy Γ s B A.
@@ -26,7 +26,7 @@ Defined.
 (** * Terms *)
 Definition tm_var Γ n A s (H : in_ctx Γ n A s) : ETm Γ s (tRel n) (tRel n) A.
 Proof.
-refine {| tmc := fun G r => mkPt (ec (r n)) (ev (r n)) |}; intros G r Hr; split; [exact (VE_var _ _ _ _ H _ _ Hr)|].
+refine {| tmc := fun G r _ => mkPt (ec (r n)) (ev (r n)) |}; intros G r Hr; split; [exact (VE_var _ _ _ _ H _ _ Hr)|].
 destruct (VAL_var _ r n (proj1 Hr)) as [H1 H2]; split; [exact (conj H1 H2)|split; [exact (conj H1 H2)|exact (proj1 H2)]].
 Defined.
 Definition tm_conv {Γ s t u A B} (e : ETm Γ s t u A) (eA : ETy Γ s A B) : ETm Γ s t u B.
@@ -49,76 +49,82 @@ Context {Γ : context} {sA s : sort} {A A' : term} (eA : ETy Γ sA A A').
 Notation HA := (fun G r H => proj1 (ty_ok eA G r H)).
 Definition tm_lam {t u B} A1 A2 (e : ETm (Γ ,, A @ sA) s t u B) : ETm Γ s (tLambda A1 sA t) (tLambda A2 sA u) (tProd A sA B).
 Proof.
-refine {| tmc := fun G r => mkPt (pc s (Pi sA (tyc eA) (fun G r => mkCd (pc0 (tmc e G r))) r)) (pin s (lamv (tyc eA) (tmc e) r)) |}; intros G r Hr.
-assert (HB : LRf (Γ ,, A @ sA) s B (fun G r => mkCd (pc0 (tmc e G r)))) by (intros X x Hx; exact (proj1 (tm_ok e _ _ Hx))).
-destruct (Pi_ok _ _ _ _ _ _ _ HA HB _ _ Hr) as [Hc HL]; split; [exact HL|].
-exact (in_V2 hid sA _ _ s Hc (Pi_SC _ _ _ _ _ _ _ _ _ HA HB Hr) _ _ _ _ (lam_V2 _ _ _ _ _ _ _ HA HB _ _ A1 A2 _ _ (fun X x Hx => proj2 (tm_ok e X x Hx)) Hr)).
+refine {| tmc := fun G r Hr => mkPt (pc s (Pi HA (fun G r H => mkCd (pc0 (tmc e G r H))) Hr)) (pin s (lamv HA (tmc e) Hr)) |}; intros G r Hr.
+assert (HB : LRf (Γ ,, A @ sA) s B (fun G r H => mkCd (pc0 (tmc e G r H)))) by (intros X x Hx; exact (proj1 (tm_ok e _ _ Hx))).
+destruct (Pi_ok HA _ HB _ _ Hr) as [Hc HL]; split; [exact HL|].
+exact (in_V2 hid sA _ _ s Hc (Pi_SC _ _ _ _ _ _ _ _ _ HA HB Hr) _ _ _ _ (lam_V2 HA _ HB _ _ A1 A2 _ _ Hr (fun X x Hx => proj2 (tm_ok e X x Hx)))).
 Defined.
+(* the value of an argument, and its validity *)
+Definition av {a b} (ea : ETm Γ sA a b A) {G} {r : env G} (Hr : VE Γ r) := arg HA Hr (proj1 (tm_ok ea G r Hr)) (pv0 (tmc ea G r Hr)).
+Lemma av_V2 a b (ea : ETm Γ sA a b A) G (r : env G) (Hr : VE Γ r) : V2 r a b (rc hid (cc (tyc eA G r Hr))) (av ea Hr).
+Proof. exact (arg_V2 HA Hr _ _ _ _ _ (proj1 (tm_ok ea G r Hr)) (proj2 (tm_ok ea G r Hr))). Qed.
+Lemma av_ok {a b} (ea : ETm Γ sA a b A) {G} {r : env G} (Hr : VE Γ r) : okE (Ex (inst r a) (tyc eA G r Hr) hid (av ea Hr)).
+Proof. exact (arg_ok HA Hr _ _ (proj1 (av_V2 _ _ ea _ _ Hr))). Qed.
 Definition tm_beta {t B a} A1 (e : ETm (Γ ,, A @ sA) s t t B) (ea : ETm Γ sA a a A) : ETm Γ s (tApp (tLambda A1 sA t) a sA) t[a..] B[a..].
 Proof.
-refine {| tmc := fun G r => tmc e G (bnd (tyc eA) r G hid (inst r a) (arg (tyc eA) r (pc0 (tmc ea G r)) (pv0 (tmc ea G r)))) |}; intros G r Hr.
-assert (HB : LRf (Γ ,, A @ sA) s B (fun G r => mkCd (pc0 (tmc e G r)))) by (intros X x Hx; exact (proj1 (tm_ok e _ _ Hx))).
-destruct (tm_ok ea _ _ Hr) as [K1 K2]; pose proof (arg_V2 _ _ _ _ HA _ Hr _ _ _ _ _ K1 K2) as V; pose proof (proj1 V) as V1.
-pose proof (Q_rst _ _ _ _ _ _ hid (LR_wf _ _ _ _ _ _ (HA _ _ Hr))) as Ha.
-pose proof (bnd_VE _ _ _ _ HA _ _ _ hid (inst r a) _ Hr (conj Ha (proj1 (proj2 V1)))) as Hb; destruct (tm_ok e _ _ Hb) as [L1 L2].
-split; [exact (inst_LR _ _ _ _ _ _ _ HA HB _ Hr _ _ V1)|]; pose proof (LR_wf _ _ _ _ _ _ L1) as Hc.
+refine {| tmc := fun G r Hr => tmc e G (bnd (tyc eA) Hr G hid (inst r a) (av ea Hr)) (bnd_VE HA Hr hid (av_ok ea Hr)) |}; intros G r Hr.
+assert (HB : LRf (Γ ,, A @ sA) s B (fun G r H => mkCd (pc0 (tmc e G r H)))) by (intros X x Hx; exact (proj1 (tm_ok e _ _ Hx))).
+pose proof (proj1 (av_V2 _ _ ea _ _ Hr)) as V1; pose proof (Q_rst _ _ _ _ _ _ hid (LR_wf _ _ _ _ _ _ (HA _ _ Hr))) as Ha.
+destruct (tm_ok e _ _ (bnd_VE HA Hr hid (av_ok ea Hr))) as [L1 L2].
+split; [exact (inst_LR HA HB Hr _ _ V1 (av_ok ea Hr))|]; pose proof (LR_wf _ _ _ _ _ _ L1) as Hc.
 refine (V2_red _ _ _ _ _ _ _ (proj1 Hr) Hc (rBeta _ _ _ _ _) (Vd_subst _ _ _ _ _ _ _ _ _ _ (proj1 Hr) Ha Hc V1 _)).
 refine (Vd_EQ _ _ _ _ _ _ _ _ _ _ _ (proj1 L2) (EQ_refl _ _ _ _ Hc (proj1 (proj2 (proj1 L2))))).
-apply sim_cons; [exact (conj Ha (proj1 (proj2 V1)))|intros n; exact (rstE_id _ _ (proj1 Hr n))].
+apply sim_cons; [exact (av_ok ea Hr)|intros n; exact (rstE_id _ _ (proj1 Hr n))].
 Defined.
 Context {B B' : term} (eB : ETy (Γ ,, A @ sA) s B B').
 Notation HB := (fun G r H => proj1 (ty_ok eB G r H)).
+Definition fv {f g} (ef : ETm Γ s f g (tProd A sA B)) {G} {r : env G} (Hr : VE Γ r) := fnv HA HB Hr (proj1 (tm_ok ef G r Hr)) (pv0 (tmc ef G r Hr)).
 Definition tm_app {f g a b} (ef : ETm Γ s f g (tProd A sA B)) (ea : ETm Γ sA a b A) : ETm Γ s (tApp f a sA) (tApp g b sA) B[a..].
 Proof.
-refine {| tmc := fun G r => let v := arg (tyc eA) r (pc0 (tmc ea G r)) (pv0 (tmc ea G r)) in
-  @mkPt G _ (cc (tyc eB G (bnd (tyc eA) r G hid (inst r a) v))) (fnv sA s (tyc eA) (tyc eB) r (pc0 (tmc ef G r)) (pv0 (tmc ef G r)) G hid (inst r a) v) |}; intros G r Hr.
-destruct (tm_ok ef _ _ Hr) as [F1 F2]; destruct (tm_ok ea _ _ Hr) as [K1 K2].
-pose proof (arg_V2 _ _ _ _ HA _ Hr _ _ _ _ _ K1 K2) as V; pose proof (fn_V2 _ _ _ _ _ _ _ HA HB _ Hr _ _ _ _ _ F1 F2) as F.
-split; [exact (inst_LR _ _ _ _ _ _ _ HA HB _ Hr _ _ (proj1 V))|].
-exact (app_V2 _ _ _ _ _ _ _ _ hid _ (cc (tyc eA G r)) _ (fun D w b v => cc (tyc eB D (bnd (tyc eA) r D w b v))) _ _ _ (proj1 Hr) (proj1 (Pi_ok _ _ _ _ _ _ _ HA HB _ _ Hr)) F V (proj1 (proj2 (proj1 V)))).
+refine {| tmc := fun G r Hr => @mkPt G _ (cc (tyc eB G (bnd (tyc eA) Hr G hid (inst r a) (av ea Hr)) (bnd_VE HA Hr hid (av_ok ea Hr)))) (fv ef Hr G hid (inst r a) (av ea Hr) (av_ok ea Hr)) |}; intros G r Hr.
+pose proof (av_V2 _ _ ea _ _ Hr) as V; pose proof (fn_V2 HA HB Hr _ _ _ _ _ (proj1 (tm_ok ef _ _ Hr)) (proj2 (tm_ok ef _ _ Hr))) as F.
+split; [exact (inst_LR HA HB Hr _ _ (proj1 V) (av_ok ea Hr))|].
+exact (app_V2 _ _ _ _ _ _ _ _ hid _ (cc (tyc eA G r Hr)) _ _ (fun D w b v (k : okE (Ex b (tyc eA G r Hr) w v)) => cc (tyc eB D (bnd (tyc eA) Hr D w b v) (bnd_VE HA Hr w k))) _ _ _
+  (proj1 Hr) (proj1 (Pi_ok HA _ HB _ _ Hr)) F V (proj1 (proj2 (proj1 V))) (av_ok ea Hr)).
 Defined.
 Definition tm_eta {f} A1 (ef : ETm Γ s f f (tProd A sA B)) : ETm Γ s (tLambda A1 sA (tApp (shf f) (tRel 0) sA)) f (tProd A sA B).
 Proof.
-refine {| tmc := fun G r => mkPt (pc s (Pi sA (tyc eA) (tyc eB) r)) (pin s (fnv sA s (tyc eA) (tyc eB) r (pc0 (tmc ef G r)) (pv0 (tmc ef G r)))) |}; intros G r Hr.
-destruct (tm_ok ef _ _ Hr) as [F1 F2]; pose proof (fn_V2 _ _ _ _ _ _ _ HA HB _ Hr _ _ _ _ _ F1 F2) as F.
-destruct (Pi_ok _ _ _ _ _ _ _ HA HB _ _ Hr) as [Hc HL]; split; [exact HL|].
-exact (in_V2 hid sA _ _ s Hc (Pi_SC _ _ _ _ _ _ _ _ _ HA HB Hr) _ _ _ _ (eta_V2 _ _ _ _ _ _ _ _ _ _ _ _ (proj1 Hr) Hc (proj1 F))).
+refine {| tmc := fun G r Hr => mkPt (pc s (Pi HA (tyc eB) Hr)) (pin s (fv ef Hr)) |}; intros G r Hr.
+pose proof (fn_V2 HA HB Hr _ _ _ _ _ (proj1 (tm_ok ef _ _ Hr)) (proj2 (tm_ok ef _ _ Hr))) as F.
+destruct (Pi_ok HA _ HB _ _ Hr) as [Hc HL]; split; [exact HL|].
+exact (in_V2 hid sA _ _ s Hc (Pi_SC _ _ _ _ _ _ _ _ _ HA HB Hr) _ _ _ _ (eta_V2 _ _ _ _ _ _ _ _ _ _ _ _ _ (proj1 Hr) Hc (proj1 F))).
 Defined.
 End Products.
 
 (* universes *)
-Definition tm_code {Γ A B} s (x : forall G, env G -> uV s G) : (forall G (r : env G), VE Γ r -> LR s G r A _ (El (Uc (sm s (x G r)))) /\ LR s G r B _ (El (Uc (sm s (x G r)))) /\ cv (inst r A) (inst r B)) ->
+Definition tm_code {Γ A B} s (x : forall G (r : env G), VE Γ r -> uV s G) : (forall G (r : env G) (H : VE Γ r), LR s G r A _ (El (Uc (sm s (x G r H)))) /\ LR s G r B _ (El (Uc (sm s (x G r H)))) /\ cv (inst r A) (inst r B)) ->
   ETm Γ set A B (tSort s).
 Proof.
-intros H; refine {| tmc := fun G r => @mkPt G _ (ucd s G) (x G r) |}; intros G r Hr; split; [apply ucd_LR|].
+intros H; refine {| tmc := fun G r H => @mkPt G _ (ucd s G) (x G r H) |}; intros G r Hr; split; [apply ucd_LR|].
 destruct (H _ _ Hr) as (H1&H2&H3); exact (u_V2 _ _ _ _ _ _ (proj1 Hr) H1 H2 H3).
 Defined.
 Definition tm_prop Γ : ETm Γ set (tSort prop) (tSort prop) (tSort set).
-Proof. refine (tm_code set (fun G r => mkU (cT no_leaf G prop)) _); intros G r Hr; exact (ty_ok (ty_sort Γ prop) _ _ Hr). Defined.
+Proof. refine (tm_code set (fun G r _ => mkU (cT no_leaf G prop)) _); intros G r Hr; exact (ty_ok (ty_sort Γ prop) _ _ Hr). Defined.
 Definition tm_nat Γ : ETm Γ set tNat tNat (tSort set).
-Proof. refine (tm_code set (fun G r => mkU (cN no_leaf G)) _); intros G r Hr; exact (ty_ok (ty_nat Γ) _ _ Hr). Defined.
+Proof. refine (tm_code set (fun G r _ => mkU (cN no_leaf G)) _); intros G r Hr; exact (ty_ok (ty_nat Γ) _ _ Hr). Defined.
 Definition tm_empty Γ s : ETm Γ set (tEmpty s) (tEmpty s) (tSort s).
 Proof.
-refine (tm_code s (fun G r => match s return uV s G with set => mkU (cS no_leaf G (@N0 G)) | prop => @N0 G end) _).
+refine (tm_code s (fun G r _ => match s return uV s G with set => mkU (cS no_leaf G (@N0 G)) | prop => @N0 G end) _).
 intros G r Hr; pose proof (ty_ok (ty_empty Γ s) _ _ Hr) as H; destruct s; exact H.
 Defined.
 Definition tm_prod_set {Γ sA A C B D} (eA : ETm Γ set A C (tSort sA)) (eB : ETm (Γ ,, A @ sA) set B D (tSort set)) : ETm Γ set (tProd A sA B) (tProd C sA D) (tSort set).
 Proof.
-refine (tm_code set (fun G r => mkU (cP no_leaf G G hid sA _ (Uc (sm sA (smf eA G r))) _ (fun X w b v => Uc (sm set (smf eB X (bnd (tyc (univ_ty eA)) r X w b v)))))) _).
+refine (tm_code set (fun G r Hr => mkU (cP no_leaf G G hid sA _ (Uc (sm sA (smf eA G r Hr))) _ _ (fun X w b v (k : okE (Ex b (tyc (univ_ty eA) G r Hr) w v)) =>
+  Uc (sm set (smf eB X (bnd (tyc (univ_ty eA)) Hr X w b v) (bnd_VE (fun G r H => proj1 (ty_ok (univ_ty eA) G r H)) Hr w k)))))) _).
 intros G r Hr; exact (ty_ok (ty_pi (univ_ty eA) (univ_ty eB)) _ _ Hr).
 Defined.
 (* impredicativity: the domain is any type, as the code is only the relation of the product *)
 Definition tm_prod_prop {Γ sA A C B D} (eA : ETy Γ sA A C) (eB : ETm (Γ ,, A @ sA) set B D (tSort prop)) : ETm Γ set (tProd A sA B) (tProd C sA D) (tSort prop).
 Proof.
-refine (tm_code prop (fun G r => sqr (Pi sA (tyc eA) (tyc (univ_ty eB)) r)) _).
+refine (tm_code prop (fun G r Hr => sqr (Pi (fun G r H => proj1 (ty_ok eA G r H)) (tyc (univ_ty eB)) Hr)) _).
 intros G r Hr; exact (ty_ok (ty_pi eA (univ_ty eB)) _ _ Hr).
 Defined.
 
 (* numerals *)
 Definition tm_zero Γ : ETm Γ set tZero tZero tNat.
-Proof. refine {| tmc := fun G r => mkPt (cN U_leaf G) vZ |}; intros G r Hr; split; [exact (HN _ _ _ Hr)|apply V2_zero]. Defined.
+Proof. refine {| tmc := fun G r _ => mkPt (cN U_leaf G) vZ |}; intros G r Hr; split; [exact (HN _ _ _ Hr)|apply V2_zero]. Defined.
 Definition tm_succ {Γ n n'} (e : ETm Γ set n n' tNat) : ETm Γ set (tSucc n) (tSucc n') tNat.
-Proof. refine {| tmc := fun G r => mkPt (cN U_leaf G) (vS (nv e G r)) |}; intros G r Hr; split; [exact (HN _ _ _ Hr)|apply V2_succ; exact (nv_V2 _ _ e _ _ Hr)]. Defined.
+Proof. refine {| tmc := fun G r Hr => mkPt (cN U_leaf G) (vS (nv e G r Hr)) |}; intros G r Hr; split; [exact (HN _ _ _ Hr)|apply V2_succ; exact (nv_V2 _ _ e _ _ Hr)]. Defined.
 
 (** * Contexts: the identity is a valid environment *)
 Definition IdE Γ := { G : context & { r : env G | VE Γ r /\ forall n, et (r n) = tRel n } }.
@@ -129,7 +135,7 @@ assert (H : wf (cS U_leaf ε (@N0 ε))) by (split; [apply N0_cand|split; [apply 
 Defined.
 Definition id_cons {Γ A s} (H : IdE Γ) (e : ETy Γ s A A) : IdE (Γ ,, A @ s).
 Proof.
-destruct H as (G&r&Hr&Hn); set (u := of_wk (Pred.nxt G)); eexists; exists (bnd (tyc e) r _ u (tRel 0) (dv0 (rc u (cc (tyc e G r))))).
+destruct H as (G&r&Hr&Hn); set (u := of_wk (Pred.nxt G)); eexists; exists (bnd (tyc e) Hr _ u (tRel 0) (dv0 (rc u (cc (tyc e G r Hr))))).
 pose proof (proj1 (ty_ok e _ _ Hr)) as HA; pose proof (Q_rst _ _ _ _ _ _ u (LR_wf _ _ _ _ _ _ HA)) as Ha; split.
 - exact (VE_ext _ _ _ _ _ _ u _ _ _ _ Hr HA (conj Ha (neutral _ _ _ Ha (Pred.N0_var 0)))).
 - intros [|n]; [reflexivity|]; change (Rh u (et (r n)) = tRel (S n)); rewrite Hn; exact (Rh_nxt G _).

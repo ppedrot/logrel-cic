@@ -35,11 +35,18 @@ generated `allfv` lemmas for binders of two variables.
 - `theories/Codes.v`: groundwork for `PROP : U`, used by `LR.v`. Dependent
   codes for semantic types (small induction-recursion, encoded by indexing codes
   by their values), casts, and the relation between the values of two codes.
+  - The codomain of a product and its elements take a proof that their argument is
+    valid. Validity is defined after codes, so a product stores an arbitrary
+    predicate `K` instead, and equivalence of codes (`Ks`) forces it to be validity.
+  - Casts take a proof that the two codes are equivalent.
   - `laws`: equivalence, symmetry, transitivity and coherence of casts.
   - `esc_neu`, `E_exp`: escape, neutrals, closure under weak-head expansion.
   - `El_iff`: decoding small codes into large ones preserves the relations.
   - `PROP_U`, `PiUX_ok`, `PiNT_ok`: `PROP : U`, and products whose codomain has
     no fixed kind.
+- `theories/AccRec.v`: prototype for an accessibility predicate in `PROP`, not used
+  elsewhere, and with a stand-in for its constructor. `accV`: recursion on an
+  accessibility proof, with values in any type; `accV_ok`: this value is valid.
 - `theories/LR.v`: the logical relation over dependent codes. `LR so G r A V c`
   is a graph in `Prop`: the type `A` of sort `so` has code `c`. At sort `prop` a
   product is collapsed to a code without values.
@@ -62,11 +69,14 @@ generated `allfv` lemmas for binders of two variables.
 - `theories/Valid.v`: valid terms (`Vd`), pairs of convertible valid terms
   (`V2`), casts between codes, closure under anti-reduction.
 - `theories/Sem.v`, `theories/Rules.v`, `theories/Nat.v`: valid environments
-  (`VE`), semantic types and terms (`ETy`, `ETm`: total families of codes and
-  values, whose properties are in `Prop`), and one semantic rule per typing rule.
+  (`VE`), semantic types and terms (`ETy`, `ETm`: families of codes and values
+  over valid environments), and one semantic rule per typing rule.
+  - Families take the proof that the environment is valid. `fam_Q`, `tm_irr`: the
+    result does not depend on it, up to equivalence.
   - The motive of `tNatElim` has any sort.
-  - The value of `tNatElim` is by recursion on the numeral. The predecessor is
-    given by a term, `prd`, as values are total functions.
+  - The value of `tNatElim` is by recursion on the numeral, together with its
+    correctness (`KK`), as the step is only defined on valid values. The predecessor
+    is given by a term, `prd`.
 - `theories/Empty.v`: the same for `tEmpty`, whose eliminator has a motive of any
   sort.
 - `theories/Typing.v`: declarative typing and conversion, with `PROP : U`.

@@ -14,6 +14,68 @@ Needs Rocq 9.0 (tested with 9.0.1) with `rocq-stdlib`, `rocq-equations` and
 using `autosubst-ocaml` (>= 1.1). It then applies `Ast.patch`, which fixes the
 generated `allfv` lemmas for binders of two variables.
 
+## The construction, in two tiers
+
+The usual definition of a logical relation is inductive-recursive: reducibility of a type is
+defined together with the relation on its elements. With an impredicative `PROP` this does not
+work directly. The relation at `forall X : PROP, B` quantifies over all the possible meanings of
+`X`, including that of the product itself, so it cannot be built from the reducibility
+of smaller types. We separate the two parts instead. (This describes `Codes.v` and `LR.v`;
+`Pred.v` is a first version, see below.)
+
+**1. Codes** (`Codes.v`) say what a semantic type can be, without mentioning any type of the syntax.
+
+- A code `c : code G V` is a tree, indexed by the presheaf `V` of its *values*: what must be
+  known of an element, besides the term, to interpret the types that depend on it.
+
+  | Code | Semantic type | Values |
+  |------|---------------|--------|
+  | `cS P` | the relation `P` itself: propositions, neutral types | `unit` |
+  | `cN` | natural numbers | numerals, or "neutral" |
+  | `cT s` | a universe whose elements are given by relations; used for `PROP` | relations on terms |
+  | `cL l` | a leaf, which is a parameter; used for `U` | small codes |
+  | `cP a f` | product | functions from terms with a valid value to values |
+  | `cG a f` | dependent pairs | pairs of values |
+
+- Two functions are defined by recursion on codes: the equivalence of two codes (`Eq`), and the
+  relation between their elements (`E`), which are terms with a value. Escape, inclusion of neutrals
+  and closure under expansion are proved here, by induction on codes, once and for all.
+- Impredicativity is in `cT`: a value of `X : PROP` is *any* relation, and a candidate when it is
+  valid. It is not required to come from a type. These relations are in `Prop`, so quantifying over
+  all of them gives a relation in `Prop` again.
+- Predicativity is in `cL`: the construction is done twice, first without leaves (small codes), then
+  with one leaf for `U`, whose values are small codes. `El` maps small codes to large ones.
+
+**2. The logical relation** (`LR.v`) says which code a type has. `LR s G r A V c` is an inductive
+predicate in `Prop`, that is, the graph of a partial function from types to codes.
+
+- It follows the weak-head reduction of `A`, in an environment `r` that gives each variable a term, a
+  code and a value. It is mutual with `VAL`, which gives the value of a term at a code, and `NE`, which
+  does it for neutrals: the code of a variable `X : PROP` is `cS` of its value.
+- The relation on elements is not part of the induction: it is read off the code. This is why
+  the graph can be a plain inductive predicate, without induction-recursion.
+- At sort `prop`, the code of a product is collapsed to `cS`, keeping the relation and forgetting the
+  values. So every proposition has a code `cS P`, and `P` is a legitimate value for a variable of
+  type `PROP`, which closes the loop.
+- As a graph need not be functional, irrelevance (`irr`) is a theorem: two codes of the same type are
+  equivalent. It is what makes the relation usable.
+
+The fundamental lemma then says that a well-typed type has a code, and a well-typed term a value which
+relates it to itself, in all valid environments.
+
+**Comparison with Barras's shapes.** Codes play a role similar to that of shapes (or skeletons) in
+models of the Calculus of Constructions, such as Barras's. There, a type is first given a shape, which
+determines the set where its elements are interpreted: propositions have a trivial one, `PROP` that of
+candidates, and products a function space. The interpretation proper comes next. Here `V` is that set. In
+`Pred.v` the first tier is indeed a simple type, `kind`: `kS`, `kT` and `kA`. `Codes.v` differs in two ways:
+
+- Shapes are computed from the syntax, before the interpretation, as they do not depend on terms. This
+  fails with large elimination and `PROP : U`: the shape of `if b then PROP else tNat` depends on the
+  value of `b`, and that of `X : U` on the value of `X`. So codes are dependent (`f` takes the value of
+  the argument), and are assigned by the logical relation itself, using values.
+- A code is more than a shape: it also contains the relations, in `cS`, so it determines
+  the semantic type entirely. In `Pred.v`, the kind and the semantics are separate indices of `LR`.
+
 ## Contents
 
 - `logrel/`: the syntax, reduction and normal forms of `logrel-quote`, under the

@@ -32,7 +32,13 @@ Lemma Rn_up Δ ρ Γ A : Rn Δ ρ Γ -> Rn (Δ ,, rn ρ A)%ctx (up1 ρ) (Γ ,, A
 Proof.
 intros H n B Hn; remember (Γ ,, A)%ctx as G eqn:e; destruct Hn as [G' A'|G' A' B' n Hn]; injection e; intros; subst; nr; rewrite rn_shf; [exact (ct_here _ _)|exact (ct_there _ _ _ _ (H _ _ Hn))].
 Qed.
-(* the types of a context can be weakened *)
+(* the proof is by induction for any relation [Rn] between contexts which is stable by extension and gives the types of variables:
+   it is used below for weakenings, and for the conversion of contexts *)
+Section Ren.
+Context (Rn : ctx -> (nat -> nat) -> ctx -> Type).
+Context (Rn_up : forall Δ ρ Γ A, [ Δ ⊢ rn ρ A ] -> Rn Δ ρ Γ -> Rn (Δ ,, rn ρ A)%ctx (up1 ρ) (Γ ,, A)%ctx).
+Context (Rn_var : forall Δ ρ Γ n A, [ ⊢ Δ ] -> Rn Δ ρ Γ -> in_ct Γ n A -> [ Δ ⊢ tRel (ρ n) : rn ρ A ]).
+(* the types of a context can be renamed *)
 Fixpoint Wk (Γ : ctx) : Type := match Γ with nil => unit | cons A Γ => Wk Γ * forall Δ ρ, [ ⊢ Δ ] -> Rn Δ ρ Γ -> [ Δ ⊢ rn ρ A ] end.
 Notation WT Γ A := (Wk Γ * forall Δ ρ, [ ⊢ Δ ] -> Rn Δ ρ Γ -> [ Δ ⊢ rn ρ A ])%type.
 Notation WE Γ t A := (Wk Γ * forall Δ ρ, [ ⊢ Δ ] -> Rn Δ ρ Γ -> [ Δ ⊢ rn ρ t : rn ρ A ])%type.
@@ -43,16 +49,16 @@ Ltac push hD hR := lazymatch type of hD with [ ⊢ ?D ] => lazymatch type of hR 
   try match goal with W : Wk (cext (cext G ?A) ?I) |- _ => pose proof (Datatypes.fst W : Wk (cext G A)) end;
   repeat match goal with
   | W : Wk (cext G ?A) |- _ => let hA := fresh "hA" in pose proof (Datatypes.snd W D r hD hR) as hA; cbn beta in hA;
-      let hD' := fresh "hD" in pose proof (cCons _ _ hD hA) as hD'; let hR' := fresh "hR" in pose proof (Rn_up _ _ _ A hR) as hR'; 
+      let hD' := fresh "hD" in pose proof (cCons _ _ hD hA) as hD'; let hR' := fresh "hR" in pose proof (Rn_up _ _ _ A hA hR) as hR'; 
       repeat match goal with
       | W' : Wk (cext (cext G A) ?I) |- _ => let hI := fresh "hI" in pose proof (Datatypes.snd W' _ _ hD' hR') as hI;
-          let hD'' := fresh "hD" in pose proof (cCons _ _ hD' hI) as hD''; let hR'' := fresh "hR" in pose proof (Rn_up _ _ _ I hR') as hR'';
+          let hD'' := fresh "hD" in pose proof (cCons _ _ hD' hI) as hD''; let hR'' := fresh "hR" in pose proof (Rn_up _ _ _ I hI hR') as hR'';
           repeat match goal with H : forall Δ ρ, [ ⊢ Δ ] -> Rn Δ ρ (cext (cext G A) I) -> _ |- _ => specialize (H _ _ hD'' hR'') end; clear W' end;
       repeat match goal with H : forall Δ ρ, [ ⊢ Δ ] -> Rn Δ ρ (cext G A) -> _ |- _ => specialize (H _ _ hD' hR') end; clear W end;
   repeat match goal with H : forall Δ ρ, [ ⊢ Δ ] -> Rn Δ ρ G -> _ |- _ => specialize (H _ _ hD hR) end end end.
 Hint Rewrite rn_shf rn_one rn_two rn_succ rn_rel rn_inv rn_hyp rn_red : rn.
 Ltac norm := cbn [ren_term] in *; nr; repeat match goal with H : _ |- _ => progress (autorewrite with rn in H; cbn [ren_term] in H; nr) end; autorewrite with rn; cbn [ren_term]; nr; autorewrite with rn.
-Theorem weakening : (forall Γ, [ ⊢ Γ ] -> Wk Γ) * ((forall Γ A, [ Γ ⊢ A ] -> WT Γ A) * ((forall Γ t A, [ Γ ⊢ t : A ] -> WE Γ t A) *
+Theorem renaming : (forall Γ, [ ⊢ Γ ] -> Wk Γ) * ((forall Γ A, [ Γ ⊢ A ] -> WT Γ A) * ((forall Γ t A, [ Γ ⊢ t : A ] -> WE Γ t A) *
   ((forall Γ A B, [ Γ ⊢ A ≡ B ] -> WcT Γ A B) * (forall Γ t u A, [ Γ ⊢ t ≡ u : A ] -> WcE Γ t u A)))).
 Proof.
 apply (typing_r Wk (fun Γ A => WT Γ A) (fun Γ t A => WE Γ t A) (fun Γ A B => WcT Γ A B) (fun Γ t u A => WcE Γ t u A)); intros.
@@ -62,8 +68,10 @@ all: repeat match goal with H : (Wk _ * _)%type |- _ => destruct H end.
 all: split; [assumption||match goal with W : Wk (cext _ _) |- _ => exact (Datatypes.fst W) | W : Wk (cext (cext _ _) _) |- _ => exact (Datatypes.fst (Datatypes.fst W)) end|].
 all: intros Δ ρ hD hR; push hD hR; norm.
 all: try solve [econstructor; eassumption].
-- apply tmVar; [exact hD|apply hR; assumption].
+- eapply Rn_var; eassumption.
 Qed.
+End Ren.
+Definition weakening := renaming Rn (fun Δ ρ Γ A _ => Rn_up Δ ρ Γ A) (fun Δ ρ Γ n A hD hR H => tmVar Δ (ρ n) _ hD (hR n A H)).
 Lemma er_Rn D G (w : D ≤ G) : Rn (er D) w (er G).
 Proof. intros n A H; destruct (in_ct_er _ _ _ H) as [s K]; exact (er_in _ _ _ _ (in_ctx_wk _ _ _ _ _ w K)). Qed.
 
@@ -75,6 +83,22 @@ Qed.
 Lemma sh_cv Γ A B C : [ Γ ⊢ A ] -> [ Γ ⊢ B ≡ C ] -> [ (Γ ,, A)%ctx ⊢ rn shift B ≡ rn shift C ].
 Proof.
 intros HA HB; refine (Datatypes.snd (Datatypes.fst (Datatypes.snd (Datatypes.snd (Datatypes.snd weakening))) _ _ _ HB) _ shift (cCons _ _ (Datatypes.fst (Datatypes.snd wf_ctx) _ _ HA) HA) _); intros n D H; exact (ct_there _ _ _ _ H).
+Qed.
+(* the conversion of contexts, as a renaming by the identity *)
+Definition Cn (Δ : ctx) (ρ : nat -> nat) (Γ : ctx) : Type := forall n A, in_ct Γ n A -> [ Δ ⊢ tRel (ρ n) : rn ρ A ].
+Lemma Cn_up Δ ρ Γ A : [ Δ ⊢ rn ρ A ] -> Cn Δ ρ Γ -> Cn (Δ ,, rn ρ A)%ctx (up1 ρ) (Γ ,, A)%ctx.
+Proof.
+intros HA H n B Hn; pose proof (cCons _ _ (Datatypes.fst (Datatypes.snd wf_ctx) _ _ HA) HA) as HD.
+remember (Γ ,, A)%ctx as G eqn:e; destruct Hn as [G' A'|G' A' B' n Hn]; injection e; intros; subst; nr; rewrite rn_shf; [exact (tmVar _ _ _ HD (ct_here _ _))|].
+refine (Datatypes.snd (Datatypes.fst (Datatypes.snd (Datatypes.snd weakening)) _ _ _ (H _ _ Hn)) _ shift HD _); intros m C K; exact (ct_there _ _ _ _ K).
+Qed.
+Lemma ctx_cv Γ A A' B C : [ Γ ⊢ A ] -> [ Γ ⊢ A' ] -> [ Γ ⊢ A ≡ A' ] -> [ (Γ ,, A)%ctx ⊢ B ≡ C ] -> [ (Γ ,, A')%ctx ⊢ B ≡ C ].
+Proof.
+intros HA HA' E H; pose proof (cCons _ _ (Datatypes.fst (Datatypes.snd wf_ctx) _ _ HA') HA') as HD.
+pose proof (Datatypes.snd (Datatypes.fst (Datatypes.snd (Datatypes.snd (Datatypes.snd (renaming Cn Cn_up (fun Δ ρ Γ n A _ h K => h n A K))))) _ _ _ H) _ (fun n => n) HD) as K.
+rewrite !(rinstId'_term) in K; apply K; intros n D Hn; rewrite rinstId'_term; remember (Γ ,, A)%ctx as G eqn:e; destruct Hn as [G' A0|G' A0 B' n Hn]; injection e; intros; subst.
+- exact (tmConv _ _ _ _ (tmVar _ _ _ HD (ct_here _ _)) (ceSym _ _ _ (sh_cv _ _ _ _ HA' E))).
+- exact (tmVar _ _ _ HD (ct_there _ _ _ _ Hn)).
 Qed.
 Lemma cv_rel Γ A B : [ Γ ⊢ A ] -> [ Γ ⊢ A ≡ B ] -> [ Γ ⊢ accRelTy A ≡ accRelTy B ].
 Proof.

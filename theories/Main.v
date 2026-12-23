@@ -1,10 +1,11 @@
-(* Main results, from the fundamental lemma at the two instances of the typing interface:
-   - at the declarative one, completeness with respect to the syntax: boundary conditions, subject reduction, injectivity of products;
+(* Main results, from the fundamental lemma at the three instances of the typing interface:
+   - at the declarative one, completeness with respect to the syntax: boundary conditions;
+   - at the declarative one with heads of types, injectivity of products and of types of pairs;
    - at the untyped one, normalisation, consistency and canonicity. *)
 From Stdlib Require Import ConstructiveEpsilon.
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Pred.
-From ImpredToy Require Import Gen Codes AccRel IdRel LR Subst Irr Valid Sem Rules Nat Empty Id Prod Sig Acc AccElim Typing Fund Decl Untyped.
+From ImpredToy Require Import Gen Codes AccRel IdRel LR Subst Irr Valid Sem Rules Nat Empty Id Prod Sig Acc AccElim Typing Fund Decl Inj Untyped.
 Import Pred (cv, cv_sym, cv_trans).
 
 (** * The identity environment *)
@@ -70,6 +71,28 @@ Theorem boundary_ty Γ A B : [ Γ ⊢ A ≡ B ] -> inhabited ([ Γ ⊢ A ] * [ �
 Proof. intros H; destruct (complete_ty (GT := decl_typing) _ _ _ H) as [((K&K')&_)]; constructor; rewrite er_gc in K, K'; exact (Datatypes.pair K K'). Qed.
 Theorem boundary_cv Γ t u A : [ Γ ⊢ t ≡ u : A ] -> inhabited ([ Γ ⊢ t : A ] * [ Γ ⊢ u : A ]).
 Proof. intros H; destruct (complete_tm (GT := decl_typing) _ _ _ _ H) as [((K&K')&_)]; constructor; rewrite er_gc in K, K'; exact (Datatypes.pair K K'). Qed.
+
+(** * Injectivity of products, at both sorts, and of types of pairs *)
+Lemma conv_hd Γ T U : [ Γ ⊢ T ≡ U ] -> hd Γ T U.
+Proof. intros H; destruct (complete_ty (GT := inj_typing) _ _ _ H) as [_ K]; rewrite er_gc in K; exact K. Qed.
+(* a type convertible to a product reduces to one, with convertible components *)
+Theorem prod_inv Γ T A B : [ Γ ⊢ tProd A B ≡ T ] -> exists A' B', inhabited ([T ⤳* tProd A' B']) /\ inhabited ([ Γ ⊢ A ≡ A' ] * [ (Γ ,, A)%ctx ⊢ B ≡ B' ]).
+Proof.
+intros H; destruct (conv_hd _ _ _ H) as ((_&K&_)&_); destruct (K A B (rd_refl _)) as (A'&B'&R&[((_&E)&E')]); exists A', B'; split; [exact R|constructor; exact (Datatypes.pair E E')].
+Qed.
+Theorem sig_inv Γ T A B : [ Γ ⊢ tSig A B ≡ T ] -> exists A' B', inhabited ([T ⤳* tSig A' B']) /\ inhabited ([ Γ ⊢ A ≡ A' ] * [ (Γ ,, A)%ctx ⊢ B ≡ B' ]).
+Proof.
+intros H; destruct (conv_hd _ _ _ H) as ((_&_&K)&_); destruct (K A B (rd_refl _)) as (A'&B'&R&[((_&E)&E')]); exists A', B'; split; [exact R|constructor; exact (Datatypes.pair E E')].
+Qed.
+Theorem sort_inv Γ T s : [ Γ ⊢ tSort s ≡ T ] -> inhabited ([T ⤳* tSort s]).
+Proof. intros H; destruct (conv_hd _ _ _ H) as ((K&_)&_); exact (K s (rd_refl _)). Qed.
+Theorem prod_inj Γ A A' B B' : [ Γ ⊢ tProd A B ≡ tProd A' B' ] -> inhabited ([ Γ ⊢ A ≡ A' ] * [ (Γ ,, A)%ctx ⊢ B ≡ B' ]).
+Proof. intros H; destruct (prod_inv _ _ _ _ H) as (C&D&R&E); apply rd_eq in R; [injection R; intros; subst; exact E|constructor]. Qed.
+Theorem sig_inj Γ A A' B B' : [ Γ ⊢ tSig A B ≡ tSig A' B' ] -> inhabited ([ Γ ⊢ A ≡ A' ] * [ (Γ ,, A)%ctx ⊢ B ≡ B' ]).
+Proof. intros H; destruct (sig_inv _ _ _ _ H) as (C&D&R&E); apply rd_eq in R; [injection R; intros; subst; exact E|constructor]. Qed.
+(* in particular for products in PROP, whose code only has the relation of their proofs *)
+Corollary prod_inj_tm Γ s A A' B B' : [ Γ ⊢ tProd A B ≡ tProd A' B' : tSort s ] -> inhabited ([ Γ ⊢ A ≡ A' ] * [ (Γ ,, A)%ctx ⊢ B ≡ B' ]).
+Proof. intros H; exact (prod_inj _ _ _ _ _ (ceUniv _ _ _ _ H)). Qed.
 
 (** * Normalisation and convertibility, at both sorts *)
 Theorem conv_tm Γ t u A : [ Γ ⊢ t ≡ u : A ] -> cv t u. Proof. exact (complete_tm (GT := nf_typing) Γ t u A). Qed.
@@ -196,5 +219,5 @@ pose proof (dredalg_bigstep _ _ R N) as E; inversion E; subst.
 - match goal with W : whne ?n, E' : bigstep false p ?n |- _ => destruct (closed0_whne n (reds_closed _ _ (bigstep_dredalg _ _ _ E') Hp) W) end.
 Qed.
 (* all of the results at once, as each query traverses the whole development *)
-Definition results := (@norm_tm, @norm_ty, @conv_tm, @conv_ty, @consistency, @consistency_set, @consistency_empty, @canonicity, @canonicity_conv, @canonicity_id, @canonicity_sig, @boundary_tm, @boundary_ty, @boundary_cv).
+Definition results := (@norm_tm, @norm_ty, @conv_tm, @conv_ty, @consistency, @consistency_set, @consistency_empty, @canonicity, @canonicity_conv, @canonicity_id, @canonicity_sig, @boundary_tm, @boundary_ty, @boundary_cv, @prod_inv, @sig_inv, @sort_inv, @prod_inj, @sig_inj, @prod_inj_tm).
 Print Assumptions results.

@@ -44,6 +44,7 @@ theories/Fund.v
 theories/LRTest.v
 theories/SubstTest.v
 theories/Decl.v
+theories/Inj.v
 theories/Untyped.v
 theories/Main.v
 theories/FundTest.v

@@ -85,8 +85,10 @@ interface is that of logrel-coq, except for two points:
   that a syntactic proof would get by substitution. The model provides them, so that an instance only has to be stable
   by weakening: no substitution lemma, nor any boundary condition, is proved syntactically.
 
-There are two instances. Declarative typing (`Decl.v`) gives the boundary conditions and typed canonicity. In
+There are three instances. Declarative typing (`Decl.v`) gives the boundary conditions and typed canonicity. In
 the untyped one (`Untyped.v`), conversion is equality of deep normal forms and typing is trivial; it gives normalization.
+The last one (`Inj.v`) is declarative typing where convertible types also have the same head and convertible
+components; it gives injectivity of products.
 
 **Comparison with Barras's shapes.** Codes play a role similar to that of shapes (or skeletons) in
 models of the Calculus of Constructions, such as Barras's. There, a type is first given a shape, which
@@ -227,11 +229,15 @@ candidates, and products a function space. The interpretation proper comes next.
   defined by large elimination), `U_pred`, `U_not_in_U`.
 - `theories/SubstTest.v`: `app_PROP` (`x PROP` for `x : forall (X : U), X`), `elim_zero_ty`.
 - `theories/Decl.v`: `weakening` for declarative typing, and the instance `decl_typing`.
+  `renaming` is the common proof of `weakening` and of the conversion of contexts, `ctx_cv`.
+- `theories/Inj.v`: the instance `inj_typing`. Heads of terms are only compared at universes, because of eta.
 - `theories/Untyped.v`: the instance `nf_typing`.
 - `theories/Main.v`: its consequences.
   - `id_env`: the identity is a valid environment, in the context at hand. Hence `complete_tm`, `complete_ty`, `complete_type`:
     declarative judgements imply those of any instance.
   - `boundary_tm`, `boundary_ty`, `boundary_cv`: the type of a term is a type, and both sides of a conversion are well typed.
+  - `prod_inj`, `sig_inj`: injectivity of `tProd` and `tSig`, whatever the sort. `prod_inv`, `sig_inv`, `sort_inv`: a type
+    convertible to a product, a type of pairs or a universe reduces to one.
   - `norm_tm`, `norm_ty`: well-typed terms and types have a deep normal form, at
     both sorts; `conv_tm`, `conv_ty`: convertible ones have equal normal forms, up
     to eta and annotations (`eqNf`).
@@ -261,8 +267,7 @@ candidates, and products a function space. The interpretation proper comes next.
 - In `Typing.v`, application, projections and eta have the formation of the type as extra
   premises, unlike in `logrel-quote`. The equivalence with the rules without them
   is not proved.
-- Subject reduction, injectivity of products and decidability are not addressed. Injectivity does not follow directly from
-  the model for products in `PROP`, as their code only keeps the relation.
+- Subject reduction and decidability are not addressed.
 - `PROP : U` is not supported by `Pred.v`: kinds are simple types, while it needs
   the kind of a codomain to depend on the value of the argument. `Codes.v`,
   `LR.v` and `Subst.v` address this.

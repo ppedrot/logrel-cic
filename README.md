@@ -90,10 +90,10 @@ candidates, and products a function space. The interpretation proper comes next.
 - `logrel/`: the syntax, reduction and normal forms of `logrel-quote`, under the
   logical name `LogRel`. Copy of the 18 files needed, from commit `c49ed15` (branch
   `hack-impred`); see `logrel/LICENSE` (MIT). Three changes:
-  - `tNatElim` and `elimSuccHypTy` take the sort of the motive as first argument, as
-    the successor rule applies the step to a recursive call, and applications carry a sort.
-  - Accessibility: `tAcc sA A R x`, `tAccIntro sA A R x f` and
-    `tAccElim sA s A R P F x p`, with their types and reduct (`accInvTy`, `elimAccHypTy`,
+  - Terms carry no sort: those of `logrel-quote` on products, abstractions, applications and
+    `tEmptyElim` are removed. Only `tSort s` and `tEmpty s` mention one.
+  - Accessibility: `tAcc A R x`, `tAccIntro A R x f` and
+    `tAccElim A R P F x p`, with their types and reduct (`accInvTy`, `elimAccHypTy`,
     `accRed`) in `Extra.v`. Equality of normal forms ignores the annotations `A`, `R` and
     `x` of `tAccIntro`, and `A` and `R` of `tAccElim`. The motive `P` binds two variables, an
     element and its proof of accessibility.
@@ -155,8 +155,8 @@ candidates, and products a function space. The interpretation proper comes next.
   - `reflect`, `VAL_var`: neutral terms, hence variables, are valid.
 - `theories/Irr.v`: irrelevance.
   - `irr`, `irr_sim`: two codes of the same type are equivalent. `irr_sort` also
-    shows that the sort of a type is unique. This is needed as some terms do not mention it:
-    `tEmptyElim` and `tIdElim` for their motive, `tId` and `tSig` for their components.
+    shows that the sort of a type is unique. This is needed as neither terms nor typing
+    judgements mention it.
   - `SH`, `LR_sh`: the candidates bound by reduction can be shrunk. Two derivations
     that choose different ones are compared at their intersection.
   - `lrPi_free`, `substitution_iff`.
@@ -196,6 +196,8 @@ candidates, and products a function space. The interpretation proper comes next.
     (`KA`), as the branch is only defined on valid values.
   - `KB`, `tm_accBeta`: it is also the value of the reduct.
 - `theories/Typing.v`: declarative typing and conversion, with `PROP : U`.
+  - Judgements do not mention the sort of types, and contexts (`ctx`) are lists of types. The rules
+    which restrict a sort have premises of the form `A : tSort s`.
   - Products in `U` need a small domain (`tmProdSet`), those in `PROP` accept any
     type as domain, for instance `U` itself (`tmProdProp`).
   - `tAcc` has the rules of `Acc` in Rocq: it is in `PROP`, and its eliminator has a
@@ -206,6 +208,9 @@ candidates, and products a function space. The interpretation proper comes next.
     are small.
   - `typing_closed`: well-typed terms are well scoped.
 - `theories/Fund.v`: `fundamental`, the fundamental lemma.
+  - Semantic contexts do assign a sort to each variable. The lemma holds for all assignments that make the
+    context valid (`STy`, `STm`), and gives a sort for the type. The sorts given by the premises of a
+    rule for the same type are equal by `hs_uniq`, a consequence of `irr_sort`.
 - `theories/Main.v`: its consequences.
   - `norm_tm`, `norm_ty`: well-typed terms and types have a deep normal form, at
     both sorts; `conv_tm`, `conv_ty`: convertible ones have equal normal forms, up
@@ -240,6 +245,8 @@ candidates, and products a function space. The interpretation proper comes next.
 - `PROP : U` is not supported by `Pred.v`: kinds are simple types, while it needs
   the kind of a codomain to depend on the value of the argument. `Codes.v`,
   `LR.v` and `Subst.v` address this.
+- In `Pred.v`, `set_pi` only allows products in `U` whose domain is in `U`, not in `PROP`: candidates are
+  arbitrary there, so they do not tell that a type is a proposition. `LR.v` has both cases.
 - In `LR.v` there is no cumulativity: a type of sort `prop` is not one of sort `set`.
 
 ## License

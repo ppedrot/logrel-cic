@@ -99,7 +99,7 @@ intros Hr0 Hr Hc Hred Hx Hu; pose proof (sim_ext _ _ _ (red_ok _ _ _ _ _ Hred) H
 Qed.
 Lemma VAL_red_gen G r0 t' V (c : bcode G V) v : VAL G r0 t' _ c v -> okenv r0 -> forall r t o x, okenv r -> red r t o (ren_term x t') -> REN hid x r0 (ext o r) -> VAL G r t _ c v.
 Proof.
-induction 1 as [G r0 u0 P v|G r0 u0 v|G r0 t' so C H|G r0 t' l S H|G r0 t' G0 w0 so Va a Ka Vf f g _ IH|G r0 t' G0 w0 Va a Ka Vf f g Hs Hu _ IH1 _ IH2]; intros Hr0 r t o x Hr Hred Hx; try constructor.
+induction 1 as [G r0 u0 P v|G r0 u0 v|G r0 t' so C H|G r0 t' l S H|G r0 t' G0 w0 Va a Ka Vf f g _ IH|G r0 t' G0 w0 Va a Ka Vf f g Hs Hu _ IH1 _ IH2]; intros Hr0 r t o x Hr Hred Hx; try constructor.
 - eapply lrRed; [exact Hred|].
   exact (proj1 renaming _ _ _ _ _ _ H _ hid x _ _ _ Hr0 (sim_ext _ _ _ (red_ok _ _ _ _ _ Hred) Hr) Hx (Q_hid _ _ _ (LR_wf _ _ _ _ _ _ H))).
 - eapply lrRed; [exact Hred|].
@@ -110,8 +110,8 @@ induction 1 as [G r0 u0 P v|G r0 u0 v|G r0 t' so C H|G r0 t' l S H|G r0 t' G0 w0
   destruct (red_ren _ _ w shift _ (cons e (rste w r)) _ _ _ Hr Ho (REN_shift _ _ w e _ Hr) Hred) as (o'&Horel&Hred').
   pose (x' := fun n => match n with 0 => match o' with None => 0 | Some _ => 1 end | S n => shr o shift (x n) end).
   refine (IH D w b v k Hb Ho0 (cons e (rste w r)) _ o' x' Ho _ _).
-  + refine (eq_ind _ (fun z => red (cons e (rste w r)) (tApp (shf t) (tRel 0) so) o' z) (rApp _ _ _ _ (tRel 0) so Hred') _ _).
-    refine (f_equal2 (fun a b => tApp a b so) _ _); [rewrite !renRen_term; now apply extRen_term|destruct o'; reflexivity].
+  + refine (eq_ind _ (fun z => red (cons e (rste w r)) (tApp (shf t) (tRel 0)) o' z) (rApp _ _ _ _ (tRel 0) Hred') _ _).
+    refine (f_equal2 (fun a b => tApp a b) _ _); [rewrite !renRen_term; now apply extRen_term|destruct o'; reflexivity].
   + intros [|n].
     * eapply eqE_trans; [exact (rstE_id _ _ Hb)|]; unfold x'; destruct o'; exact Hb.
     * eapply eqE_trans; [exact (rstE_id _ _ (Ho0 (S n)))|].

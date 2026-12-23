@@ -18,29 +18,29 @@ destruct Hk as [k Hk]; destruct (eval false t k) as [u|] eqn:e; [|now destruct H
 Defined.
 
 (** * Evaluation of a proof to an introduction *)
-(* the annotations are ignored, except the sort *)
-Definition toI (sA : sort) (p f : term) : Prop := exists A R x, inhabited ([p ⤳* tAccIntro sA A R x f]).
-Lemma toI_det {s s'} p f f' : toI s p f -> toI s' p f' -> f = f'.
+(* the annotations are ignored *)
+Definition toI (p f : term) : Prop := exists A R x, inhabited ([p ⤳* tAccIntro A R x f]).
+Lemma toI_det p f f' : toI p f -> toI p f' -> f = f'.
 Proof. intros (A&R&x&[H]) (A'&R'&x'&[H']); pose proof (Pred.wh_det _ _ _ H H' ltac:(constructor) ltac:(constructor)) as e; now injection e. Qed.
-Lemma toI_ne {s} p p' f : Pred.N0r p p' -> toI s p f -> False.
+Lemma toI_ne p p' f : Pred.N0r p p' -> toI p f -> False.
 Proof. intros [n n' H _ W _ _] (A&R&x&[K]); pose proof (Pred.wh_det _ _ _ H K (whnf_whne W) ltac:(constructor)); subst; inversion W. Qed.
-Lemma toI_exp {s} p p1 f : [p ⤳* p1] -> toI s p1 f -> toI s p f.
+Lemma toI_exp p p1 f : [p ⤳* p1] -> toI p1 f -> toI p f.
 Proof. intros H (A&R&x&[K]); exists A, R, x; constructor; now etransitivity. Qed.
-Lemma toI_ren {s} D G (w : D ⊑ G) p f : toI s p f -> toI s (Rh w p) (Rh w f).
-Proof. intros (A&R&x&[H]); exists (Rh w A), (Rh w R), (Rh w x); constructor; exact (Rh_red _ _ w _ (tAccIntro s A R x f) H). Qed.
-Lemma toI_wn {s} p f : toI s p f -> wn p.
+Lemma toI_ren D G (w : D ⊑ G) p f : toI p f -> toI (Rh w p) (Rh w f).
+Proof. intros (A&R&x&[H]); exists (Rh w A), (Rh w R), (Rh w x); constructor; exact (Rh_red _ _ w _ (tAccIntro A R x f) H). Qed.
+Lemma toI_wn p f : toI p f -> wn p.
 Proof. intros (A&R&x&[H]); eexists; split; constructor; [|exact H]; constructor. Qed.
 
 (** * The code of [A -> A -> PROP], and the orders given by its values *)
 Lemma rv_comp L G V (a : code L G V) D (w : D ⊑ G) X (u : X ⊑ D) Y (y : Y ⊑ X) v : rv L a X (u ∘ w) Y y (rv L a D w X u v) = rv L a D w Y (y ∘ u) v.
 Proof. destruct a; try reflexivity; apply Lr_comp. Qed.
 Section Rel.
-Context (L : leaf) (sA : sort).
+Context (L : leaf).
 Definition cRel {G V} (a : code L G V) : code L G _ :=
-  cP L G G hid sA _ a (vK a) _ (fun D (w : D ⊑ G) y (vy : V D w) _ => cP L D G w sA _ a (vK a) _ (fun X (u : X ⊑ G) x (vx : V X u) _ => cT L X prop)).
+  cP L G G hid _ a (vK a) _ (fun D (w : D ⊑ G) y (vy : V D w) _ => cP L D G w _ a (vK a) _ (fun X (u : X ⊑ G) x (vx : V X u) _ => cT L X prop)).
 Lemma cRel_Eq {G V} (a : code L G V) {G' V'} (a' : code L G' V') D (w : D ⊑ G) (w' : D ⊑ G') : Eq (rl L a _ _ a') D w w' -> Eq (rl L (cRel a) _ _ (cRel a')) D w w'.
 Proof.
-intros H; split; [reflexivity|split; [exact H|split; [exact (Ks_v _ _ _ _ _ H)|]]]; intros X u y vy y' vy' _ Y z k k1 k' k1'; cbv zeta.
+intros H; split; [exact H|split; [exact (Ks_v _ _ _ _ _ H)|]]; intros X u y vy y' vy' _ Y z k k1 k' k1'; cbv zeta.
 assert (K : Eq (rl L a _ _ a') Y (z ∘ u ∘ w) (z ∘ u ∘ w')) by exact (Eq_rst _ _ _ _ _ _ _ _ _ (z ∘ u) H).
 repeat split; try exact K; try (apply (Ks_v _ _ _ _ _ K)).
 Qed.
@@ -64,10 +64,10 @@ Lemma oeq_rst {G V} (a : code L G V) R {G' V'} (a' : code L G' V') R' D (w : D �
 Proof. intros [H K]; split; [exact (Eq_rst _ _ _ _ _ _ _ _ _ u H)|]; intros Y y; exact (K Y (y ∘ u)). Qed.
 
 (** * Accessibility proofs: neutral, or introductions *)
-Notation app2 f y r := (tApp (tApp f y sA) r prop).
+Notation app2 f y r := (tApp (tApp f y) r).
 Inductive AccC {G V} (a : code L G V) (R : ordr a) D (w : D ⊑ G) x (v : V D w) p p' : Prop :=
 | acN : Pred.N0r p p' -> AccC a R D w x v p p'
-| acI f f' : toI sA p f -> toI sA p' f' -> cv p p' ->
+| acI f f' : toI p f -> toI p' f' -> cv p p' ->
     (forall X (u : X ⊑ D) y (vy : V X (u ∘ w)) (ky : vK a X (u ∘ w) y vy) (kx : vK a X (u ∘ w) (Rh u x) (rv L a D w X u v)) y' vy' r r',
        E (rl L a _ _ a) X (u ∘ w) (u ∘ w) y vy y' vy' -> R X (u ∘ w) y vy ky _ _ kx X hid r r' ->
        AccC a R X (u ∘ w) y vy (app2 (Rh u f) y r) (app2 (Rh u f') y' r')) -> AccC a R D w x v p p'.
@@ -177,7 +177,7 @@ Definition InvW D (w : D ⊑ G) x (v : V D w) : rel D := fun X u f f' => forall 
 Lemma ordr_tr X (w : X ⊑ G) y vy ky x x' v v' (ex : x = x') (ev : v = v') (kx : vK a X w x v) (kx' : vK a X w x' v') :
   exists k, forall r r', R X w y vy ky x' v' kx' X hid r r' -> R X w y vy ky x v k X hid r r'.
 Proof. subst; exists kx'; auto. Qed.
-Lemma AccW_inv D (w : D ⊑ G) x v X (u : X ⊑ D) p p' f f' : AccW D w x v X u p p' -> toI sA p f -> toI sA p' f' -> InvW D w x v X u f f'.
+Lemma AccW_inv D (w : D ⊑ G) x v X (u : X ⊑ D) p p' f f' : AccW D w x v X u p p' -> toI p f -> toI p' f' -> InvW D w x v X u f f'.
 Proof.
 intros [N|g g' H H' _ K] Hf Hf'; [destruct (toI_ne _ _ _ N Hf)|]; pose proof (toI_det _ _ _ H Hf); pose proof (toI_det _ _ _ H' Hf'); subst g g'.
 intros Y y z vz kz kx z' vz' r r' Hz Hr.
@@ -187,7 +187,7 @@ assert (A : forall x0 (v0 : V Y (y ∘ u ∘ w)), x0 = Rh (y ∘ u) x -> v0 = rv
 { intros x0 v0 -> -> K0; exact (K0 kx Hr). }
 exact (A _ _ (Rh_comp _ _ _ _ _ _) (rv_comp _ _ _ a _ w _ u _ y v) (fun kx0 Hr0 => K Y y z vz kz kx0 z' vz' r r' Hz Hr0)).
 Qed.
-Lemma AccW_in D (w : D ⊑ G) x v X (u : X ⊑ D) p p' f f' : InvW D w x v X u f f' -> toI sA p f -> toI sA p' f' -> cv p p' -> AccW D w x v X u p p'.
+Lemma AccW_in D (w : D ⊑ G) x v X (u : X ⊑ D) p p' f f' : InvW D w x v X u f f' -> toI p f -> toI p' f' -> cv p p' -> AccW D w x v X u p p'.
 Proof.
 intros K Hf Hf' Hc; refine (acI _ _ _ _ _ _ _ _ f f' Hf Hf' Hc _); intros Y y z vz kz kx z' vz' r r' Hz Hr.
 assert (A : forall x0 (v0 : V Y (y ∘ u ∘ w)), x0 = Rh (y ∘ u) x -> v0 = rv L a D w Y (y ∘ u) v ->
@@ -226,7 +226,7 @@ Qed.
 Section Dom.
 Context {G V} (a : code L G V) (R : ordr a).
 Inductive dom D (w : D ⊑ G) x (v : V D w) p : Prop :=
-| dom_in : wn p -> (forall f, toI sA p f -> forall X (u : X ⊑ D) y vy (ky : vK a X (u ∘ w) y vy) (kx : vK a X (u ∘ w) (Rh u x) (rv L a D w X u v)) r, R X (u ∘ w) y vy ky _ _ kx X hid r r ->
+| dom_in : wn p -> (forall f, toI p f -> forall X (u : X ⊑ D) y vy (ky : vK a X (u ∘ w) y vy) (kx : vK a X (u ∘ w) (Rh u x) (rv L a D w X u v)) r, R X (u ∘ w) y vy ky _ _ kx X hid r r ->
        dom X (u ∘ w) y vy (app2 (Rh u f) y r)) -> dom D w x v p.
 Lemma AccC_dom D (w : D ⊑ G) x v p p' : AccC a R D w x v p p' -> dom D w x v p.
 Proof.

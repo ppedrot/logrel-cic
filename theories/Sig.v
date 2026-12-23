@@ -26,13 +26,13 @@ Context (Hc : wf P) (Hx : T (rc w0 a) (rc w0 a) x v x v).
 Definition vx X (u : X ⊑ G) : Va X (u ∘ w0) := rv U_leaf a G w0 X u v.
 Definition Rp X (u : X ⊑ G) b : Prop := E (rl U_leaf a _ _ a) X (u ∘ w0) (u ∘ w0) (Rh u x) (vx X u) b (vx X u).
 Lemma Qa X (u : X ⊑ G) : Eq (rl U_leaf a _ _ a) X (u ∘ w0) (u ∘ w0).
-Proof. exact (Eq_rst _ _ _ _ _ _ _ _ _ u (proj1 (proj2 Hc))). Qed.
+Proof. exact (Eq_rst _ _ _ _ _ _ _ _ _ u (proj1 Hc)). Qed.
 Lemma Qp X (u : X ⊑ G) b k : Rp X u b -> Eq (rl U_leaf fb _ _ (f X (u ∘ w0) b (vx X u) k)) X u hid.
 Proof.
 intros Hb; assert (kx : Ka X (u ∘ w0) (Rh u x) (vx X u)).
-{ apply (pi_K _ _ _ _ (sg_P Hc)); exact (conj (Q_i a a (Qa X u)) (T_i a a (e_l _ _ _ (Qa X u) Hb))). }
-pose proof (pi_fnat _ _ _ _ (sg_P Hc) G hid x v (conj (sg_a _ _ _ Hc) Hx) X u k0 kx) as N.
-exact (q_trans _ _ _ _ N (pi_Q w0 set a f w0 set a f X u _ _ _ _ (sg_P Hc) (T_i a a Hb) kx k)).
+{ apply (pi_K _ _ _ (sg_P Hc)); exact (conj (Q_i a a (Qa X u)) (T_i a a (e_l _ _ _ (Qa X u) Hb))). }
+pose proof (pi_fnat _ _ _ (sg_P Hc) G hid x v (conj (sg_a _ _ _ Hc) Hx) X u k0 kx) as N.
+exact (q_trans _ _ _ _ N (pi_Q w0 a f w0 a f X u _ _ _ _ (sg_P Hc) (T_i a a Hb) kx k)).
 Qed.
 Definition pv : sgv (fun X (u : X ⊑ G) => Va X (u ∘ w0)) (fun X u b v => Ka X (u ∘ w0) b v) (fun X u b v k => Vf X (u ∘ w0) b v k X hid) :=
   mkG vx Rp (fun X u b k q => up U_leaf fb (laws U_leaf fb) X u X _ (f X (u ∘ w0) b (vx X u) k) hid (Qp X u b k q) (rv U_leaf fb G hid X u vy)).
@@ -44,7 +44,7 @@ Lemma ctr X (u : X ⊑ G) b k (q : Rp X u b) Y (z : Y ⊑ X) s : E (rl U_leaf fb
   E (rl U_leaf fb _ _ (f X (u ∘ w0) b (vx X u) k)) Y (z ∘ u) z s (VY (z ∘ u)) s (rv U_leaf (f X (u ∘ w0) b (vx X u) k) X hid Y z (g2 pv X u b k q)).
 Proof.
 intros Hs; pose (H0 := Qp X u b k q); pose proof (Eq_rst _ _ _ _ _ _ _ _ _ z H0) as H1; split; [exact H1|].
-pose proof (q_l _ _ _ H0) as Hb; assert (Hb0 : wf fb) by exact (pi_Q w0 set a f w0 set a f G hid _ _ _ _ (sg_P Hc) Hx k0 k0).
+pose proof (q_l _ _ _ H0) as Hb; assert (Hb0 : wf fb) by exact (pi_Q w0 a f w0 a f G hid _ _ _ _ (sg_P Hc) Hx k0 k0).
 pose proof (E_rst _ _ _ _ _ _ _ _ _ u _ _ _ _ Hb0 Hy) as M0.
 pose proof (l_up U_leaf fb (laws U_leaf fb) X u X _ (f X (u ∘ w0) b (vx X u) k) hid H0 (Rh u y) (rv U_leaf fb G hid X u vy) M0) as M1.
 pose proof (E_rst _ _ _ _ _ _ _ _ _ z _ _ _ _ H0 M1) as M2; rewrite Rh_comp in M2.
@@ -65,7 +65,7 @@ Lemma gd_exp D (w : D ⊑ G) t x1 y1 : [tFst t ⤳* x1] -> [tSnd t ⤳* y1] -> g
   E (rl U_leaf a _ _ a) X (u ∘ w ∘ w0) (u ∘ w ∘ w0) (Rh (u ∘ w) x) (vx X (u ∘ w)) (tFst (Rh u t)) (vx X (u ∘ w)) /\
   E (rl U_leaf fb _ _ fb) X (u ∘ w) (u ∘ w) (Rh (u ∘ w) y) (VY (u ∘ w)) (tSnd (Rh u t)) (VY (u ∘ w)).
 Proof.
-intros R1 R2 [H1 H2] X u; assert (Hb0 : wf fb) by exact (pi_Q w0 set a f w0 set a f G hid _ _ _ _ (sg_P Hc) Hx k0 k0).
+intros R1 R2 [H1 H2] X u; assert (Hb0 : wf fb) by exact (pi_Q w0 a f w0 a f G hid _ _ _ _ (sg_P Hc) Hx k0 k0).
 pose proof (E_rst _ _ _ _ _ _ _ _ _ u _ _ _ _ (Qa D w) H1) as K1; pose proof (E_rst _ _ _ _ _ _ _ _ _ u _ _ _ _ (Eq_rst _ _ _ _ _ _ _ _ _ w Hb0) H2) as K2; rewrite Rh_comp in K1, K2; split.
 - refine (E_exp _ _ _ _ _ _ _ _ _ _ _ _ _ _ (Qa X (u ∘ w)) _ (Rh_red _ _ u _ _ R1) _); [reflexivity|].
   exact (eq_ind _ (fun z : Va X (u ∘ w ∘ w0) => E (rl U_leaf a _ _ a) X (u ∘ w ∘ w0) (u ∘ w ∘ w0) (Rh (u ∘ w) x) z (Rh u x1) z) K1 _ (rv_comp _ _ a G w0 D w X u v)).
@@ -76,7 +76,7 @@ Lemma pair_E D (w : D ⊑ G) t t' x1 y1 x2 y2 : [tFst t ⤳* x1] -> [tSnd t ⤳*
   T (rc w P) (rc w P) t (res P w pv) t' (res P w pv).
 Proof.
 intros R1 R2 R1' R2' H H'; pose proof (gd_exp _ _ _ _ _ R1 R2 H) as A; pose proof (gd_exp _ _ _ _ _ R1' R2' H') as A'; clear H H'.
-assert (Hb0 : wf fb) by exact (pi_Q w0 set a f w0 set a f G hid _ _ _ _ (sg_P Hc) Hx k0 k0).
+assert (Hb0 : wf fb) by exact (pi_Q w0 a f w0 a f G hid _ _ _ _ (sg_P Hc) Hx k0 k0).
 split; [|split; [|split]].
 - intros X u Y z; cbv zeta; destruct (A Y (z ∘ u)) as [M _], (A' Y (z ∘ u)) as [M' _]; pose proof (Qa Y (z ∘ u ∘ w)) as q.
   pose proof (e_trans _ _ _ _ q q (e_sym _ _ _ q M) M') as N; pose proof (rv_comp _ _ a G w0 X (u ∘ w) Y z v) as e.
@@ -95,7 +95,7 @@ split; [|split; [|split]].
 Qed.
 Lemma gd_rst D (w : D ⊑ G) x1 y1 : T (rc w0 a) (rc w0 a) x v x1 v -> T fb fb y vy y1 vy -> gd D w (Rh w x1) (Rh w y1).
 Proof.
-intros H1 H2; assert (Hb0 : wf fb) by exact (pi_Q w0 set a f w0 set a f G hid _ _ _ _ (sg_P Hc) Hx k0 k0).
+intros H1 H2; assert (Hb0 : wf fb) by exact (pi_Q w0 a f w0 a f G hid _ _ _ _ (sg_P Hc) Hx k0 k0).
 split; [exact (E_rst _ _ _ _ _ _ _ _ _ w _ _ _ _ (Qa G hid) (T_e a a (w := w0) (w' := w0) H1))|exact (E_rst _ _ _ _ _ _ _ _ _ w _ _ _ _ Hb0 H2)].
 Qed.
 Section Vd.
@@ -105,7 +105,7 @@ Notation p := (tPair A1 B1 a1 b1).
 Lemma gd_env D (w : D ⊑ G) r' : sim (rste w r) r' -> gd D w (inst r' a1) (inst r' b1).
 Proof.
 intros Hs; destruct (gd_rst D w _ _ Ex Ey) as [M1 M2].
-assert (Hb0 : wf fb) by exact (pi_Q w0 set a f w0 set a f G hid _ _ _ _ (sg_P Hc) Hx k0 k0); pose proof (Eq_rst _ _ _ _ _ _ _ _ _ w Hb0) as qb; split.
+assert (Hb0 : wf fb) by exact (pi_Q w0 a f w0 a f G hid _ _ _ _ (sg_P Hc) Hx k0 k0); pose proof (Eq_rst _ _ _ _ _ _ _ _ _ w Hb0) as qb; split.
 - refine (e_trans _ _ _ _ (Qa D w) (Qa D w) M1 (T_rc2 _ _ a G w0 D w v _ _ (proj2 (proj2 Ha) D w r' Hs))).
 - exact (e_trans _ _ _ _ qb qb M2 (T_e fb fb (proj2 (proj2 Hb) D w r' Hs))).
 Qed.

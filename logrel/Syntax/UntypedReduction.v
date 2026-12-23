@@ -22,24 +22,24 @@ Definition eval_body (eval : bool -> term -> option term)
   (deep : bool) (t : term) (k : nat) : option term :=
   match t with
   | tRel _ | tSort _ | tNat | tEmpty _ | tZero => Some t
-  | tApp t u s =>
+  | tApp t u =>
     let* t := eval false t in
-    if isLambda s t then match t with
-    | tLambda _ _ t => eval deep t[u..]
+    if isLambda t then match t with
+    | tLambda _ t => eval deep t[u..]
     | _ => None
     end
     else if is_whne t then
       if deep then
         let* t := eval true t in
         let* u := eval true u in
-        Some (tApp t u s)
-      else Some (tApp t u s)
+        Some (tApp t u)
+      else Some (tApp t u)
     else None
-  | tNatElim s P hz hs t =>
+  | tNatElim P hz hs t =>
     let* t := eval false t in
     if isNatConstructor t then match t with
     | tZero => eval deep hz
-    | tSucc n => eval deep (tApp (tApp hs n set) (tNatElim s P hz hs n) s)
+    | tSucc n => eval deep (tApp (tApp hs n) (tNatElim P hz hs n))
     | _ => None
     end else if is_whne t then
       if deep then
@@ -47,17 +47,17 @@ Definition eval_body (eval : bool -> term -> option term)
         let* P := eval true P in
         let* hz := eval true hz in
         let* hs := eval true hs in
-        Some (tNatElim s P hz hs t)
-      else Some (tNatElim s P hz hs t)
+        Some (tNatElim P hz hs t)
+      else Some (tNatElim P hz hs t)
     else None
-  | tEmptyElim s P t =>
+  | tEmptyElim P t =>
     let* t := eval false t in
     if is_whne t then
       if deep then
         let* t := eval true t in
         let* P := eval true P in
-        Some (tEmptyElim s P t)
-      else Some (tEmptyElim s P t)
+        Some (tEmptyElim P t)
+      else Some (tEmptyElim P t)
     else None
   | tIdElim A x P hr y t =>
     let* t := eval false t in
@@ -97,17 +97,17 @@ Definition eval_body (eval : bool -> term -> option term)
         Some (tSnd t)
       else Some (tSnd t)
     else None
-  | tProd A s B =>
+  | tProd A B =>
     if deep then
       let* A := eval true A in
       let* B := eval true B in
-      Some (tProd A s B)
-    else Some (tProd A s B)
-  | tLambda A s t =>
+      Some (tProd A B)
+    else Some (tProd A B)
+  | tLambda A t =>
     if deep then
       let* t := eval true t in
-      Some (tLambda A s t)
-    else Some (tLambda A s t)
+      Some (tLambda A t)
+    else Some (tLambda A t)
   | tSucc t =>
     if deep then
       let* t := eval true t in
@@ -152,7 +152,7 @@ Definition eval_body (eval : bool -> term -> option term)
   | tBoxElim A P h t =>
     let* t := eval false t in
     if isBoxConstructor t then match t with
-    | tReturn _ t => eval deep (tApp h t prop)
+    | tReturn _ t => eval deep (tApp h t)
     | _ => None
     end else if is_whne t then
       if deep then
@@ -163,22 +163,22 @@ Definition eval_body (eval : bool -> term -> option term)
         Some (tBoxElim A P h t)
       else Some (tBoxElim A P h t)
     else None
-  | tAcc sA A R x =>
+  | tAcc A R x =>
     if deep then
       let* A := eval true A in
       let* R := eval true R in
       let* x := eval true x in
-      Some (tAcc sA A R x)
-    else Some (tAcc sA A R x)
-  | tAccIntro sA A R x f =>
+      Some (tAcc A R x)
+    else Some (tAcc A R x)
+  | tAccIntro A R x f =>
     if deep then
       let* f := eval true f in
-      Some (tAccIntro sA A R x f)
-    else Some (tAccIntro sA A R x f)
-  | tAccElim sA s A R P F x t =>
+      Some (tAccIntro A R x f)
+    else Some (tAccIntro A R x f)
+  | tAccElim A R P F x t =>
     let* t := eval false t in
     if isAccConstructor t then match t with
-    | tAccIntro _ _ _ _ f => eval deep (accRed sA s A R P F x f)
+    | tAccIntro _ _ _ f => eval deep (accRed A R P F x f)
     | _ => None
     end else if is_whne t then
       if deep then
@@ -186,8 +186,8 @@ Definition eval_body (eval : bool -> term -> option term)
         let* P := eval true P in
         let* F := eval true F in
         let* x := eval true x in
-        Some (tAccElim sA s A R P F x t)
-      else Some (tAccElim sA s A R P F x t)
+        Some (tAccElim A R P F x t)
+      else Some (tAccElim A R P F x t)
     else None
   end.
 
@@ -203,19 +203,19 @@ Reserved Notation "[ t ⇊ u ]" (at level 0, t, u at level 50).
 Inductive bigstep : bool -> term -> term -> Set :=
 | bs_rel : forall n, [tRel n ↓ tRel n]
 | bs_sort : forall s, [tSort s ↓ tSort s]
-| bs_prod : forall s A B, [tProd A s B ↓ tProd A s B]
-| bs_lambda : forall s A t, [tLambda A s t ↓ tLambda A s t]
-| bs_app_lambda : forall s A t t₀ u r, [t ↓ tLambda A s t₀] -> [t₀[u..] ↓ r] -> [tApp t u s ↓ r]
-| bs_app_ne : forall s t t₀ u, [t ↓ t₀] -> whne t₀ -> [tApp t u s ↓ tApp t₀ u s]
+| bs_prod : forall A B, [tProd A B ↓ tProd A B]
+| bs_lambda : forall A t, [tLambda A t ↓ tLambda A t]
+| bs_app_lambda : forall A t t₀ u r, [t ↓ tLambda A t₀] -> [t₀[u..] ↓ r] -> [tApp t u ↓ r]
+| bs_app_ne : forall t t₀ u, [t ↓ t₀] -> whne t₀ -> [tApp t u ↓ tApp t₀ u]
 | bs_nat : [tNat ↓ tNat]
 | bs_zero : [tZero ↓ tZero]
 | bs_succ : forall t, [tSucc t ↓ tSucc t]
-| bs_natElim_zero : forall s P hz hs t r, [t ↓ tZero] -> [hz ↓ r] -> [tNatElim s P hz hs t ↓ r]
-| bs_natElim_succ : forall s P hz hs t t₀ r,
-  [t ↓ tSucc t₀] -> [tApp (tApp hs t₀ set) (tNatElim s P hz hs t₀) s ↓ r] -> [tNatElim s P hz hs t ↓ r]
-| bs_natElim_ne : forall s P hz hs t t₀, [t ↓ t₀] -> whne t₀ -> [tNatElim s P hz hs t ↓ tNatElim s P hz hs t₀]
+| bs_natElim_zero : forall P hz hs t r, [t ↓ tZero] -> [hz ↓ r] -> [tNatElim P hz hs t ↓ r]
+| bs_natElim_succ : forall P hz hs t t₀ r,
+  [t ↓ tSucc t₀] -> [tApp (tApp hs t₀) (tNatElim P hz hs t₀) ↓ r] -> [tNatElim P hz hs t ↓ r]
+| bs_natElim_ne : forall P hz hs t t₀, [t ↓ t₀] -> whne t₀ -> [tNatElim P hz hs t ↓ tNatElim P hz hs t₀]
 | bs_empty : forall s, [tEmpty s ↓ tEmpty s]
-| bs_emptyElim_ne : forall s P t t₀, [t ↓ t₀] -> whne t₀ -> [tEmptyElim s P t ↓ tEmptyElim s P t₀]
+| bs_emptyElim_ne : forall P t t₀, [t ↓ t₀] -> whne t₀ -> [tEmptyElim P t ↓ tEmptyElim P t₀]
 | bs_sig : forall A B, [tSig A B ↓ tSig A B]
 | bs_pair : forall A B a b, [tPair A B a b ↓ tPair A B a b]
 | bs_fst_pair : forall t A B a b r, [t ↓ tPair A B a b] -> [a ↓ r] -> [tFst t ↓ r]
@@ -229,31 +229,31 @@ Inductive bigstep : bool -> term -> term -> Set :=
 | bs_box : forall A, [tBox A ↓ tBox A]
 | bs_return : forall A t, [tReturn A t ↓ tReturn A t]
 | bs_boxElim_return : forall A A₀ P h t t₀ r,
-  [t ↓ tReturn A₀ t₀] -> [tApp h t₀ prop ↓ r] -> [tBoxElim A P h t ↓ r]
+  [t ↓ tReturn A₀ t₀] -> [tApp h t₀ ↓ r] -> [tBoxElim A P h t ↓ r]
 | bs_boxElim_ne : forall A P h t t₀, [t ↓ t₀] -> whne t₀ -> [tBoxElim A P h t ↓ tBoxElim A P h t₀]
-| bs_acc : forall sA A R x, [tAcc sA A R x ↓ tAcc sA A R x]
-| bs_accIntro : forall sA A R x f, [tAccIntro sA A R x f ↓ tAccIntro sA A R x f]
-| bs_accElim_intro : forall sA s A R P F x p sA₀ A₀ R₀ x₀ f r,
-  [p ↓ tAccIntro sA₀ A₀ R₀ x₀ f] -> [accRed sA s A R P F x f ↓ r] -> [tAccElim sA s A R P F x p ↓ r]
-| bs_accElim_ne : forall sA s A R P F x p p₀, [p ↓ p₀] -> whne p₀ -> [tAccElim sA s A R P F x p ↓ tAccElim sA s A R P F x p₀]
+| bs_acc : forall A R x, [tAcc A R x ↓ tAcc A R x]
+| bs_accIntro : forall A R x f, [tAccIntro A R x f ↓ tAccIntro A R x f]
+| bs_accElim_intro : forall A R P F x p A₀ R₀ x₀ f r,
+  [p ↓ tAccIntro A₀ R₀ x₀ f] -> [accRed A R P F x f ↓ r] -> [tAccElim A R P F x p ↓ r]
+| bs_accElim_ne : forall A R P F x p p₀, [p ↓ p₀] -> whne p₀ -> [tAccElim A R P F x p ↓ tAccElim A R P F x p₀]
 
 | dbs_rel : forall n, [tRel n ⇊ tRel n]
 | dbs_sort : forall s, [tSort s ⇊ tSort s]
-| dbs_prod : forall s A A₀ B B₀, [A ⇊ A₀] -> [B ⇊ B₀] -> [tProd A s B ⇊ tProd A₀ s B₀]
-| dbs_lambda : forall s A t t₀, [t ⇊ t₀] -> [tLambda A s t ⇊ tLambda A s t₀]
-| dbs_app_lambda : forall s A t t₀ u r, [t ↓ tLambda A s t₀] -> [t₀[u..] ⇊ r] -> [tApp t u s ⇊ r]
-| dbs_app_ne : forall s t n t₀ u u₀, [t ↓ n] -> whne n -> [n ⇊ t₀] -> [u ⇊ u₀] -> [tApp t u s ⇊ tApp t₀ u₀ s]
+| dbs_prod : forall A A₀ B B₀, [A ⇊ A₀] -> [B ⇊ B₀] -> [tProd A B ⇊ tProd A₀ B₀]
+| dbs_lambda : forall A t t₀, [t ⇊ t₀] -> [tLambda A t ⇊ tLambda A t₀]
+| dbs_app_lambda : forall A t t₀ u r, [t ↓ tLambda A t₀] -> [t₀[u..] ⇊ r] -> [tApp t u ⇊ r]
+| dbs_app_ne : forall t n t₀ u u₀, [t ↓ n] -> whne n -> [n ⇊ t₀] -> [u ⇊ u₀] -> [tApp t u ⇊ tApp t₀ u₀]
 | dbs_nat : [tNat ⇊ tNat]
 | dbs_zero : [tZero ⇊ tZero]
 | dbs_succ : forall t t₀, [t ⇊ t₀] -> [tSucc t ⇊ tSucc t₀]
-| dbs_natElim_zero : forall s P hz hs t r, [t ↓ tZero] -> [hz ⇊ r] -> [tNatElim s P hz hs t ⇊ r]
-| dbs_natElim_succ : forall s P hz hs t t₀ r,
-  [t ↓ tSucc t₀] -> [tApp (tApp hs t₀ set) (tNatElim s P hz hs t₀) s ⇊ r] -> [tNatElim s P hz hs t ⇊ r]
-| dbs_natElim_ne : forall s P P₀ hz hz₀ hs hs₀ t n t₀,
+| dbs_natElim_zero : forall P hz hs t r, [t ↓ tZero] -> [hz ⇊ r] -> [tNatElim P hz hs t ⇊ r]
+| dbs_natElim_succ : forall P hz hs t t₀ r,
+  [t ↓ tSucc t₀] -> [tApp (tApp hs t₀) (tNatElim P hz hs t₀) ⇊ r] -> [tNatElim P hz hs t ⇊ r]
+| dbs_natElim_ne : forall P P₀ hz hz₀ hs hs₀ t n t₀,
   [t ↓ n] -> whne n -> [P ⇊ P₀] -> [hz ⇊ hz₀] -> [hs ⇊ hs₀] -> [n ⇊ t₀] ->
-  [tNatElim s P hz hs t ⇊ tNatElim s P₀ hz₀ hs₀ t₀]
+  [tNatElim P hz hs t ⇊ tNatElim P₀ hz₀ hs₀ t₀]
 | dbs_empty : forall s, [tEmpty s ⇊ tEmpty s]
-| dbs_emptyElim_ne : forall s P P₀ t n t₀, [t ↓ n] -> whne n -> [P ⇊ P₀] -> [n ⇊ t₀] -> [tEmptyElim s P t ⇊ tEmptyElim s P₀ t₀]
+| dbs_emptyElim_ne : forall P P₀ t n t₀, [t ↓ n] -> whne n -> [P ⇊ P₀] -> [n ⇊ t₀] -> [tEmptyElim P t ⇊ tEmptyElim P₀ t₀]
 | dbs_sig : forall A A₀ B B₀, [A ⇊ A₀] -> [B ⇊ B₀] -> [tSig A B ⇊ tSig A₀ B₀]
 | dbs_pair : forall A B a a₀ b b₀, [a ⇊ a₀] -> [b ⇊ b₀] -> [tPair A B a b ⇊ tPair A B a₀ b₀]
 | dbs_fst_pair : forall t A B a b r, [t ↓ tPair A B a b] -> [a ⇊ r] -> [tFst t ⇊ r]
@@ -268,15 +268,15 @@ Inductive bigstep : bool -> term -> term -> Set :=
 | dbs_box : forall A A₀, [A ⇊ A₀] -> [tBox A ⇊ tBox A₀]
 | dbs_return : forall A A₀ t t₀, [A ⇊ A₀] -> [t ⇊ t₀] -> [tReturn A t ⇊ tReturn A₀ t₀]
 | dbs_boxElim_return : forall A A₀ P h t t₀ r,
-  [t ↓ tReturn A₀ t₀] -> [tApp h t₀ prop ⇊ r] -> [tBoxElim A P h t ⇊ r]
+  [t ↓ tReturn A₀ t₀] -> [tApp h t₀ ⇊ r] -> [tBoxElim A P h t ⇊ r]
 | dbs_boxElim_ne : forall A A₀ P P₀ h h₀ t n t₀, [t ↓ n] -> whne n ->
   [A ⇊ A₀] -> [P ⇊ P₀] -> [h ⇊ h₀] -> [n ⇊ t₀] -> [tBoxElim A P h t ⇊ tBoxElim A₀ P₀ h₀ t₀]
-| dbs_acc : forall sA A A₀ R R₀ x x₀, [A ⇊ A₀] -> [R ⇊ R₀] -> [x ⇊ x₀] -> [tAcc sA A R x ⇊ tAcc sA A₀ R₀ x₀]
-| dbs_accIntro : forall sA A R x f f₀, [f ⇊ f₀] -> [tAccIntro sA A R x f ⇊ tAccIntro sA A R x f₀]
-| dbs_accElim_intro : forall sA s A R P F x p sA₀ A₀ R₀ x₀ f r,
-  [p ↓ tAccIntro sA₀ A₀ R₀ x₀ f] -> [accRed sA s A R P F x f ⇊ r] -> [tAccElim sA s A R P F x p ⇊ r]
-| dbs_accElim_ne : forall sA s A R P P₀ F F₀ x x₀ p n p₀, [p ↓ n] -> whne n ->
-  [P ⇊ P₀] -> [F ⇊ F₀] -> [x ⇊ x₀] -> [n ⇊ p₀] -> [tAccElim sA s A R P F x p ⇊ tAccElim sA s A R P₀ F₀ x₀ p₀]
+| dbs_acc : forall A A₀ R R₀ x x₀, [A ⇊ A₀] -> [R ⇊ R₀] -> [x ⇊ x₀] -> [tAcc A R x ⇊ tAcc A₀ R₀ x₀]
+| dbs_accIntro : forall A R x f f₀, [f ⇊ f₀] -> [tAccIntro A R x f ⇊ tAccIntro A R x f₀]
+| dbs_accElim_intro : forall A R P F x p A₀ R₀ x₀ f r,
+  [p ↓ tAccIntro A₀ R₀ x₀ f] -> [accRed A R P F x f ⇊ r] -> [tAccElim A R P F x p ⇊ r]
+| dbs_accElim_ne : forall A R P P₀ F F₀ x x₀ p n p₀, [p ↓ n] -> whne n ->
+  [P ⇊ P₀] -> [F ⇊ F₀] -> [x ⇊ x₀] -> [n ⇊ p₀] -> [tAccElim A R P F x p ⇊ tAccElim A R P₀ F₀ x₀ p₀]
 where "[ t ↓ u ]" := (bigstep false t u)
 and "[ t ⇊ u ]" := (bigstep true t u)
 .
@@ -312,11 +312,11 @@ Qed.
   let b := fresh "b" in
   let Hb := fresh "Hb" in
   remember (f t) as b eqn:Hb; destruct b;
-  [destruct t; cbn in Hb; case_sorts; try discriminate Hb|idtac].
+  [destruct t; cbn in Hb; try discriminate Hb|idtac].
 
 #[local] Ltac caseval := match goal with
-| H : context [isLambda ?s ?t] |- _ =>
-  caseconstr (isLambda s) t
+| H : context [isLambda ?t] |- _ =>
+  caseconstr isLambda t
 | H : context [isNatConstructor ?t] |- _ =>
   caseconstr isNatConstructor t
 | H : context [isIdConstructor ?t] |- _ =>
@@ -329,8 +329,8 @@ Qed.
   caseconstr isAccConstructor t
 | |- context [isAccConstructor ?t] =>
   caseconstr isAccConstructor t
-| |- context [isLambda ?s ?t] =>
-  caseconstr (isLambda s) t
+| |- context [isLambda ?t] =>
+  caseconstr isLambda t
 | |- context [isNatConstructor ?t] =>
   caseconstr isNatConstructor t
 | |- context [isIdConstructor ?t] =>
@@ -363,7 +363,6 @@ intros k; induction (Wf_nat.lt_wf k) as [k Hk IHk].
 intros t r deep Heq.
 rewrite eval_unfold in Heq.
 destruct t; cbn; eauto.
-all: case_sorts.
 all: try match goal with |- (if ?t then _ else _) = Some _ => destruct t; [|now eauto] end.
 all: destruct k; [discriminate|].
 all: try now (
@@ -373,7 +372,6 @@ all: try now (
 + repeat expandopt.
   erewrite IHk; [|Lia.lia|tea]; cbn [bindopt].
   caseval.
-  - now eauto.
   - now eauto.
   - casenf; [|discriminate].
     destruct deep; [|congruence].
@@ -459,7 +457,7 @@ all: try (caseval; inv_whne).
 all: try (rewrite whne_is_whne; [|assumption]).
 all: try (rewrite dne_is_dne; [|assumption]; cbn).
 all: repeat (erewrite eval_mon; [..|tea]; [|Lia.lia]; cbn).
-all: try (case_sorts; reflexivity).
+all: try (reflexivity).
 Qed.
 
 Lemma eval_bigstep : forall k deep t r, eval deep t k = Some r -> bigstep deep t r.
@@ -471,7 +469,6 @@ clear IHk.
 assert (Hc : forall b, b = false -> ~~ b).
 { intros []; constructor || congruence. }
 intros * Heq; rewrite eval_unfold in Heq; destruct t, deep.
-all: case_sorts.
 all: try (destruct k; [discriminate Heq|]).
 all: repeat expandopt; try caseval; try casenf.
 all: repeat expandopt.
@@ -493,7 +490,6 @@ Qed.
 Lemma dnf_dne_bigstep : (forall t, dnf t -> forall deep, bigstep deep t t) × (forall t, dne t -> forall deep, bigstep deep t t).
 Proof.
 apply dnf_dne_rect; cbn; intros.
-all: case_sorts.
 all: destruct deep; eauto 10 using bigstep, dne_whne.
 Qed.
 
@@ -633,21 +629,21 @@ Notation "[ t ⇊ u ]" := (bigstep true t u) (at level 0, t, u at level 50).
 (** *** One-step reduction. *)
 
 Inductive OneRedAlg {deep : bool} : term -> term -> Type :=
-| BRed {s A a t} :
-    [ tApp (tLambda A s t) a s ⤳ t[a..] ]
-| appSubst {s t u a} :
+| BRed {A a t} :
+    [ tApp (tLambda A t) a ⤳ t[a..] ]
+| appSubst {t u a} :
     OneRedAlg (deep := false) t u ->
-    [ tApp t a s ⤳ tApp u a s ]
-| natElimSubst {s P hz hs n n'} :
+    [ tApp t a ⤳ tApp u a ]
+| natElimSubst {P hz hs n n'} :
     OneRedAlg (deep := false) n n' ->
-    [ tNatElim s P hz hs n ⤳ tNatElim s P hz hs n' ]
-| natElimZero {s P hz hs} :
-    [ tNatElim s P hz hs tZero ⤳ hz ]
-| natElimSucc {s P hz hs n} :
-    [ tNatElim s P hz hs (tSucc n) ⤳ tApp (tApp hs n set) (tNatElim s P hz hs n) s ]
-| emptyElimSubst {s P e e'} :
+    [ tNatElim P hz hs n ⤳ tNatElim P hz hs n' ]
+| natElimZero {P hz hs} :
+    [ tNatElim P hz hs tZero ⤳ hz ]
+| natElimSucc {P hz hs n} :
+    [ tNatElim P hz hs (tSucc n) ⤳ tApp (tApp hs n) (tNatElim P hz hs n) ]
+| emptyElimSubst {P e e'} :
     OneRedAlg (deep := false) e e' ->
-    [tEmptyElim s P e ⤳ tEmptyElim s P e']
+    [tEmptyElim P e ⤳ tEmptyElim P e']
 | fstSubst {p p'} :
     OneRedAlg (deep := false) p p' ->
     [ tFst p ⤳ tFst p']
@@ -664,42 +660,42 @@ Inductive OneRedAlg {deep : bool} : term -> term -> Type :=
   OneRedAlg (deep := false) e e' ->
   [ tIdElim A x P hr y e ⤳ tIdElim A x P hr y e' ]
 | boxElimReturn {A A' P h t} :
-  [ tBoxElim A P h (tReturn A' t) ⤳ tApp h t prop ]
+  [ tBoxElim A P h (tReturn A' t) ⤳ tApp h t ]
 | boxElimSubst {A P h t t'} :
   OneRedAlg (deep := false) t t' ->
   [ tBoxElim A P h t ⤳ tBoxElim A P h t' ]
-| accElimIntro {sA s A R P F x sA' A' R' x' f} :
-  [ tAccElim sA s A R P F x (tAccIntro sA' A' R' x' f) ⤳ accRed sA s A R P F x f ]
-| accElimSubst {sA s A R P F x p p'} :
+| accElimIntro {A R P F x A' R' x' f} :
+  [ tAccElim A R P F x (tAccIntro A' R' x' f) ⤳ accRed A R P F x f ]
+| accElimSubst {A R P F x p p'} :
   OneRedAlg (deep := false) p p' ->
-  [ tAccElim sA s A R P F x p ⤳ tAccElim sA s A R P F x p' ]
+  [ tAccElim A R P F x p ⤳ tAccElim A R P F x p' ]
 
 (* Hereditary normal forms *)
 
-| prodDom {s A A' B} : deep ->
-  [ A ⤳ A' ] -> [ tProd A s B ⤳ tProd A' s B ]
-| prodCod {s A B B'} : deep ->
-  dnf A -> [ B ⤳ B' ] -> [ tProd A s B ⤳ tProd A s B' ]
-| lamBody {s A t t'} : deep ->
-  [ t ⤳ t' ] -> [ tLambda A s t ⤳ tLambda A s t' ]
-| appHead {s t t' u} : deep ->
-  whne t -> [ t ⤳ t' ] -> [ tApp t u s ⤳ tApp t' u s ]
-| appSubstNe {s t u u'} : deep ->
-  dne t -> [ u ⤳ u' ] -> [ tApp t u s ⤳ tApp t u' s ]
+| prodDom {A A' B} : deep ->
+  [ A ⤳ A' ] -> [ tProd A B ⤳ tProd A' B ]
+| prodCod {A B B'} : deep ->
+  dnf A -> [ B ⤳ B' ] -> [ tProd A B ⤳ tProd A B' ]
+| lamBody {A t t'} : deep ->
+  [ t ⤳ t' ] -> [ tLambda A t ⤳ tLambda A t' ]
+| appHead {t t' u} : deep ->
+  whne t -> [ t ⤳ t' ] -> [ tApp t u ⤳ tApp t' u ]
+| appSubstNe {t u u'} : deep ->
+  dne t -> [ u ⤳ u' ] -> [ tApp t u ⤳ tApp t u' ]
 | succArg {t t'} : deep ->
   [ t ⤳ t' ] -> [ tSucc t ⤳ tSucc t' ]
-| natElimHead {s P hz hs n n'} : deep ->
-  whne n -> [ n ⤳ n' ] -> [ tNatElim s P hz hs n ⤳ tNatElim s P hz hs n' ]
-| natElimPred {s P P' hz hs n} : deep ->
-  dne n -> [ P ⤳ P' ] -> [ tNatElim s P hz hs n ⤳ tNatElim s P' hz hs n ]
-| natElimBranchZero {s P hz hz' hs n} : deep ->
-  dne n -> dnf P -> [ hz ⤳ hz' ] -> [ tNatElim s P hz hs n ⤳ tNatElim s P hz' hs n ]
-| natElimBranchSucc {s P hz hs hs' n} : deep ->
-  dne n -> dnf P -> dnf hz -> [ hs ⤳ hs' ] -> [ tNatElim s P hz hs n ⤳ tNatElim s P hz hs' n ]
-| emptyElimHead {s P n n'} : deep ->
-  whne n -> [ n ⤳ n' ] -> [ tEmptyElim s P n ⤳ tEmptyElim s P n' ]
-| emptyElimPred {s P P' n} : deep ->
-  dne n -> [ P ⤳ P' ] -> [ tEmptyElim s P n ⤳ tEmptyElim s P' n ]
+| natElimHead {P hz hs n n'} : deep ->
+  whne n -> [ n ⤳ n' ] -> [ tNatElim P hz hs n ⤳ tNatElim P hz hs n' ]
+| natElimPred {P P' hz hs n} : deep ->
+  dne n -> [ P ⤳ P' ] -> [ tNatElim P hz hs n ⤳ tNatElim P' hz hs n ]
+| natElimBranchZero {P hz hz' hs n} : deep ->
+  dne n -> dnf P -> [ hz ⤳ hz' ] -> [ tNatElim P hz hs n ⤳ tNatElim P hz' hs n ]
+| natElimBranchSucc {P hz hs hs' n} : deep ->
+  dne n -> dnf P -> dnf hz -> [ hs ⤳ hs' ] -> [ tNatElim P hz hs n ⤳ tNatElim P hz hs' n ]
+| emptyElimHead {P n n'} : deep ->
+  whne n -> [ n ⤳ n' ] -> [ tEmptyElim P n ⤳ tEmptyElim P n' ]
+| emptyElimPred {P P' n} : deep ->
+  dne n -> [ P ⤳ P' ] -> [ tEmptyElim P n ⤳ tEmptyElim P' n ]
 | sigDom {A A' B} : deep ->
   [ A ⤳ A' ] -> [ tSig A B ⤳ tSig A' B ]
 | sigCod {A B B'} : deep ->
@@ -757,22 +753,22 @@ Inductive OneRedAlg {deep : bool} : term -> term -> Type :=
   dne t -> dnf A -> [ P ⤳ P' ] -> [ tBoxElim A P h t ⤳ tBoxElim A P' h t ]
 | boxElimBranch {A P h h' t} : deep ->
   dne t -> dnf A -> dnf P -> [ h ⤳ h' ] -> [ tBoxElim A P h t ⤳ tBoxElim A P h' t ]
-| accDom {sA A A' R x} : deep ->
-  [ A ⤳ A' ] -> [ tAcc sA A R x ⤳ tAcc sA A' R x ]
-| accOrd {sA A R R' x} : deep ->
-  dnf A -> [ R ⤳ R' ] -> [ tAcc sA A R x ⤳ tAcc sA A R' x ]
-| accArg {sA A R x x'} : deep ->
-  dnf A -> dnf R -> [ x ⤳ x' ] -> [ tAcc sA A R x ⤳ tAcc sA A R x' ]
-| accIntroArg {sA A R x f f'} : deep ->
-  [ f ⤳ f' ] -> [ tAccIntro sA A R x f ⤳ tAccIntro sA A R x f' ]
-| accElimHead {sA s A R P F x p p'} : deep ->
-  whne p -> [ p ⤳ p' ] -> [ tAccElim sA s A R P F x p ⤳ tAccElim sA s A R P F x p' ]
-| accElimPred {sA s A R P P' F x p} : deep ->
-  dne p -> [ P ⤳ P' ] -> [ tAccElim sA s A R P F x p ⤳ tAccElim sA s A R P' F x p ]
-| accElimBranch {sA s A R P F F' x p} : deep ->
-  dne p -> dnf P -> [ F ⤳ F' ] -> [ tAccElim sA s A R P F x p ⤳ tAccElim sA s A R P F' x p ]
-| accElimArg {sA s A R P F x x' p} : deep ->
-  dne p -> dnf P -> dnf F -> [ x ⤳ x' ] -> [ tAccElim sA s A R P F x p ⤳ tAccElim sA s A R P F x' p ]
+| accDom {A A' R x} : deep ->
+  [ A ⤳ A' ] -> [ tAcc A R x ⤳ tAcc A' R x ]
+| accOrd {A R R' x} : deep ->
+  dnf A -> [ R ⤳ R' ] -> [ tAcc A R x ⤳ tAcc A R' x ]
+| accArg {A R x x'} : deep ->
+  dnf A -> dnf R -> [ x ⤳ x' ] -> [ tAcc A R x ⤳ tAcc A R x' ]
+| accIntroArg {A R x f f'} : deep ->
+  [ f ⤳ f' ] -> [ tAccIntro A R x f ⤳ tAccIntro A R x f' ]
+| accElimHead {A R P F x p p'} : deep ->
+  whne p -> [ p ⤳ p' ] -> [ tAccElim A R P F x p ⤳ tAccElim A R P F x p' ]
+| accElimPred {A R P P' F x p} : deep ->
+  dne p -> [ P ⤳ P' ] -> [ tAccElim A R P F x p ⤳ tAccElim A R P' F x p ]
+| accElimBranch {A R P F F' x p} : deep ->
+  dne p -> dnf P -> [ F ⤳ F' ] -> [ tAccElim A R P F x p ⤳ tAccElim A R P F' x p ]
+| accElimArg {A R P F x x' p} : deep ->
+  dne p -> dnf P -> dnf F -> [ x ⤳ x' ] -> [ tAccElim A R P F x p ⤳ tAccElim A R P F x' p ]
 
 where "[ t ⤳ t' ]" := (OneRedAlg t t') : typing_scope.
 
@@ -1027,15 +1023,15 @@ Qed.
 
 (** Helpers *)
 
-Lemma oredalg_appSubst s t t' u :
-  [ t ⤳ t' ] -> [ tApp t u s ⤳ tApp t' u s ].
+Lemma oredalg_appSubst t t' u :
+  [ t ⤳ t' ] -> [ tApp t u ⤳ tApp t' u ].
 Proof.
 intros; now constructor.
 Qed.
 
-Lemma oredalg_natElimSubst {s P hz hs n n'} :
+Lemma oredalg_natElimSubst {P hz hs n n'} :
   [ n ⤳ n' ] ->
-  [ tNatElim s P hz hs n ⤳ tNatElim s P hz hs n' ].
+  [ tNatElim P hz hs n ⤳ tNatElim P hz hs n' ].
 Proof.
 intros; now constructor.
 Qed.
@@ -1050,7 +1046,7 @@ all: try now (econstructor; try apply dnf_ren; try apply dne_ren; try apply whne
 all: try now (econstructor; eauto using dnf_ren, upRen_term_term_inj).
 + replace (t[a..]⟨ρ⟩) with (t⟨upRen_term_term ρ⟩)[a⟨ρ⟩..] by now bsimpl.
   now constructor.
-+ change (OneRedAlg (deep := deep) (tAccElim sA s A R P F x (tAccIntro sA' A' R' x' f))⟨ρ⟩ (accRed sA s A R P F x f)⟨ρ⟩).
++ change (OneRedAlg (deep := deep) (tAccElim A R P F x (tAccIntro A' R' x' f))⟨ρ⟩ (accRed A R P F x f)⟨ρ⟩).
   rewrite accRed_ren; constructor.
 Qed.
 
@@ -1077,11 +1073,11 @@ Qed.
 
 (** Invertibility *)
 
-Lemma redalg_app_inv : forall s n n' t t', whne n -> [tApp n t s ⇶* tApp n' t' s] -> [n ⇶* n'].
+Lemma redalg_app_inv : forall n n' t t', whne n -> [tApp n t ⇶* tApp n' t'] -> [n ⇶* n'].
 Proof.
-intros s n n' t t' Hn Hr.
-remember (tApp n t s) as a eqn:Ha.
-remember (tApp n' t' s) as a' eqn:Ha'.
+intros n n' t t' Hn Hr.
+remember (tApp n t) as a eqn:Ha.
+remember (tApp n' t') as a' eqn:Ha'.
 revert n n' t t' Ha Ha' Hn.
 induction Hr; intros; subst.
 + injection Ha'; intros; subst; reflexivity.
@@ -1126,8 +1122,8 @@ intros deep t u ρ Hρ Hr.
 remember t⟨ρ⟩ as t' eqn:Ht.
 remember u⟨ρ⟩ as u' eqn:Hu.
 revert t u ρ Ht Hu Hρ; induction Hr; intros t₀ u₀ ρ Ht Hu Hρ.
-all: try match type of Hu with accRed _ _ _ _ _ _ _ _ = _ =>
-  destruct t₀ as [| | | | | | | | | | | | | | | | | | | | | | |? ? ? ? ? ? ? q]; cbn in Ht; try discriminate Ht;
+all: try match type of Hu with accRed _ _ _ _ _ _ = _ =>
+  destruct t₀ as [| | | | | | | | | | | | | | | | | | | | | | |? ? ? ? ? q]; cbn in Ht; try discriminate Ht;
   destruct q; try discriminate Ht; injection Ht; intros; subst;
   rewrite <- accRed_ren in Hu; apply ren_inj_inv in Hu; [|exact Hρ]; subst; constructor
 end.
@@ -1148,22 +1144,22 @@ Qed.
 
 Ltac unren t := lazymatch t with
 | ?t⟨?ρ⟩ => open_constr:(_ : term)
-| tProd ?t ?s ?u =>
+| tProd ?t ?u =>
   let t := unren t in
   let u := unren u in
-  constr:(tProd t s u)
+  constr:(tProd t u)
 | tSig ?t ?u =>
   let t := unren t in
   let u := unren u in
   constr:(tSig t u)
-| tApp ?t ?u ?s =>
+| tApp ?t ?u =>
   let t := unren t in
   let u := unren u in
-  constr:(tApp t u s)
-| tLambda ?t ?s ?u =>
+  constr:(tApp t u)
+| tLambda ?t ?u =>
   let t := unren t in
   let u := unren u in
-  constr:(tLambda t s u)
+  constr:(tLambda t u)
 | tFst ?t =>
   let t := unren t in
   constr:(tFst t)
@@ -1173,12 +1169,12 @@ Ltac unren t := lazymatch t with
 | tSucc ?t =>
   let t := unren t in
   constr:(tSucc t)
-| tNatElim ?s ?P ?hz ?hs ?t =>
+| tNatElim ?P ?hz ?hs ?t =>
   let P := unren P in
   let hz := unren hz in
   let hs := unren hs in
   let t := unren t in
-  constr:(tNatElim s P hz hs t)
+  constr:(tNatElim P hz hs t)
 | tId ?A ?x ?y =>
   let A := unren A in
   let x := unren x in
@@ -1209,35 +1205,35 @@ Ltac unren t := lazymatch t with
   let h := unren h in
   let t := unren t in
   constr:(tBoxElim A P h t)
-| tEmptyElim ?s ?P ?t =>
+| tEmptyElim ?P ?t =>
   let P := unren P in
   let t := unren t in
-  constr:(tEmptyElim s P t)
+  constr:(tEmptyElim P t)
 | tPair ?A ?B ?a ?b =>
   let A := unren A in
   let B := unren B in
   let a := unren a in
   let b := unren b in
   constr:(tPair A B a b)
-| tAcc ?sA ?A ?R ?x =>
+| tAcc ?A ?R ?x =>
   let A := unren A in
   let R := unren R in
   let x := unren x in
-  constr:(tAcc sA A R x)
-| tAccIntro ?sA ?A ?R ?x ?f =>
+  constr:(tAcc A R x)
+| tAccIntro ?A ?R ?x ?f =>
   let A := unren A in
   let R := unren R in
   let x := unren x in
   let f := unren f in
-  constr:(tAccIntro sA A R x f)
-| tAccElim ?sA ?s ?A ?R ?P ?F ?x ?p =>
+  constr:(tAccIntro A R x f)
+| tAccElim ?A ?R ?P ?F ?x ?p =>
   let A := unren A in
   let R := unren R in
   let P := unren P in
   let F := unren F in
   let x := unren x in
   let p := unren p in
-  constr:(tAccElim sA s A R P F x p)
+  constr:(tAccElim A R P F x p)
 | _ => t
 end.
 
@@ -1296,7 +1292,7 @@ Qed.
 
 (** Derived rules *)
 
-Lemma redalg_app {s t t' u} : [t ⤳* t'] -> [tApp t u s ⤳* tApp t' u s].
+Lemma redalg_app {t t' u} : [t ⤳* t'] -> [tApp t u ⤳* tApp t' u].
 Proof.
 induction 1.
 + reflexivity.
@@ -1304,7 +1300,7 @@ induction 1.
   now econstructor.
 Qed.
 
-Lemma redalg_natElim {s P hs hz t t'} : [t ⤳* t'] -> [tNatElim s P hs hz t ⤳* tNatElim s P hs hz t'].
+Lemma redalg_natElim {P hs hz t t'} : [t ⤳* t'] -> [tNatElim P hs hz t ⤳* tNatElim P hs hz t'].
 Proof.
 induction 1.
 + reflexivity.
@@ -1312,7 +1308,7 @@ induction 1.
   now econstructor.
 Qed.
 
-Lemma redalg_natEmpty {s P t t'} : [t ⤳* t'] -> [tEmptyElim s P t ⤳* tEmptyElim s P t'].
+Lemma redalg_natEmpty {P t t'} : [t ⤳* t'] -> [tEmptyElim P t ⤳* tEmptyElim P t'].
 Proof.
 induction 1.
 + reflexivity.
@@ -1346,7 +1342,7 @@ Proof.
   econstructor; tea; now constructor.
 Qed.
 
-Lemma redalg_accElim {sA s A R P F x t t'} : [t ⤳* t'] -> [tAccElim sA s A R P F x t ⤳* tAccElim sA s A R P F x t'].
+Lemma redalg_accElim {A R P F x t t'} : [t ⤳* t'] -> [tAccElim A R P F x t ⤳* tAccElim A R P F x t'].
 Proof.
   induction 1; [reflexivity|].
   econstructor; tea; now constructor.
@@ -1361,12 +1357,12 @@ Proof. intros; econstructor;[tea|reflexivity]. Qed.
 Lemma gredalg_one_step {deep t t'} : @OneRedAlg deep t t' -> @RedClosureAlg deep t t'.
 Proof. intros; econstructor;[tea|reflexivity]. Qed.
 
-Lemma dredalg_prod : forall s A A₀ B B₀,
+Lemma dredalg_prod : forall A A₀ B B₀,
   [A ⇶* A₀] -> dnf A₀ ->
-  [B ⇶* B₀] -> [tProd A s B ⇶* tProd A₀ s B₀].
+  [B ⇶* B₀] -> [tProd A B ⇶* tProd A₀ B₀].
 Proof.
-intros s A A₀ B B₀ HRA HAnf HRB.
-transitivity (tProd A₀ s B).
+intros A A₀ B B₀ HRA HAnf HRB.
+transitivity (tProd A₀ B).
 - clear - HRA HAnf; induction HRA.
   * constructor.
   * econstructor; [|now eauto].
@@ -1377,20 +1373,20 @@ transitivity (tProd A₀ s B).
     now constructor.
 Qed.
 
-Lemma dredalg_lambda : forall s A t t₀,
-  [t ⇶* t₀] -> [tLambda A s t ⇶* tLambda A s t₀].
+Lemma dredalg_lambda : forall A t t₀,
+  [t ⇶* t₀] -> [tLambda A t ⇶* tLambda A t₀].
 Proof.
-intros s A t t₀ HRt.
+intros A t t₀ HRt.
 induction HRt.
 - constructor.
 - econstructor; [|now eauto].
   now constructor.
 Qed.
 
-Lemma dredalg_app_head : forall s t t₀ u,
-  whne t -> [t ⇶* t₀] -> [tApp t u s ⇶* tApp t₀ u s].
+Lemma dredalg_app_head : forall t t₀ u,
+  whne t -> [t ⇶* t₀] -> [tApp t u ⇶* tApp t₀ u].
 Proof.
-intros s t t₀ u Ht HRt; induction HRt.
+intros t t₀ u Ht HRt; induction HRt.
 + constructor.
 + assert (whne t') by now eapply dred_whne.
   etransitivity; [|now apply IHHRt].
@@ -1398,12 +1394,12 @@ intros s t t₀ u Ht HRt; induction HRt.
   now constructor.
 Qed.
 
-Lemma dredalg_app : forall s t t₀ u u₀,
+Lemma dredalg_app : forall t t₀ u u₀,
   whne t ->
-  [t ⇶* t₀] -> dne t₀ -> [u ⇶* u₀] -> [tApp t u s ⇶* tApp t₀ u₀ s].
+  [t ⇶* t₀] -> dne t₀ -> [u ⇶* u₀] -> [tApp t u ⇶* tApp t₀ u₀].
 Proof.
-intros s t t₀ u u₀ Ht HRt Htnf Hru.
-transitivity (tApp t₀ u s); [now apply dredalg_app_head|].
+intros t t₀ u u₀ Ht HRt Htnf Hru.
+transitivity (tApp t₀ u); [now apply dredalg_app_head|].
 clear - Htnf Hru; induction Hru.
 + constructor.
 + econstructor; [|tea].
@@ -1474,15 +1470,15 @@ intros n n₀ HRn; induction HRn.
   now constructor.
 Qed.
 
-Lemma dredalg_natElim : forall s P P₀ hz hz₀ hs hs₀ t t₀,
+Lemma dredalg_natElim : forall P P₀ hz hz₀ hs hs₀ t t₀,
   whne t -> [t ⇶* t₀] -> dne t₀ ->
   [P ⇶* P₀] -> dnf P₀ -> [hz ⇶* hz₀] -> dnf hz₀ -> [hs ⇶* hs₀] -> dnf hs₀ ->
-  [tNatElim s P hz hs t ⇶* tNatElim s P₀ hz₀ hs₀ t₀].
+  [tNatElim P hz hs t ⇶* tNatElim P₀ hz₀ hs₀ t₀].
 Proof.
-intros s P P₀ hz hz₀ hs hs₀ t t₀ Ht HRt Hne HRP HP HRhz Hhz HRhs Hhs.
-transitivity (tNatElim s P hz hs t₀);
-  [|transitivity (tNatElim s P₀ hz hs t₀);
-    [|transitivity (tNatElim s P₀ hz₀ hs t₀)]].
+intros P P₀ hz hz₀ hs hs₀ t t₀ Ht HRt Hne HRP HP HRhz Hhz HRhs Hhs.
+transitivity (tNatElim P hz hs t₀);
+  [|transitivity (tNatElim P₀ hz hs t₀);
+    [|transitivity (tNatElim P₀ hz₀ hs t₀)]].
 - clear - HRt Ht Hne; induction HRt.
   + constructor.
   + assert (whne t') by now eapply dred_whne.
@@ -1502,13 +1498,13 @@ transitivity (tNatElim s P hz hs t₀);
     constructor; eauto.
 Qed.
 
-Lemma dredalg_emptyElim : forall s P P₀ t t₀,
+Lemma dredalg_emptyElim : forall P P₀ t t₀,
   whne t -> [t ⇶* t₀] -> dne t₀ ->
   [P ⇶* P₀] -> dnf P₀ ->
-  [tEmptyElim s P t ⇶* tEmptyElim s P₀ t₀].
+  [tEmptyElim P t ⇶* tEmptyElim P₀ t₀].
 Proof.
-intros s P P₀ t t₀ Ht HRt Hne HRP HP.
-transitivity (tEmptyElim s P t₀).
+intros P P₀ t t₀ Ht HRt Hne HRP HP.
+transitivity (tEmptyElim P t₀).
 - clear - HRt Ht Hne; induction HRt.
   + constructor.
   + assert (whne t') by now eapply dred_whne.
@@ -1645,31 +1641,31 @@ transitivity (tBoxElim A P h t₀);
     constructor; eauto.
 Qed.
 
-Lemma dredalg_acc : forall sA A A₀ R R₀ x x₀,
+Lemma dredalg_acc : forall A A₀ R R₀ x x₀,
   [A ⇶* A₀] -> dnf A₀ -> [R ⇶* R₀] -> dnf R₀ -> [x ⇶* x₀] ->
-  [tAcc sA A R x ⇶* tAcc sA A₀ R₀ x₀].
+  [tAcc A R x ⇶* tAcc A₀ R₀ x₀].
 Proof.
-intros sA A A₀ R R₀ x x₀ HRA HA HRR HR HRx.
-transitivity (tAcc sA A₀ R x); [|transitivity (tAcc sA A₀ R₀ x)].
+intros A A₀ R R₀ x x₀ HRA HA HRR HR HRx.
+transitivity (tAcc A₀ R x); [|transitivity (tAcc A₀ R₀ x)].
 - clear - HRA; induction HRA; [constructor|econstructor; [|now eauto]; now constructor].
 - clear - HA HRR; induction HRR; [constructor|econstructor; [|now eauto]; now constructor].
 - clear - HA HR HRx; induction HRx; [constructor|econstructor; [|now eauto]; now constructor].
 Qed.
 
-Lemma dredalg_accIntro : forall sA A R x f f₀, [f ⇶* f₀] -> [tAccIntro sA A R x f ⇶* tAccIntro sA A R x f₀].
+Lemma dredalg_accIntro : forall A R x f f₀, [f ⇶* f₀] -> [tAccIntro A R x f ⇶* tAccIntro A R x f₀].
 Proof.
 intros * HR; induction HR; [constructor|econstructor; [|tea]; now constructor].
 Qed.
 
-Lemma dredalg_accElim : forall sA s A R P P₀ F F₀ x x₀ p p₀,
+Lemma dredalg_accElim : forall A R P P₀ F F₀ x x₀ p p₀,
   whne p -> [p ⇶* p₀] -> dne p₀ ->
   [P ⇶* P₀] -> dnf P₀ -> [F ⇶* F₀] -> dnf F₀ -> [x ⇶* x₀] ->
-  [tAccElim sA s A R P F x p ⇶* tAccElim sA s A R P₀ F₀ x₀ p₀].
+  [tAccElim A R P F x p ⇶* tAccElim A R P₀ F₀ x₀ p₀].
 Proof.
-intros sA s A R P P₀ F F₀ x x₀ p p₀ Hp HRp Hne HRP HP HRF HF HRx.
-transitivity (tAccElim sA s A R P F x p₀);
-  [|transitivity (tAccElim sA s A R P₀ F x p₀);
-    [|transitivity (tAccElim sA s A R P₀ F₀ x p₀)]].
+intros A R P P₀ F F₀ x x₀ p p₀ Hp HRp Hne HRP HP HRF HF HRx.
+transitivity (tAccElim A R P F x p₀);
+  [|transitivity (tAccElim A R P₀ F x p₀);
+    [|transitivity (tAccElim A R P₀ F₀ x p₀)]].
 - clear - HRp Hp; induction HRp; [constructor|].
   assert (whne t') by now eapply dred_whne.
   econstructor; [|now eauto]; now constructor.
@@ -1755,7 +1751,7 @@ Proof.
 intros; now eapply bigstep_dredalg, eval_bigstep.
 Qed.
 
-Lemma eta_expand_beta {s A t} : [(eta_expand s (tLambda A s t)) ⤳ t].
+Lemma eta_expand_beta {A t} : [(eta_expand (tLambda A t)) ⤳ t].
 Proof.
   cbn.
   evar (t' : term).

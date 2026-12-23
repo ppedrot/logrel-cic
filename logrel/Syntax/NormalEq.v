@@ -11,26 +11,26 @@ Proof.
 reflexivity.
 Qed.
 
-Lemma eqnf_tProd {s A A' B B'} : eqnf A A' -> eqnf B B' -> eqnf (tProd A s B) (tProd A' s B').
+Lemma eqnf_tProd {A A' B B'} : eqnf A A' -> eqnf B B' -> eqnf (tProd A B) (tProd A' B').
 Proof.
 unfold eqnf; cbn; now intros -> ->.
 Qed.
 
-Lemma eqnf_tLambda {s A A' t t'} : eqnf t t' -> eqnf (tLambda A s t) (tLambda A' s t').
+Lemma eqnf_tLambda {A A' t t'} : eqnf t t' -> eqnf (tLambda A t) (tLambda A' t').
 Proof.
 unfold eqnf; cbn; now intros ->.
 Qed.
 
-Lemma eqnf_tLambda_whne {s A t n} :
-  eqnf t (eta_expand s n) -> eqnf (tLambda A s t) n.
+Lemma eqnf_tLambda_whne {A t n} :
+  eqnf t (eta_expand n) -> eqnf (tLambda A t) n.
 Proof.
-unfold eqnf; cbn; intros ->; cbn.
+unfold eqnf; cbn -[get_eta_fun]; intros ->; cbn -[get_eta_fun].
 rewrite <- erase_ren; [|apply shift_inj].
 now rewrite get_eta_fun_eta.
 Qed.
 
-Lemma eqnf_whne_tLambda {s A t n} :
-  eqnf (eta_expand s n) t -> eqnf n (tLambda A s t).
+Lemma eqnf_whne_tLambda {A t n} :
+  eqnf (eta_expand n) t -> eqnf n (tLambda A t).
 Proof.
 intros; symmetry; apply eqnf_tLambda_whne; now symmetry.
 Qed.
@@ -95,19 +95,19 @@ Proof.
 reflexivity.
 Qed.
 
-Lemma eqnf_tApp {s n n' t t'} : eqnf n n' -> eqnf t t' -> eqnf (tApp n t s) (tApp n' t' s).
+Lemma eqnf_tApp {n n' t t'} : eqnf n n' -> eqnf t t' -> eqnf (tApp n t) (tApp n' t').
 Proof.
 unfold eqnf; cbn; now intros -> ->.
 Qed.
 
-Lemma eqnf_tNatElim {s P P' hz hz' hs hs' n n'} :
-  eqnf P P' -> eqnf hz hz' -> eqnf hs hs' -> eqnf n n' -> eqnf (tNatElim s P hz hs n) (tNatElim s P' hz' hs' n').
+Lemma eqnf_tNatElim {P P' hz hz' hs hs' n n'} :
+  eqnf P P' -> eqnf hz hz' -> eqnf hs hs' -> eqnf n n' -> eqnf (tNatElim P hz hs n) (tNatElim P' hz' hs' n').
 Proof.
 unfold eqnf; cbn; now intros -> -> -> ->.
 Qed.
 
-Lemma eqnf_tEmptyElim {s P P' n n'} :
-  eqnf P P' -> eqnf n n' -> eqnf (tEmptyElim s P n) (tEmptyElim s P' n').
+Lemma eqnf_tEmptyElim {P P' n n'} :
+  eqnf P P' -> eqnf n n' -> eqnf (tEmptyElim P n) (tEmptyElim P' n').
 Proof.
 unfold eqnf; cbn; now intros -> ->.
 Qed.
@@ -148,19 +148,19 @@ Proof.
 unfold eqnf; cbn; now intros -> -> -> ->.
 Qed.
 
-Lemma eqnf_tAcc {sA A A' R R' x x'} : eqnf A A' -> eqnf R R' -> eqnf x x' -> eqnf (tAcc sA A R x) (tAcc sA A' R' x').
+Lemma eqnf_tAcc {A A' R R' x x'} : eqnf A A' -> eqnf R R' -> eqnf x x' -> eqnf (tAcc A R x) (tAcc A' R' x').
 Proof.
 unfold eqnf; cbn; now intros -> -> ->.
 Qed.
 
-Lemma eqnf_tAccIntro {sA A A' R R' x x' f f'} : eqnf f f' -> eqnf (tAccIntro sA A R x f) (tAccIntro sA A' R' x' f').
+Lemma eqnf_tAccIntro {A A' R R' x x' f f'} : eqnf f f' -> eqnf (tAccIntro A R x f) (tAccIntro A' R' x' f').
 Proof.
 unfold eqnf; cbn; now intros ->.
 Qed.
 
-Lemma eqnf_tAccElim {sA s A A' R R' P P' F F' x x' p p'} :
+Lemma eqnf_tAccElim {A A' R R' P P' F F' x x' p p'} :
   eqnf P P' -> eqnf F F' -> eqnf x x' -> eqnf p p' ->
-  eqnf (tAccElim sA s A R P F x p) (tAccElim sA s A' R' P' F' x' p').
+  eqnf (tAccElim A R P F x p) (tAccElim A' R' P' F' x' p').
 Proof.
 unfold eqnf; cbn; now intros -> -> -> ->.
 Qed.

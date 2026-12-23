@@ -6,9 +6,8 @@ From LogRel.Syntax Require Import BasicAst Context Closed.
 
 (** Deep normal forms *)
 
-(** Only the abstractions whose domain has the right sort can be applied *)
-Definition isLambda (s : sort) (t : term) := match t with
-| tLambda _ s' _ => match s, s' with set, set | prop, prop => true | _, _ => false end
+Definition isLambda (t : term) := match t with
+| tLambda _ _ => true
 | _ => false
 end.
 
@@ -35,7 +34,7 @@ Definition isBoxConstructor (t : term) := match t with
 end.
 
 Definition isAccConstructor (t : term) := match t with
-| tAccIntro _ _ _ _ _ => true
+| tAccIntro _ _ _ _ => true
 | _ => false
 end.
 
@@ -43,8 +42,8 @@ Unset Elimination Schemes.
 
 Inductive dnf : term -> Set :=
   | dnf_tSort {s} : dnf (tSort s)
-  | dnf_tProd {s A B} : dnf A -> dnf B -> dnf (tProd A s B)
-  | dnf_tLambda {s A t} : dnf t -> dnf (tLambda A s t)
+  | dnf_tProd {A B} : dnf A -> dnf B -> dnf (tProd A B)
+  | dnf_tLambda {A t} : dnf t -> dnf (tLambda A t)
   | dnf_tNat : dnf tNat
   | dnf_tZero : dnf tZero
   | dnf_tSucc {n} : dnf n -> dnf (tSucc n)
@@ -55,19 +54,19 @@ Inductive dnf : term -> Set :=
   | dnf_tRefl {A x} : dnf A -> dnf x -> dnf (tRefl A x)
   | dnf_tBox {A} : dnf A -> dnf (tBox A)
   | dnf_tReturn {A t} : dnf A -> dnf t -> dnf (tReturn A t)
-  | dnf_tAcc {sA A R x} : dnf A -> dnf R -> dnf x -> dnf (tAcc sA A R x)
-  | dnf_tAccIntro {sA A R x f} : dnf f -> dnf (tAccIntro sA A R x f)
+  | dnf_tAcc {A R x} : dnf A -> dnf R -> dnf x -> dnf (tAcc A R x)
+  | dnf_tAccIntro {A R x f} : dnf f -> dnf (tAccIntro A R x f)
   | dnf_dne {n} : dne n -> dnf n
 with dne : term -> Set :=
   | dne_tRel {v} : dne (tRel v)
-  | dne_tApp {s n t} : dne n -> dnf t -> dne (tApp n t s)
-  | dne_tNatElim {s P hz hs n} : dnf P -> dnf hz -> dnf hs -> dne n -> dne (tNatElim s P hz hs n)
-  | dne_tEmptyElim {s P n} : dnf P -> dne n -> dne (tEmptyElim s P n)
+  | dne_tApp {n t} : dne n -> dnf t -> dne (tApp n t)
+  | dne_tNatElim {P hz hs n} : dnf P -> dnf hz -> dnf hs -> dne n -> dne (tNatElim P hz hs n)
+  | dne_tEmptyElim {P n} : dnf P -> dne n -> dne (tEmptyElim P n)
   | dne_tFst {n} : dne n -> dne (tFst n)
   | dne_tSnd {n} : dne n -> dne (tSnd n)
   | dne_tIdElim {A x P hr y e} : dnf A -> dnf x -> dnf P -> dnf hr -> dnf y -> dne e -> dne (tIdElim A x P hr y e)
   | dne_tBoxElim {A P h t} : dnf A -> dnf P -> dnf h -> dne t -> dne (tBoxElim A P h t)
-  | dne_tAccElim {sA s A R P F x p} : dnf P -> dnf F -> dnf x -> dne p -> dne (tAccElim sA s A R P F x p)
+  | dne_tAccElim {A R P F x p} : dnf P -> dnf F -> dnf x -> dne p -> dne (tAccElim A R P F x p)
 
 .
 
@@ -86,8 +85,8 @@ Definition dnf_dne_rect P Q p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12 p13 p14 p15 p
 
 Inductive whnf : term -> Type :=
   | whnf_tSort {s} : whnf (tSort s)
-  | whnf_tProd {s A B} : whnf (tProd A s B)
-  | whnf_tLambda {s A t} : whnf (tLambda A s t)
+  | whnf_tProd {A B} : whnf (tProd A B)
+  | whnf_tLambda {A t} : whnf (tLambda A t)
   | whnf_tNat : whnf tNat
   | whnf_tZero : whnf tZero
   | whnf_tSucc {n} : whnf (tSucc n)
@@ -98,19 +97,19 @@ Inductive whnf : term -> Type :=
   | whnf_tRefl {A x} : whnf (tRefl A x)
   | whnf_tBox {A} : whnf (tBox A)
   | whnf_tReturn {A t} : whnf (tReturn A t)
-  | whnf_tAcc {sA A R x} : whnf (tAcc sA A R x)
-  | whnf_tAccIntro {sA A R x f} : whnf (tAccIntro sA A R x f)
+  | whnf_tAcc {A R x} : whnf (tAcc A R x)
+  | whnf_tAccIntro {A R x f} : whnf (tAccIntro A R x f)
   | whnf_whne {n} : whne n -> whnf n
 with whne : term -> Type :=
   | whne_tRel {v} : whne (tRel v)
-  | whne_tApp {s n t} : whne n -> whne (tApp n t s)
-  | whne_tNatElim {s P hz hs n} : whne n -> whne (tNatElim s P hz hs n)
-  | whne_tEmptyElim {s P e} : whne e -> whne (tEmptyElim s P e)
+  | whne_tApp {n t} : whne n -> whne (tApp n t)
+  | whne_tNatElim {P hz hs n} : whne n -> whne (tNatElim P hz hs n)
+  | whne_tEmptyElim {P e} : whne e -> whne (tEmptyElim P e)
   | whne_tFst {p} : whne p -> whne (tFst p)
   | whne_tSnd {p} : whne p -> whne (tSnd p)
   | whne_tIdElim {A x P hr y e} : whne e -> whne (tIdElim A x P hr y e)
   | whne_tBoxElim {A P h t} : whne t -> whne (tBoxElim A P h t)
-  | whne_tAccElim {sA s A R P F x p} : whne p -> whne (tAccElim sA s A R P F x p)
+  | whne_tAccElim {A R P F x p} : whne p -> whne (tAccElim A R P F x p)
 
 .
 
@@ -149,12 +148,12 @@ Proof.
   inversion 1.
 Qed.
 
-Lemma nePi s A B : whne (tProd A s B) -> False.
+Lemma nePi A B : whne (tProd A B) -> False.
 Proof.
   inversion 1.
 Qed.
 
-Lemma neLambda s A t : whne (tLambda A s t) -> False.
+Lemma neLambda A t : whne (tLambda A t) -> False.
 Proof.
   inversion 1.
 Qed.
@@ -229,17 +228,17 @@ End RenDnf.
 
 Inductive is_eta_expanded : term -> Type :=
 | is_eta_expanded_intro :
-  forall s f, is_eta_expanded (tApp f⟨↑⟩ (tRel 0) s).
+  forall f, is_eta_expanded (tApp f⟨↑⟩ (tRel 0)).
 
 Inductive isType : term -> Type :=
   | UnivType {s} : isType (tSort s)
-  | ProdType {s  A B} : isType (tProd A s B)
+  | ProdType {A B} : isType (tProd A B)
   | NatType : isType tNat
   | EmptyType {s} : isType (tEmpty s)
   | SigType {A B} : isType (tSig A B)
   | IdType {A x y} : isType (tId A x y)
   | BoxType {A} : isType (tBox A)
-  | AccType {sA A R x} : isType (tAcc sA A R x)
+  | AccType {A R x} : isType (tAcc A R x)
   | NeType {A}  : whne A -> isType A.
 
 Derive Signature for isType.
@@ -250,11 +249,11 @@ Inductive isPosType : term -> Type :=
   | EmptyPos {s} : isPosType (tEmpty s)
   | IdPos {A x y} : isPosType (tId A x y)
   | BoxPos {A} : isPosType (tBox A)
-  | AccPos {sA A R x} : isPosType (tAcc sA A R x)
+  | AccPos {A R x} : isPosType (tAcc A R x)
   | NePos {A}  : whne A -> isPosType A.
 
 Inductive isFun : term -> Type :=
-  | LamFun {s A t} : isFun (tLambda A s t)
+  | LamFun {A t} : isFun (tLambda A t)
   | NeFun  {f} : whne f -> isFun f.
 
 Inductive isNat : term -> Type :=
@@ -380,8 +379,8 @@ Qed.
 
 Inductive isCanonical : term -> Type :=
   | can_tSort {s} : isCanonical (tSort s)
-  | can_tProd {s A B} : isCanonical (tProd A s B)
-  | can_tLambda {s A t} : isCanonical (tLambda A s t)
+  | can_tProd {A B} : isCanonical (tProd A B)
+  | can_tLambda {A t} : isCanonical (tLambda A t)
   | can_tNat : isCanonical tNat
   | can_tZero : isCanonical tZero
   | can_tSucc {n} : isCanonical (tSucc n)
@@ -392,8 +391,8 @@ Inductive isCanonical : term -> Type :=
   | can_tRefl {A x}: isCanonical (tRefl A x)
   | can_tBox {A}: isCanonical (tBox A)
   | can_tReturn {A t}: isCanonical (tReturn A t)
-  | can_tAcc {sA A R x}: isCanonical (tAcc sA A R x)
-  | can_tAccIntro {sA A R x f}: isCanonical (tAccIntro sA A R x f).
+  | can_tAcc {A R x}: isCanonical (tAcc A R x)
+  | can_tAccIntro {A R x f}: isCanonical (tAccIntro A R x f).
 
 #[global] Hint Constructors isCanonical : gen_typing.
 
@@ -430,25 +429,25 @@ Qed.
   A neutral is exactly a variable in an evaluation context. *)
 
 Variant dest_entry : Type :=
-| eEmptyElim (s : sort) (P : term)
-| eNatElim (s : sort) (P : term) (hs hz : term)
-| eApp (u : term) (s : sort)
+| eEmptyElim (P : term)
+| eNatElim (P : term) (hs hz : term)
+| eApp (u : term)
 | eFst
 | eSnd
 | eIdElim (A x P hr y : term)
 | eBoxElim (A P h : term)
-| eAccElim (sA s : sort) (A R P F x : term).
+| eAccElim (A R P F x : term).
 
 Definition zip1 (t : term) (e : dest_entry) : term :=
 match e with
-  | eEmptyElim s P => (tEmptyElim s P t)
-  | eNatElim s P hs hz => (tNatElim s P hs hz t)
-  | eApp u s => (tApp t u s)
+  | eEmptyElim P => (tEmptyElim P t)
+  | eNatElim P hs hz => (tNatElim P hs hz t)
+  | eApp u => (tApp t u)
   | eFst => tFst t
   | eSnd => tSnd t
   | eIdElim A x P hr y => tIdElim A x P hr y t
   | eBoxElim A P h => tBoxElim A P h t
-  | eAccElim sA s A R P F x => tAccElim sA s A R P F x t
+  | eAccElim A R P F x => tAccElim A R P F x t
 end.
 
 Definition stack := list dest_entry.
@@ -461,13 +460,13 @@ end.
 
 Variant ty_entry : term -> Type :=
 | eSort s : ty_entry (tSort s)
-| eProd s A B : ty_entry (tProd A s B)
+| eProd A B : ty_entry (tProd A B)
 | eNat : ty_entry tNat
 | eEmpty s : ty_entry (tEmpty s)
 | eSig A B : ty_entry (tSig A B)
 | eId A x y : ty_entry (tId A x y)
 | eBox A : ty_entry (tBox A)
-| eAcc sA A R x : ty_entry (tAcc sA A R x).
+| eAcc A R x : ty_entry (tAcc A R x).
 
 Variant nat_entry : term -> Type :=
 | eZero : nat_entry tZero
@@ -587,17 +586,17 @@ End RenWhnf.
 
 Fixpoint is_nf ne t {struct t} := match t with
 | tSort _ | tNat | tZero | tEmpty _ => negb ne
-| tProd A s B => negb ne && is_nf false A && is_nf false B
-| tLambda A s t => negb ne && is_nf false t
+| tProd A B => negb ne && is_nf false A && is_nf false B
+| tLambda A t => negb ne && is_nf false t
 | tSucc t => negb ne && is_nf false t
 | tSig A B => negb ne && is_nf false A && is_nf false B
 | tPair A B a b => negb ne && is_nf false a && is_nf false b
 | tId A t u => negb ne && is_nf false A && is_nf false t && is_nf false u
 | tRefl A t => negb ne && is_nf false A && is_nf false t
 | tRel _ => true
-| tApp t u _ => is_nf true t && is_nf false u
-| tNatElim s P hz hs n => is_nf false P && is_nf false hz && is_nf false hs && is_nf true n
-| tEmptyElim _ P e => is_nf false P && is_nf true e
+| tApp t u => is_nf true t && is_nf false u
+| tNatElim P hz hs n => is_nf false P && is_nf false hz && is_nf false hs && is_nf true n
+| tEmptyElim P e => is_nf false P && is_nf true e
 | tFst t => is_nf true t
 | tSnd t => is_nf true t
 | tIdElim A x P hr y e =>
@@ -605,9 +604,9 @@ Fixpoint is_nf ne t {struct t} := match t with
 | tBox A => negb ne && is_nf false A
 | tReturn A t => negb ne && is_nf false A && is_nf false t
 | tBoxElim A P h t => is_nf false A && is_nf false P && is_nf false h && is_nf true t
-| tAcc _ A R x => negb ne && is_nf false A && is_nf false R && is_nf false x
-| tAccIntro _ _ _ _ f => negb ne && is_nf false f
-| tAccElim _ _ _ _ P F x p => is_nf false P && is_nf false F && is_nf false x && is_nf true p
+| tAcc A R x => negb ne && is_nf false A && is_nf false R && is_nf false x
+| tAccIntro _ _ _ f => negb ne && is_nf false f
+| tAccElim _ _ P F x p => is_nf false P && is_nf false F && is_nf false x && is_nf true p
 end.
 
 Definition is_dnf t := is_nf false t.
@@ -615,25 +614,25 @@ Definition is_dne t := is_nf true t.
 
 Fixpoint is_wnf ne t {struct t} := match t with
 | tSort _ | tNat | tZero | tEmpty _ => negb ne
-| tProd A s B => negb ne
-| tLambda A s t => negb ne
+| tProd A B => negb ne
+| tLambda A t => negb ne
 | tSucc t => negb ne
 | tSig A B => negb ne
 | tPair A B a b => negb ne
 | tId A t u => negb ne
 | tRefl A t => negb ne
 | tRel _ => true
-| tApp t u s => is_wnf true t
-| tNatElim s P hz hs n => is_wnf true n
-| tEmptyElim _ P e => is_wnf true e
+| tApp t u => is_wnf true t
+| tNatElim P hz hs n => is_wnf true n
+| tEmptyElim P e => is_wnf true e
 | tFst t => is_wnf true t
 | tSnd t => is_wnf true t
 | tIdElim A x P hr y e => is_wnf true e
 | tBox A => negb ne
 | tReturn A t => negb ne
 | tBoxElim A P h t => is_wnf true t
-| tAcc _ _ _ _ | tAccIntro _ _ _ _ _ => negb ne
-| tAccElim _ _ _ _ _ _ _ p => is_wnf true p
+| tAcc _ _ _ | tAccIntro _ _ _ _ => negb ne
+| tAccElim _ _ _ _ _ p => is_wnf true p
 end.
 
 Definition is_whnf t := is_wnf false t.

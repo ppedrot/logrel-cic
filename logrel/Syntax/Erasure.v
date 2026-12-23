@@ -34,12 +34,12 @@ Fixpoint noccurn (n : nat) (t : term) : bool :=
 match t with
 | tRel m => negb (Nat.eqb m n)
 | tSort _ | tNat | tZero | tEmpty _ => true
-| tProd A s B => (noccurn n A) && (noccurn (S n) B)
-| tLambda A s t => (noccurn n A) && (noccurn (S n) t)
-| tApp t u s => noccurn n t && noccurn n u
+| tProd A B => (noccurn n A) && (noccurn (S n) B)
+| tLambda A t => (noccurn n A) && (noccurn (S n) t)
+| tApp t u => noccurn n t && noccurn n u
 | tSucc t => noccurn n t
-| tNatElim s P hz hs t => noccurn (S n) P && noccurn n hz && noccurn n hs && noccurn n t
-| tEmptyElim _ P t => noccurn (S n) P && noccurn n t
+| tNatElim P hz hs t => noccurn (S n) P && noccurn n hz && noccurn n hs && noccurn n t
+| tEmptyElim P t => noccurn (S n) P && noccurn n t
 | tSig A B => (noccurn n A) && (noccurn (S n) B)
 | tPair A B a b => noccurn n A && noccurn (S n) B && noccurn n a && noccurn n b
 | tFst t => noccurn n t
@@ -50,9 +50,9 @@ match t with
 | tBox A => noccurn n A
 | tReturn A t => noccurn n A && noccurn n t
 | tBoxElim A P h t => noccurn n A && noccurn (S n) P && noccurn n h && noccurn n t
-| tAcc _ A R x => noccurn n A && noccurn n R && noccurn n x
-| tAccIntro _ A R x f => noccurn n A && noccurn n R && noccurn n x && noccurn n f
-| tAccElim _ _ A R P F x p => noccurn n A && noccurn n R && noccurn (S (S n)) P && noccurn n F && noccurn n x && noccurn n p
+| tAcc A R x => noccurn n A && noccurn n R && noccurn n x
+| tAccIntro A R x f => noccurn n A && noccurn n R && noccurn n x && noccurn n f
+| tAccElim A R P F x p => noccurn n A && noccurn n R && noccurn (S (S n)) P && noccurn n F && noccurn n x && noccurn n p
 end.
 
 Lemma noccurn_ren_id : forall n t ρ, (forall m, m <> n -> ρ m = m) -> noccurn n t -> t⟨ρ⟩ = t.
@@ -124,10 +124,9 @@ intros; apply noccurn_ren_ignore.
 intros; compute; Lia.lia.
 Qed.
 
-Definition get_eta_fun (s : sort) t := match s, t with
-| set, tApp t (tRel 0) set | prop, tApp t (tRel 0) prop =>
-  if noccurn 0 t then Some t[U..] else None
-| _, _ => None
+Definition get_eta_fun t := match t with
+| tApp t (tRel 0) => if noccurn 0 t then Some t[U..] else None
+| _ => None
 end.
 
 Definition get_eta_pair a b := match a with
@@ -141,18 +140,18 @@ end.
 
 Fixpoint erase (t : term) := match t with
 | tRel _ | tSort _ | tNat | tZero | tEmpty _ => t
-| tProd A s B => tProd (erase A) s (erase B)
+| tProd A B => tProd (erase A) (erase B)
 | tSig A B => tSig (erase A) (erase B)
-| tLambda A s t =>
+| tLambda A t =>
   let t := erase t in
-  match get_eta_fun s t with
-  | None => tLambda U s t
+  match get_eta_fun t with
+  | None => tLambda U t
   | Some n => n
   end
-| tApp t u s => tApp (erase t) (erase u) s
+| tApp t u => tApp (erase t) (erase u)
 | tSucc t => tSucc (erase t)
-| tNatElim s P hz hs t => tNatElim s (erase P) (erase hz) (erase hs) (erase t)
-| tEmptyElim s P t => tEmptyElim s (erase P) (erase t)
+| tNatElim P hz hs t => tNatElim (erase P) (erase hz) (erase hs) (erase t)
+| tEmptyElim P t => tEmptyElim (erase P) (erase t)
 | tPair A B a b =>
   let a := erase a in
   let b := erase b in
@@ -168,16 +167,16 @@ Fixpoint erase (t : term) := match t with
 | tBox A => tBox (erase A)
 | tReturn A t => tReturn (erase A) (erase t)
 | tBoxElim A P h t => tBoxElim (erase A) (erase P) (erase h) (erase t)
-| tAcc sA A R x => tAcc sA (erase A) (erase R) (erase x)
-| tAccIntro sA A R x f => tAccIntro sA U U U (erase f)
-| tAccElim sA s A R P F x p => tAccElim sA s U U (erase P) (erase F) (erase x) (erase p)
+| tAcc A R x => tAcc (erase A) (erase R) (erase x)
+| tAccIntro A R x f => tAccIntro U U U (erase f)
+| tAccElim A R P F x p => tAccElim U U (erase P) (erase F) (erase x) (erase p)
 end.
 
 Definition eqnf t u := erase t = erase u.
 
-Inductive eta_fun_spec s : term -> option term -> Set :=
-| eta_fun_none : forall t, get_eta_fun s t = None -> eta_fun_spec s t None
-| eta_fun_some : forall t, eta_fun_spec s (tApp t⟨↑⟩ (tRel 0) s) (Some t).
+Inductive eta_fun_spec : term -> option term -> Set :=
+| eta_fun_none : forall t, get_eta_fun t = None -> eta_fun_spec t None
+| eta_fun_some : forall t, eta_fun_spec (tApp t⟨↑⟩ (tRel 0)) (Some t).
 
 Inductive eta_pair_spec : term -> term -> option term -> Set :=
 | eta_pair_none : forall t u, get_eta_pair t u = None -> eta_pair_spec t u None
@@ -189,23 +188,21 @@ intros t Ht; asimpl; symmetry; eapply noccurn_subst_id; [|exact Ht].
 intros [|] ?; [Lia.lia|reflexivity].
 Qed.
 
-Lemma eta_fun_intro : forall s t, eta_fun_spec s t (get_eta_fun s t).
+Lemma eta_fun_intro : forall t, eta_fun_spec t (get_eta_fun t).
 Proof.
-intros s t.
-remember (get_eta_fun s t) as o eqn:Ho; symmetry in Ho; rewrite <- Ho.
-destruct s, t; cbn; try now apply eta_fun_none.
+intros t.
+remember (get_eta_fun t) as o eqn:Ho; symmetry in Ho; rewrite <- Ho.
+destruct t; cbn; try now apply eta_fun_none.
 all: destruct t2; cbn; try now apply eta_fun_none.
 all: destruct n; cbn; try now apply eta_fun_none.
-all: destruct s; cbn; try now apply eta_fun_none.
 all: remember (noccurn 0 t1) as b eqn:Hb; destruct b; [|apply eta_fun_none; cbn; now rewrite <- Hb].
 all: set (t' := t1[U..]); rewrite (noccurn_unshift t1); [|now symmetry].
-+ apply (eta_fun_some set).
-+ apply (eta_fun_some prop).
+apply eta_fun_some.
 Qed.
 
-Lemma get_eta_fun_eta : forall s t, get_eta_fun s (tApp t⟨↑⟩ (tRel 0) s) = Some t.
+Lemma get_eta_fun_eta : forall t, get_eta_fun (tApp t⟨↑⟩ (tRel 0)) = Some t.
 Proof.
-intros [] t; cbn; rewrite noccurn_shift_ignore; f_equal; now asimpl.
+intros t; cbn; rewrite noccurn_shift_ignore; f_equal; now asimpl.
 Qed.
 
 Lemma eta_pair_intro : forall t u, eta_pair_spec t u (get_eta_pair t u).
@@ -220,16 +217,15 @@ edestruct (term_beq_spec t u).
   edestruct (term_beq_spec t u); congruence.
 Qed.
 
-Lemma get_eta_fun_ren_None : forall s t ρ,
-   get_eta_fun s t = None -> get_eta_fun s t⟨upRen_term_term ρ⟩ = None.
+Lemma get_eta_fun_ren_None : forall t ρ,
+   get_eta_fun t = None -> get_eta_fun t⟨upRen_term_term ρ⟩ = None.
 Proof.
 assert (Hn : forall t ρ, noccurn 0 t = false -> noccurn 0 t⟨upRen_term_term ρ⟩ = false).
 { intros t ρ Hb; eapply contraFF; [|exact Hb].
   apply (noccurn_ren_rev 0 t (upRen_term_term ρ)); reflexivity. }
-intros [] [] ρ H; cbn in *; try reflexivity.
+intros [] ρ H; cbn in *; try reflexivity.
 all: destruct t0; cbn in *; try reflexivity.
 all: destruct n; cbn; [|reflexivity].
-all: match goal with s : sort |- _ => destruct s end; try reflexivity.
 all: destruct (noccurn 0 t) eqn:Hb; [discriminate H|]; now rewrite Hn.
 Qed.
 
@@ -255,12 +251,12 @@ Proof.
 induction t; intros ρ Hρ; cbn.
 all: repeat match goal with H : forall (ρ : nat -> nat), _ |- _ => rewrite H end; eauto using upRen_term_term_inj.
 + remember (erase t2) as u.
-  destruct (eta_fun_intro s u); cbn.
+  destruct (eta_fun_intro u); cbn.
   - rewrite <- IHt2; [|now apply upRen_term_term_inj].
-    now rewrite (get_eta_fun_ren_None _ _ ρ e).
-  - rewrite <- IHt2; [|now apply upRen_term_term_inj]; cbn.
+    now rewrite (get_eta_fun_ren_None _ ρ e).
+  - rewrite <- IHt2; [|now apply upRen_term_term_inj].
+    change ((tApp t⟨↑⟩ (tRel 0))⟨upRen_term_term ρ⟩) with (tApp t⟨↑⟩⟨upRen_term_term ρ⟩ (tRel 0)).
     rewrite <- shift_upRen_gen.
-    change (tRel (upRen_term_term ρ 0)) with (tRel 0).
     now rewrite get_eta_fun_eta.
 + remember (erase t3) as u; remember (erase t4) as v.
   destruct (eta_pair_intro u v); cbn.

@@ -9,17 +9,17 @@ Fixpoint is_closedn (n : nat) (t : term) {struct t} :=
 match t with
 | tRel m => PeanoNat.Nat.ltb m n
 | tSort _ => true
-| tProd A _ B => andb (is_closedn n A) (is_closedn (S n) B)
-| tLambda A _ t => andb (is_closedn n A) (is_closedn (S n) t)
-| tApp t u _ => andb (is_closedn n t) (is_closedn n u)
+| tProd A B => andb (is_closedn n A) (is_closedn (S n) B)
+| tLambda A t => andb (is_closedn n A) (is_closedn (S n) t)
+| tApp t u => andb (is_closedn n t) (is_closedn n u)
 | tNat => true
 | tZero => true
 | tSucc t => is_closedn n t
-| tNatElim s P hz hs t =>
+| tNatElim P hz hs t =>
   andb (is_closedn (S n) P)
     (andb (is_closedn n hz) (andb (is_closedn n hs) (is_closedn n t)))
 | tEmpty _ => true
-| tEmptyElim _ P t => andb (is_closedn (S n) P) (is_closedn n t)
+| tEmptyElim P t => andb (is_closedn (S n) P) (is_closedn n t)
 | tSig A B => andb (is_closedn n A) (is_closedn (S n) B)
 | tPair A B a b =>
   andb (is_closedn n A)
@@ -38,9 +38,9 @@ match t with
 | tBoxElim A P h t =>
   andb (is_closedn n A)
     (andb (is_closedn (S n) P) (andb (is_closedn n h) (is_closedn n t)))
-| tAcc _ A R x => andb (is_closedn n A) (andb (is_closedn n R) (is_closedn n x))
-| tAccIntro _ A R x f => andb (is_closedn n A) (andb (is_closedn n R) (andb (is_closedn n x) (is_closedn n f)))
-| tAccElim _ _ A R P F x p =>
+| tAcc A R x => andb (is_closedn n A) (andb (is_closedn n R) (is_closedn n x))
+| tAccIntro A R x f => andb (is_closedn n A) (andb (is_closedn n R) (andb (is_closedn n x) (is_closedn n f)))
+| tAccElim A R P F x p =>
   andb (is_closedn n A) (andb (is_closedn n R) (andb (is_closedn (S (S n)) P)
     (andb (is_closedn n F) (andb (is_closedn n x) (is_closedn n p)))))
 end.

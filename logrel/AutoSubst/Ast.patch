@@ -1,6 +1,6 @@
 --- a/Ast.v
 +++ b/Ast.v
-@@ -2430,11 +2430,23 @@
+@@ -2271,11 +2271,23 @@
                  end).
  Qed.
  
@@ -24,8 +24,8 @@
 +      allfv_term (funcomp p_term xi_term) s  with
    | tRel s0 => fun H => H
    | tSort s0 => fun H => conj I I
-   | tProd s0 s1 s2 =>
-@@ -2698,7 +2710,7 @@
+   | tProd s0 s1 =>
+@@ -2510,7 +2522,7 @@
                              end
                end)
             (conj
@@ -34,16 +34,16 @@
                   (allfvRenL_term
                      (upAllfv_term_term (upAllfv_term_term p_term))
                      (upRen_term_term (upRen_term_term xi_term)) s2
-@@ -2935,7 +2947,7 @@
-                     end)
-                  (conj
-                     (allfvImpl_term _ _
--                       (upAllfvRenL_term_term p_term xi_term) s4
-+                       (upAllfvRenL_term_term2 p_term xi_term) s4
-                        (allfvRenL_term
-                           (upAllfv_term_term (upAllfv_term_term p_term))
-                           (upRen_term_term (upRen_term_term xi_term)) s4
-@@ -3037,11 +3049,27 @@
+@@ -2708,7 +2720,7 @@
+                             end
+               end)
+            (conj
+-              (allfvImpl_term _ _ (upAllfvRenL_term_term p_term xi_term) s2
++              (allfvImpl_term _ _ (upAllfvRenL_term_term2 p_term xi_term) s2
+                  (allfvRenL_term
+                     (upAllfv_term_term (upAllfv_term_term p_term))
+                     (upRen_term_term (upRen_term_term xi_term)) s2
+@@ -2784,11 +2796,27 @@
                  end).
  Qed.
  
@@ -71,8 +71,8 @@
 +  with
    | tRel s0 => fun H => H
    | tSort s0 => fun H => conj I I
-   | tProd s0 s1 s2 =>
-@@ -3309,7 +3337,7 @@
+   | tProd s0 s1 =>
+@@ -3027,7 +3055,7 @@
             (conj
                (allfvRenR_term (upAllfv_term_term (upAllfv_term_term p_term))
                   (upRen_term_term (upRen_term_term xi_term)) s2
@@ -81,12 +81,12 @@
                      s2
                      match H with
                      | conj _ H =>
-@@ -3547,7 +3575,7 @@
-                        (upAllfv_term_term (upAllfv_term_term p_term))
-                        (upRen_term_term (upRen_term_term xi_term)) s4
-                        (allfvImpl_term _ _
--                          (upAllfvRenR_term_term p_term xi_term) s4
-+                          (upAllfvRenR_term_term2 p_term xi_term) s4
-                           match H with
-                           | conj _ H =>
-                               match H with
+@@ -3225,7 +3253,7 @@
+            (conj
+               (allfvRenR_term (upAllfv_term_term (upAllfv_term_term p_term))
+                  (upRen_term_term (upRen_term_term xi_term)) s2
+-                 (allfvImpl_term _ _ (upAllfvRenR_term_term p_term xi_term)
++                 (allfvImpl_term _ _ (upAllfvRenR_term_term2 p_term xi_term)
+                     s2
+                     match H with
+                     | conj _ H =>

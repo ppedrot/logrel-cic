@@ -35,7 +35,7 @@ Notation "↑" := (shift) : asubst_scope.
 
 Notation U := (tSort set).
 Notation PROP := (tSort prop).
-Notation "'eta_expand' s f" := (tApp f⟨↑⟩ (tRel 0) s) (at level 40, s at level 0, only parsing).
+Notation "'eta_expand' f" := (tApp f⟨↑⟩ (tRel 0)) (at level 40, only parsing).
 
 #[global] Instance Ren1_subst {Y Z : Type} `{Ren1 (nat -> nat) Y Z} :
   (Ren1 (nat -> nat) (nat -> Y) (nat -> Z)) :=
@@ -60,9 +60,9 @@ Arguments Ren_term _ _ /.
 Arguments Ren1_subst {_ _ _} _ _/.
 
 (** Relevant arrow *)
-Notation arr A B := (tProd A set B⟨↑⟩).
-Notation comp A f g := (tLambda A set (tApp f⟨↑⟩ (tApp g⟨↑⟩ (tRel 0) set) set)).
-Notation idterm A  := (tLambda A set (tRel 0)).
+Notation arr A B := (tProd A B⟨↑⟩).
+Notation comp A f g := (tLambda A (tApp f⟨↑⟩ (tApp g⟨↑⟩ (tRel 0)))).
+Notation idterm A  := (tLambda A (tRel 0)).
 
 Lemma arr_ren1 {A B} : forall ρ, (arr A B)⟨ρ⟩ = arr A⟨ρ⟩ B⟨ρ⟩.
 Proof.
@@ -72,7 +72,7 @@ Qed.
 Lemma subst_arr A B σ : (arr A B)[σ] = arr A[σ] B[σ].
 Proof. now asimpl. Qed.
 
-Lemma subst_prod X s Y σ : (tProd X s Y)[σ] = tProd X[σ] s Y[up_term_term σ].
+Lemma subst_prod X Y σ : (tProd X Y)[σ] = tProd X[σ] Y[up_term_term σ].
 Proof. now asimpl. Qed.
 
 Lemma subst_sig X Y σ : (tSig X Y)[σ] = tSig X[σ] Y[up_term_term σ].
@@ -110,13 +110,12 @@ Qed.
 Lemma liftSubst_scons_eq {t u v: term} σ : t[u]⇑[v .: σ] = t[u[v .: σ] .: σ].
 Proof. now asimpl. Qed.
 
-(* [s] is the sort of the motive [P] *)
-Definition elimSuccHypTy s P :=
-  tProd tNat set (tProd P s P[tSucc (tRel 0)]⇑⟨↑⟩).
+Definition elimSuccHypTy P :=
+  tProd tNat (tProd P P[tSucc (tRel 0)]⇑⟨↑⟩).
 
 (** Type of the branch of [tBoxElim A P] *)
 Definition elimBoxHypTy A P :=
-  tProd A prop P[tReturn A⟨↑⟩ (tRel 0)]⇑.
+  tProd A P[tReturn A⟨↑⟩ (tRel 0)]⇑.
 
 Lemma elimBoxHypTy_subst A P σ :
   (elimBoxHypTy A P)[σ] = elimBoxHypTy A[σ] P[up_term_term σ].
@@ -129,32 +128,32 @@ Qed.
 Lemma elimBoxHypTy_cod A P a : P[tReturn A⟨↑⟩ (tRel 0)]⇑[a..] = P[(tReturn A a)..].
 Proof. now asimpl. Qed.
 
-(** Accessibility. In all these, [A : sA] is the domain and [R : A -> A -> PROP] the order *)
-Notation accRel sA R y x := (tApp (tApp R y sA) x sA) (only parsing).
-Definition accRelTy sA A := tProd A sA (tProd A⟨↑⟩ sA PROP).
-(** Type of the argument of [tAccIntro sA A R x] *)
-Definition accInvTy sA A R x :=
-  tProd A sA (tProd (accRel sA R⟨↑⟩ (tRel 0) x⟨↑⟩) prop (tAcc sA A⟨↑⟩⟨↑⟩ R⟨↑⟩⟨↑⟩ (tRel 1))).
+(** Accessibility. In all these, [A] is the domain and [R : A -> A -> PROP] the order *)
+Notation accRel R y x := (tApp (tApp R y) x) (only parsing).
+Definition accRelTy A := tProd A (tProd A⟨↑⟩ PROP).
+(** Type of the argument of [tAccIntro A R x] *)
+Definition accInvTy A R x :=
+  tProd A (tProd (accRel R⟨↑⟩ (tRel 0) x⟨↑⟩) (tAcc A⟨↑⟩⟨↑⟩ R⟨↑⟩⟨↑⟩ (tRel 1))).
 (** Lifting below the two variables of the motive of [tAccElim]: an element, and its proof *)
 Notation upup2 ρ := (upRen_term_term (upRen_term_term ρ)) (only parsing).
 (** Type of the recursive calls at [x], for the motive [P] and the argument [f] of [tAccIntro] *)
-Definition accIhTy sA A R P x f :=
-  tProd A sA (tProd (accRel sA R⟨↑⟩ (tRel 0) x⟨↑⟩) prop
-    P⟨upup2 ↑⟩⟨upup2 ↑⟩[(tApp (tApp f⟨↑⟩⟨↑⟩ (tRel 1) sA) (tRel 0) prop) .: (tRel 1)..]).
-(** Type of the branch of [tAccElim sA s A R P] *)
-Definition elimAccHypTy sA s A R P :=
-  tProd A sA (tProd (accInvTy sA A⟨↑⟩ R⟨↑⟩ (tRel 0)) prop
-    (tProd (accIhTy sA A⟨↑⟩⟨↑⟩ R⟨↑⟩⟨↑⟩ P⟨upup2 ↑⟩⟨upup2 ↑⟩ (tRel 1) (tRel 0)) s
-      P⟨upup2 ↑⟩⟨upup2 ↑⟩⟨upup2 ↑⟩[(tAccIntro sA A⟨↑⟩⟨↑⟩⟨↑⟩ R⟨↑⟩⟨↑⟩⟨↑⟩ (tRel 2) (tRel 1)) .: (tRel 2)..])).
-(** The recursive calls, and the reduct of [tAccElim sA s A R P F x (tAccIntro _ _ _ _ f)] *)
-Definition accIh sA s A R P F x f :=
-  tLambda A sA (tLambda (accRel sA R⟨↑⟩ (tRel 0) x⟨↑⟩) prop
-    (tAccElim sA s A⟨↑⟩⟨↑⟩ R⟨↑⟩⟨↑⟩ P⟨upup2 ↑⟩⟨upup2 ↑⟩ F⟨↑⟩⟨↑⟩ (tRel 1)
-      (tApp (tApp f⟨↑⟩⟨↑⟩ (tRel 1) sA) (tRel 0) prop))).
-Definition accRed sA s A R P F x f := tApp (tApp (tApp F x sA) f prop) (accIh sA s A R P F x f) s.
+Definition accIhTy A R P x f :=
+  tProd A (tProd (accRel R⟨↑⟩ (tRel 0) x⟨↑⟩)
+    P⟨upup2 ↑⟩⟨upup2 ↑⟩[(tApp (tApp f⟨↑⟩⟨↑⟩ (tRel 1)) (tRel 0)) .: (tRel 1)..]).
+(** Type of the branch of [tAccElim A R P] *)
+Definition elimAccHypTy A R P :=
+  tProd A (tProd (accInvTy A⟨↑⟩ R⟨↑⟩ (tRel 0))
+    (tProd (accIhTy A⟨↑⟩⟨↑⟩ R⟨↑⟩⟨↑⟩ P⟨upup2 ↑⟩⟨upup2 ↑⟩ (tRel 1) (tRel 0))
+      P⟨upup2 ↑⟩⟨upup2 ↑⟩⟨upup2 ↑⟩[(tAccIntro A⟨↑⟩⟨↑⟩⟨↑⟩ R⟨↑⟩⟨↑⟩⟨↑⟩ (tRel 2) (tRel 1)) .: (tRel 2)..])).
+(** The recursive calls, and the reduct of [tAccElim A R P F x (tAccIntro _ _ _ f)] *)
+Definition accIh A R P F x f :=
+  tLambda A (tLambda (accRel R⟨↑⟩ (tRel 0) x⟨↑⟩)
+    (tAccElim A⟨↑⟩⟨↑⟩ R⟨↑⟩⟨↑⟩ P⟨upup2 ↑⟩⟨upup2 ↑⟩ F⟨↑⟩⟨↑⟩ (tRel 1)
+      (tApp (tApp f⟨↑⟩⟨↑⟩ (tRel 1)) (tRel 0)))).
+Definition accRed A R P F x f := tApp (tApp (tApp F x) f) (accIh A R P F x f).
 
-Lemma accRed_ren sA s A R P F x f ρ :
-  (accRed sA s A R P F x f)⟨ρ⟩ = accRed sA s A⟨ρ⟩ R⟨ρ⟩ P⟨upup2 ρ⟩ F⟨ρ⟩ x⟨ρ⟩ f⟨ρ⟩.
+Lemma accRed_ren A R P F x f ρ :
+  (accRed A R P F x f)⟨ρ⟩ = accRed A⟨ρ⟩ R⟨ρ⟩ P⟨upup2 ρ⟩ F⟨ρ⟩ x⟨ρ⟩ f⟨ρ⟩.
 Proof.
 assert (E : forall t ρ, t⟨ρ⟩⟨↑⟩ = t⟨↑⟩⟨upRen_term_term ρ⟩) by (intros; cbn; rewrite !renRen_term; now apply extRen_term).
 assert (E' : forall t ρ, t⟨upup2 ρ⟩⟨upup2 ↑⟩ = t⟨upup2 ↑⟩⟨upup2 (upRen_term_term ρ)⟩)

@@ -140,6 +140,10 @@ Notation upup2 ρ := (upRen_term_term (upRen_term_term ρ)) (only parsing).
 Definition accIhTy A R P x f :=
   tProd A (tProd (accRel R⟨↑⟩ (tRel 0) x⟨↑⟩)
     P⟨upup2 ↑⟩⟨upup2 ↑⟩[(tApp (tApp f⟨↑⟩⟨↑⟩ (tRel 1)) (tRel 0)) .: (tRel 1)..]).
+(* the type of the proof in the context of a motive of [tIdElim]: the equality of [x] and the last variable *)
+Notation idMotTy A x := (tId (ren_term shift A) (ren_term shift x) (tRel 0)).
+(* the type of the proof in the context of a motive of [tAccElim]: the accessibility of the last variable *)
+Notation accMotTy A R := (tAcc (ren_term shift A) (ren_term shift R) (tRel 0)).
 (** Type of the branch of [tAccElim A R P] *)
 Definition elimAccHypTy A R P :=
   tProd A (tProd (accInvTy A⟨↑⟩ R⟨↑⟩ (tRel 0))

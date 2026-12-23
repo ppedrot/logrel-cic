@@ -32,7 +32,6 @@ assert (V : [ (ε ,, IdT ,, tSort prop) ⊢ tRel 0 : tSort prop ]) by exact (tmV
 apply tmProdProp; [exact (tyUniv _ _ _ V)|]; refine (tmVar _ _ _ _ (ct_there _ _ _ _ (ct_here _ (tSort prop)))); constructor; [exact C1|eapply tyUniv; eassumption].
 Qed.
 Theorem self_norm : exists v, inhabited (isNf (tApp (tApp idt IdT) idt) v). Proof. exact (norm_tm _ _ _ self_ty). Qed.
-Print Assumptions self_norm.
 
 (* a proof of False in PROP can be eliminated into U: ex falso, at a type which computes *)
 Definition exf := tLambda (tEmpty prop) (tEmptyElim (tSort set) (tRel 0)).
@@ -45,7 +44,6 @@ refine (tmEmptyElim _ prop (tSort set) (tRel 0) _ (tmVar _ _ _ C (ct_here ε (tE
 apply tySort; constructor; [exact C|now apply E].
 Qed.
 Theorem exf_norm : exists v, inhabited (isNf exf v). Proof. exact (norm_tm _ _ _ exf_ty). Qed.
-Print Assumptions exf_norm.
 
 (* Induction with a motive in PROP: forall n : N, False -> False, by recursion on n *)
 Definition EE := tProd (tEmpty prop) (tEmpty prop).
@@ -81,7 +79,6 @@ Proof.
 etransitivity; [exact (redalg_one_step natElimSucc)|]; etransitivity; [exact (redalg_app (redalg_one_step BRed))|].
 etransitivity; [exact (redalg_one_step BRed)|]; exact (redalg_one_step natElimZero).
 Qed.
-Print Assumptions ind_norm. Print Assumptions ind_1.
 
 (* Quantification over the large type U, in PROP: forall X : U, X -> False -> False *)
 Definition BigT := tProd (tSort set) (tProd (tRel 0) EE).
@@ -100,7 +97,6 @@ Lemma big_ty : [ ε ⊢ big : BigT ].
 Proof. apply tmLam; [apply tySort; constructor|]; apply tmLam; [exact XU_ty|exact (ide_ty _ ctxUX)]. Qed.
 Theorem BigT_norm : exists v, inhabited (isNf BigT v). Proof. exact (norm_tm _ _ _ BigT_ty). Qed.
 Theorem big_norm : exists v, inhabited (isNf big v). Proof. exact (norm_tm _ _ _ big_ty). Qed.
-Print Assumptions BigT_norm. Print Assumptions big_norm.
 
 (* Accessibility: 0 is accessible for the empty order, and the proof can be eliminated into N *)
 Definition NR := tLambda tNat (tLambda tNat (tEmpty prop)).
@@ -233,7 +229,6 @@ etransitivity; [exact (redalg_one_step accElimIntro)|]; unfold accRed.
 etransitivity; [exact (redalg_app (redalg_app (redalg_one_step BRed)))|]; etransitivity; [exact (redalg_app (redalg_one_step BRed))|exact (redalg_one_step BRed)].
 Qed.
 Theorem accd_norm : exists v, inhabited (isNf (accd acc0) v). Proof. exact (norm_tm _ _ _ (accd_ty _ _ cNil acc0_ty)). Qed.
-Print Assumptions accel_norm. Print Assumptions accv_norm. Print Assumptions accd_norm.
 
 (* Equality. It exists on the large type U, and eliminates into U: equal types are castable *)
 Definition castT := tProd (tSort set) (tProd (tSort set) (tProd (tId (tSort set) (tRel 1) (tRel 0)) (tProd (tRel 2) (tRel 2)))).
@@ -293,9 +288,8 @@ Theorem selfe_norm : exists v, inhabited (isNf selfe v). Proof. exact (norm_tm _
 (* no closed proof that 0 is 1 *)
 Theorem zero_one e : [ ε ⊢ e : tId tNat tZero (tSucc tZero) ] -> False.
 Proof.
-intros H; destruct (canonicity_id _ _ _ _ H) as [_ [K]]; apply eqNf_dnf in K; [discriminate K|constructor|do 2 constructor].
+intros H; destruct (canonicity_id _ _ _ _ H) as [_ [_ [K]]]; apply eqNf_dnf in K; [discriminate K|constructor|do 2 constructor].
 Qed.
-Print Assumptions cast_norm. Print Assumptions selfe_norm. Print Assumptions zero_one.
 
 (* Pairs. A type of U with a component in PROP: the natural numbers equal to 0, with its inhabitant *)
 Definition Z0 := tSig tNat (tId tNat (tRel 0) tZero).
@@ -336,4 +330,5 @@ exact (cqFstBeta _ _ _ _ _ (U_ty _ C) (El_ty _ C) (tmNat _ C) (tmSucc _ _ (tmZer
 Qed.
 Theorem ptN_snd_red : [ tSnd ptN ⤳* tSucc tZero ]. Proof. exact (redalg_one_step sndPair). Qed.
 Theorem ptN_snd_nf : ∑ n, [ tSnd ptN ⇊ qNat n ]. Proof. exact (canonicity _ ptN_snd_ty). Qed.
-Print Assumptions z0_norm. Print Assumptions Z0_eta_nf. Print Assumptions ptN_snd_nf.
+Definition tests := (@self_norm, @exf_norm, @ind_norm, @ind_1, @BigT_norm, @big_norm, @accel_norm, @accv_norm, @accd_norm, @cast_norm, @selfe_norm, @zero_one, @z0_norm, @Z0_eta_nf, @ptN_snd_nf).
+Print Assumptions tests.

@@ -1,116 +1,143 @@
-(* Main results: normalisation, convertibility, consistency and canonicity, from the fundamental lemma. *)
+(* Main results, from the fundamental lemma at the two instances of the typing interface:
+   - at the declarative one, completeness with respect to the syntax: boundary conditions, subject reduction, injectivity of products;
+   - at the untyped one, normalisation, consistency and canonicity. *)
 From Stdlib Require Import ConstructiveEpsilon.
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Pred.
-From ImpredToy Require Import Codes AccRel IdRel LR Subst Irr Valid Sem Rules Nat Empty Id Typing Fund.
+From ImpredToy Require Import Gen Codes AccRel IdRel LR Subst Irr Valid Sem Rules Nat Empty Id Prod Sig Acc AccElim Typing Fund Decl Untyped.
 Import Pred (cv, cv_sym, cv_trans).
 
+(** * The identity environment *)
+(* the generic context of a list of types *)
+Fixpoint gc (Γ : ctx) : context := match Γ with nil => ε | Datatypes.cons A Γ => gc Γ ,, A @ set end.
+Lemma er_gc Γ : er (gc Γ) = Γ. Proof. induction Γ as [|A Γ IH]; [reflexivity|cbn; now rewrite IH]. Qed.
+Lemma closed_id : forall t k σ, closedn k t -> (forall n, n < k -> σ n = tRel n) -> t[σ] = t.
+Proof.
+assert (Hup : forall k σ, (forall n, n < k -> σ n = tRel n) -> forall n, n < S k -> up_term_term σ n = tRel n).
+{ intros k σ H [|n] Hn; [reflexivity|]; cbn; unfold funcomp; rewrite H by Lia.lia; reflexivity. }
+unfold closedn, is_true; induction t; cbn; intros k σ Hc H; repeat match goal with K : andb _ _ = true |- _ => apply Bool.andb_true_iff in K; destruct K end;
+  try reflexivity; try (f_equal; eauto; fail).
+apply H; now apply PeanoNat.Nat.ltb_lt.
+Qed.
+Section Id.
+Context {GT : GenTyping}.
+Definition IdEnv (Γ : ctx) (G : con) (r : env G) : Prop := ct G = gc Γ /\ forall t, closedn (length Γ) t -> inst r t = t.
+Lemma id_env Γ : [ ⊢ Γ ] -> exists Δ, er Δ = Γ /\ exists (G : con) (r : env G), VE Δ r /\ IdEnv Γ G r.
+Proof.
+assert (K : [ ⊢ Γ ] -> exists Δ, er Δ = Γ /\ exists (G : con) (r : env G), VE Δ r /\ ct G = gc Γ /\ forall n, n < length Γ -> et (r n) = tRel n).
+{ intros H; induction Γ as [|A Γ IH].
+  - exists nil; split; [reflexivity|]; exists cnil, env0; split; [exact env0_VE|split; [reflexivity|]]; cbn; intros; Lia.lia.
+  - assert (H' : [ ⊢ Γ ] * [ Γ ⊢ A ]) by (inversion H; subst; now split); destruct H' as [HG HA]; destruct (IH HG) as (Δ&e&G&r&Hr&HC&Hn).
+    destruct (Datatypes.fst (Datatypes.snd fundamental) _ _ HA Δ e (ex_intro _ G (ex_intro _ r Hr))) as [s eA].
+    assert (EA : inst r A = A) by exact (closed_id _ _ _ (Datatypes.fst (Datatypes.snd typing_closed) _ _ HA) Hn).
+    pose proof (Tcv_l _ _ _ (ty_tcv _ _ _ _ eA _ _ _ Hr (proj1 Hr))) as K; destruct (fresh _ _ _ _ _ _ _ _ Hr (proj1 (ty_ok eA _ _ Hr)) K) as (KC&r1&V1&E1&E2).
+    exists (Δ ,, A @ s); split; [cbn; now rewrite e|]; eexists _, r1; split; [exact V1|split; [cbn; now rewrite HC, EA|]].
+    intros [|n] Hl; [exact (E2 (tRel 0))|]; rewrite (E1 n); change (Rh (nxt G (inst r A) KC) (et (r n)) = tRel (S n)); rewrite Hn by (cbn in Hl; Lia.lia); exact (Rh_nxt _ _ _ _). }
+intros H; destruct (K H) as (Δ&e&G&r&Hr&HC&Hn); exists Δ; split; [exact e|]; exists G, r; split; [exact Hr|split; [exact HC|]].
+intros t Ht; exact (closed_id _ _ _ Ht Hn).
+Qed.
+(* semantic validity implies the generic judgements *)
+Theorem complete_tm Γ t u A : [ Γ ⊢ t ≡ u : A ] -> tcv (gc Γ) A t u.
+Proof.
+intros H; destruct (id_env Γ (Datatypes.snd (Datatypes.snd (Datatypes.snd (Datatypes.snd wf_ctx))) _ _ _ _ H)) as (Δ&e&G&r&Hr&HC&HI).
+destruct (Datatypes.snd (Datatypes.snd (Datatypes.snd (Datatypes.snd fundamental))) _ _ _ _ H Δ e (ex_intro _ G (ex_intro _ r Hr))) as [s eH].
+destruct (Datatypes.snd (Datatypes.snd (Datatypes.snd (Datatypes.snd typing_closed))) _ _ _ _ H) as (C1&C2&C3).
+pose proof (tm_tcv _ _ _ _ _ eH _ _ _ Hr (proj1 Hr)) as K; rewrite !HI, HC in K by assumption; exact K.
+Qed.
+Theorem complete_ty Γ A B : [ Γ ⊢ A ≡ B ] -> Tcv (gc Γ) A B.
+Proof.
+intros H; destruct (id_env Γ (Datatypes.fst (Datatypes.snd (Datatypes.snd (Datatypes.snd wf_ctx))) _ _ _ H)) as (Δ&e&G&r&Hr&HC&HI).
+destruct (Datatypes.fst (Datatypes.snd (Datatypes.snd (Datatypes.snd fundamental))) _ _ _ H Δ e (ex_intro _ G (ex_intro _ r Hr))) as [s eH].
+destruct (Datatypes.fst (Datatypes.snd (Datatypes.snd (Datatypes.snd typing_closed))) _ _ _ H) as (C1&C2).
+pose proof (ty_tcv _ _ _ _ eH _ _ _ Hr (proj1 Hr)) as K; rewrite !HI, HC in K by assumption; exact K.
+Qed.
+(* the type of a term is a type *)
+Theorem complete_type Γ t A : [ Γ ⊢ t : A ] -> Tcv (gc Γ) A A.
+Proof.
+intros H; destruct (id_env Γ (Datatypes.fst (Datatypes.snd (Datatypes.snd wf_ctx)) _ _ _ H)) as (Δ&e&G&r&Hr&HC&HI).
+destruct (Datatypes.fst (Datatypes.snd (Datatypes.snd fundamental)) _ _ _ H Δ e (ex_intro _ G (ex_intro _ r Hr))) as [s eH].
+destruct (Datatypes.fst (Datatypes.snd (Datatypes.snd typing_closed)) _ _ _ H) as (C1&C2).
+pose proof (LR_Tcv _ _ _ _ _ _ (proj1 Hr) (proj1 (tm_ok eH _ _ Hr))) as K; pose proof (Tcv_l _ _ _ K) as K'; rewrite HI, HC in K' by assumption; exact K'.
+Qed.
+End Id.
+
+(** * Completeness with respect to the syntax *)
+Definition cs {Γ} : er (gc Γ) = Γ := er_gc Γ.
+(* boundary conditions, without any syntactic lemma on substitution *)
+Theorem boundary_tm Γ t A : [ Γ ⊢ t : A ] -> inhabited ([ Γ ⊢ A ]).
+Proof. intros H; destruct (complete_type (GT := decl_typing) _ _ _ H) as [((K&_)&_)]; constructor; rewrite er_gc in K; exact K. Qed.
+Theorem boundary_ty Γ A B : [ Γ ⊢ A ≡ B ] -> inhabited ([ Γ ⊢ A ] * [ Γ ⊢ B ]).
+Proof. intros H; destruct (complete_ty (GT := decl_typing) _ _ _ H) as [((K&K')&_)]; constructor; rewrite er_gc in K, K'; exact (Datatypes.pair K K'). Qed.
+Theorem boundary_cv Γ t u A : [ Γ ⊢ t ≡ u : A ] -> inhabited ([ Γ ⊢ t : A ] * [ Γ ⊢ u : A ]).
+Proof. intros H; destruct (complete_tm (GT := decl_typing) _ _ _ _ H) as [((K&K')&_)]; constructor; rewrite er_gc in K, K'; exact (Datatypes.pair K K'). Qed.
+
 (** * Normalisation and convertibility, at both sorts *)
-Lemma inst_id G (r : env G) t : (forall n, et (r n) = tRel n) -> inst r t = t.
-Proof. intros H; unfold inst; rewrite <- (instId'_term t) at 2; now apply ext_term. Qed.
-Theorem conv_tm Γ t u A : [ Γ ⊢ t ≡ u : A ] -> cv t u.
-Proof.
-intros H; destruct (Datatypes.fst fundamental _ (Datatypes.snd (Datatypes.snd (Datatypes.snd (Datatypes.snd wf_ctx))) _ _ _ _ H)) as (Δ&e&I).
-destruct (Datatypes.snd (Datatypes.snd (Datatypes.snd (Datatypes.snd fundamental))) _ _ _ _ H Δ e I) as [s eH]; destruct I as (G&r&Hr&Hn).
-pose proof (tm_cv _ _ _ _ _ eH _ r r Hr (proj1 Hr)) as K; now rewrite !inst_id in K.
-Qed.
-Theorem conv_ty Γ A B : [ Γ ⊢ A ≡ B ] -> cv A B.
-Proof.
-intros H; destruct (Datatypes.fst fundamental _ (Datatypes.fst (Datatypes.snd (Datatypes.snd (Datatypes.snd wf_ctx))) _ _ _ H)) as (Δ&e&I).
-destruct (Datatypes.fst (Datatypes.snd (Datatypes.snd (Datatypes.snd fundamental))) _ _ _ H Δ e I) as [s eH]; destruct I as (G&r&Hr&Hn).
-pose proof (ty_cv _ _ _ _ eH _ r r Hr (proj1 Hr)) as K; now rewrite !inst_id in K.
-Qed.
+Theorem conv_tm Γ t u A : [ Γ ⊢ t ≡ u : A ] -> cv t u. Proof. exact (complete_tm (GT := nf_typing) Γ t u A). Qed.
+Theorem conv_ty Γ A B : [ Γ ⊢ A ≡ B ] -> cv A B. Proof. exact (complete_ty (GT := nf_typing) Γ A B). Qed.
 Theorem norm_tm Γ t A : [ Γ ⊢ t : A ] -> exists v, inhabited (isNf t v).
 Proof. intros H; destruct (conv_tm _ _ _ _ (cqRefl _ _ _ H)) as [[v _ Hv _ _]]; now exists v. Qed.
 Theorem norm_ty Γ A : [ Γ ⊢ A ] -> exists v, inhabited (isNf A v).
 Proof. intros H; destruct (conv_ty _ _ _ (ceRefl _ _ H)) as [[v _ Hv _ _]]; now exists v. Qed.
 
 (** * Closed terms *)
-(* the fundamental lemma in the empty context, when the sort [s] of the type is known *)
-Definition cl_tm {t A} (H : [ ε ⊢ t : A ]) : { s & ETm nil s t t A } := Datatypes.fst (Datatypes.snd (Datatypes.snd fundamental)) _ _ _ H nil eq_refl id_nil.
-Definition cl_at {s t A} (H : [ ε ⊢ t : A ]) (h : hs nil s A) : ETm nil s t t A :=
-  let (s', e) := cl_tm H in eq_rect_r (fun s => ETm nil s t t A) e (hs_uniq id_nil h (hs_t e)).
-Lemma cl_closed {t A} : [ ε ⊢ t : A ] -> closed0 t.
-Proof. exact (Datatypes.fst (Datatypes.snd (Datatypes.snd typing_closed)) _ _ _). Qed.
-
-(** * Consistency *)
-Lemma closed_sub (t : term) : forall k σ, (forall m, closedn k (σ m)) -> closedn k t[σ].
-Proof.
-assert (Hup : forall k σ, (forall m, closedn k (σ m)) -> forall m, closedn (S k) (up_term_term σ m)) by (intros k σ H [|m]; [reflexivity|exact (closedn_shift _ _ (H m))]).
-unfold closedn, is_true in *; induction t; intros k σ H; cbn; try reflexivity; try exact (H _); rewrite ?Bool.andb_true_iff; repeat split; auto.
-Qed.
-Lemma accRed_closed A R P F x f : closedn 0 A -> closedn 0 R -> closedn 2 P -> closedn 0 F -> closedn 0 x -> closedn 0 f -> closedn 0 (accRed A R P F x f).
-Proof.
-assert (H1 : forall t, closedn 0 t -> closedn 1 t⟨↑⟩) by (intros; now apply closedn_shift).
-assert (H2 : forall t, closedn 0 t -> closedn 2 t⟨↑⟩⟨↑⟩) by (intros; now apply closedn_shift, H1).
-assert (HP : forall k t, closedn (S (S k)) t -> closedn (S (S (S k))) t⟨upRen_term_term (upRen_term_term ↑)⟩).
-{ intros k t; apply closedn_ren; intros [|[|m]] Hm; cbn; unfold shift; Lia.lia. }
-intros HA HR HP0 HF Hx Hf; pose proof (HP 1 _ (HP 0 _ HP0)) as HP2; pose proof (H1 _ HR) as R1; pose proof (H1 _ Hx) as x1.
-pose proof (H2 _ HA) as A2; pose proof (H2 _ HR) as R2; pose proof (H2 _ HF) as F2; pose proof (H2 _ Hf) as f2.
-unfold closedn, is_true in *; unfold accRed, accIh; cbn; rewrite HF, Hx, Hf, HA, R1, x1, A2, R2, HP2, F2, f2; reflexivity.
-Qed.
 Lemma red_closed t u : [t ⤳ u] -> closed0 t -> closed0 u.
 Proof.
 unfold closed0, is_true; intros H; remember false as d eqn:e; induction H; try (subst; discriminate); cbn; intros Hc; rewrite ?Bool.andb_true_iff in *; try tauto.
 - destruct Hc as [[_ Ht] Ha]; exact (closedn_beta _ _ _ Ht Ha).
-- destruct Hc as (HA&HR&HP&HF&Hx&_&_&_&Hf); pose proof (accRed_closed A R P F x f HA HR HP HF Hx Hf) as K.
+- destruct Hc as (HA&HR&HP&HF&Hx&_&_&_&Hf); pose proof (accRed_closed 0 A R P F x f HA HR HP HF Hx Hf) as K.
   unfold closedn, is_true in K; cbn in K; rewrite ?Bool.andb_true_iff in K; tauto.
 Qed.
 Lemma reds_closed t u : [t ⤳* u] -> closed0 t -> closed0 u.
 Proof. induction 1; [auto|intros Hc; eauto using red_closed]. Qed.
-Theorem consistency_empty t s : [ ε ⊢ t : tEmpty s ] -> False.
+Lemma cl_closed {t A} : [ ε ⊢ t : A ] -> closed0 t.
+Proof. intros H; exact (proj1 (Datatypes.fst (Datatypes.snd (Datatypes.snd typing_closed)) _ _ _ H)). Qed.
+Lemma inst0 {GT : GenTyping} t : closed0 t -> inst env0 t = t. Proof. intros H; apply (closed_id t 0 _ H); intros; Lia.lia. Qed.
+(* there is no closed neutral term, hence no closed term which reduces to one *)
+Lemma closed_N0 {GT : GenTyping} G A t t' : closed0 t -> N0r G A t t' -> False.
+Proof. intros Ht H; destruct (N0_whd _ _ _ _ H) as (n&n'&[R]&_&[W]&_); exact (closed0_whne n (reds_closed _ _ R Ht) W). Qed.
+Section Closed.
+Context {GT : GenTyping}.
+(* the fundamental lemma in the empty context, when the sort [s] of the type is known *)
+Definition cl_tm {t A} (H : [ ε ⊢ t : A ]) : { s & ETm nil s t t A } := Datatypes.fst (Datatypes.snd (Datatypes.snd fundamental)) _ _ _ H nil eq_refl id_nil.
+Definition cl_at {s t A} (H : [ ε ⊢ t : A ]) (h : hs nil s A) : ETm nil s t t A :=
+  let (s', e) := cl_tm H in eq_rect_r (fun s => ETm nil s t t A) e (hs_uniq id_nil h (hs_t e)).
+Lemma closed_empty t s : [ ε ⊢ t : tEmpty s ] -> False.
 Proof.
-intros H; assert (Hb : cv tNat tNat) by (apply Pred.cv_dnf; constructor).
-(* an environment of closed terms *)
-pose (r := (fun _ => Ent tNat (cT U_leaf ε prop) (@N0 ε)) : env ε).
-assert (Hr : VE ε r) by (split; [intros n; exact (conj eq_refl (conj Hb (conj (N0_cand ε) (conj (N0_cand ε) (fun X u t t' => conj (fun k => k) (fun k => k))))))|exact I]).
-destruct (empty_V2 _ _ _ _ (cl_at H (hs_l (ty_empty _ s))) _ _ Hr) as (_&_&K).
-destruct (proj1 K) as [n _ R _ W _ _]; apply (closed0_whne n); [|exact W].
-refine (reds_closed _ _ R _); apply closed_sub; intros m; reflexivity.
+intros H; destruct (empty_V2 _ _ _ _ (cl_at H (hs_l (ty_empty _ s))) _ _ env0_VE) as (_&_&K).
+pose proof (cl_closed H) as Hc; rewrite (inst0 _ Hc) in K; destruct K as [K _]; exact (closed_N0 _ _ _ _ Hc K).
 Qed.
-(* falsity, as the product of all propositions *)
+Definition cl_num {t} (H : [ ε ⊢ t : tNat ]) : num := nv (cl_at H (hs_l (ty_nat _))) cnil env0 env0_VE.
+Lemma cl_num_ok t (H : [ ε ⊢ t : tNat ]) : nrel cnil (cl_num H) t t.
+Proof. destruct (nv_V2 _ _ (cl_at H (hs_l (ty_nat _))) _ _ env0_VE) as (_&_&_&K); rewrite (inst0 _ (cl_closed H)) in K; exact K. Qed.
+Lemma cl_id A x y e : [ ε ⊢ e : tId A x y ] -> isRu e /\ tcv cnil A x y.
+Proof.
+intros H; destruct (cl_tm H) as [s e0]; pose proof (Datatypes.fst (Datatypes.snd (Datatypes.snd typing_closed)) _ _ _ H) as (Hc&HI); apply closedn_id in HI as (CA&Cx&Cy); destruct (tm_ok e0 _ _ env0_VE) as [H1 H2].
+destruct (LR_inv _ _ _ _ _ _ H1) as [(o&A'&Hred&_)|(->&sA&V0&a&v&v'&HA&_&_&_&_&HQ)]; [inversion Hred|].
+assert (HL : LR prop _ env0 (tId A x y) _ (cId a (inst env0 x) v (inst env0 y) v')) by (refine (LR_Q _ _ _ _ _ _ _ _ (proj1 env0_VE) H1 _); apply q_sym; exact HQ).
+pose proof (cS_ty _ _ _ _ _ _ _ _ _ _ (proj1 env0_VE) H1 HL H2) as (_&_&[K _]); rewrite !inst0 in K by assumption.
+destruct K as [K|(_&K&_&HE)]; [destruct (closed_N0 _ _ _ _ Hc K)|split; [exact (isR_u _ _ _ _ _ K)|]].
+pose proof (escape _ _ _ (LR_wf _ _ _ _ _ _ HA) HE) as L; rewrite !Rh_id in L.
+pose proof (LR_Tcv _ _ _ _ _ _ (proj1 env0_VE) HA) as T; rewrite inst0 in T by assumption; exact (tcv_conv _ _ _ _ _ L (Tcv_sym _ _ _ T)).
+Qed.
+End Closed.
+
+(** * Consistency *)
+Theorem consistency_empty t s : [ ε ⊢ t : tEmpty s ] -> False. Proof. exact (closed_empty (GT := nf_typing) t s). Qed.
+(* falsity, as the product of all propositions, or of all small types *)
 Definition Fls := tProd (tSort prop) (tRel 0).
 Lemma Fls_ty : [ ε ⊢ Fls : tSort prop ].
 Proof.
 refine (tmProdProp _ _ _ (tySort _ prop cNil) _).
 exact (tmVar _ 0 _ (cCons _ _ cNil (tySort _ prop cNil)) (ct_here ε (tSort prop))).
 Qed.
-Theorem consistency t : [ ε ⊢ t : Fls ] -> False.
+Theorem consistency_all t s : [ ε ⊢ t : tProd (tSort s) (tRel 0) ] -> False.
 Proof.
-intros H.
-(* a closed argument, with the relation of neutral terms as its value *)
-pose (b := tNat); assert (Hb : cv b b) by (apply Pred.cv_dnf; constructor).
-assert (HT : T (cT U_leaf ε prop) (cT U_leaf ε prop) b (@N0 ε) b (@N0 ε)) by exact (conj Hb (conj (N0_cand ε) (conj (N0_cand ε) (fun X u t t' => conj (fun k => k) (fun k => k))))).
-pose (r := (fun _ => Ent b (cT U_leaf ε prop) (@N0 ε)) : env ε).
-assert (Hr : VE ε r) by (split; [intros n; exact (conj eq_refl HT)|exact I]).
-assert (HB : LRf (ε ,, tSort prop @ set) prop (tRel 0) (tyc (univ_ty (tm_var (ε ,, tSort prop @ set) 0 _ set (in_here _ _ _))))) by (intros X x Hx; exact (proj1 (ty_ok (univ_ty _) _ _ Hx))).
-pose proof (tm_ok (cl_at H (hs_l (ty_pi (ty_sort _ prop) (univ_ty (tm_var (ε ,, tSort prop @ set) 0 _ set (in_here _ _ _)))))) _ _ Hr) as [H1 H2].
-pose proof (fn_V2 (fun G r H => proj1 (ty_ok (ty_sort ε prop) G r H)) HB Hr _ _ _ _ _ H1 H2) as F.
-pose proof (proj1 (proj2 (proj1 F)) ε hid b (@N0 ε) b (@N0 ε) HT ε hid (conj eq_refl HT) (conj eq_refl HT) (conj eq_refl HT) (conj eq_refl HT)) as [K _].
-assert (K' : Pred.N0r (Rh (@hid ε) (tApp (Rh (@hid ε) (inst r t)) b)) (Rh (@hid ε) (tApp (Rh (@hid ε) (inst r t)) b))) by exact (proj1 K); rewrite !Rh_id in K'.
-destruct K' as [n _ R _ W _ _].
-apply (closed0_whne n); [|exact W].
-assert (Hc : closed0 (tApp (inst r t) b)) by (assert (C : closedn 0 (inst r t)) by (apply closed_sub; intros m; reflexivity); unfold closed0, closedn, is_true in *; cbn; now rewrite C).
-exact (reds_closed _ _ R Hc).
+intros H; pose proof (tySort _ s cNil) as K; refine (consistency_empty (tApp t (tEmpty s)) s (tmApp _ _ _ (tSort s) (tRel 0) K _ H (tmEmpty _ s cNil))).
+exact (tyUniv _ _ _ (tmVar _ 0 _ (cCons _ _ cNil K) (ct_here ε (tSort s)))).
 Qed.
-Theorem consistency_set t : [ ε ⊢ t : tProd (tSort set) (tRel 0) ] -> False.
-Proof.
-intros H.
-(* a closed argument, with the relation of neutral terms as its value *)
-pose (b := tNat); pose (E0 := mkU (cS no_leaf ε (@N0 ε))); assert (Hb : cv b b) by (apply Pred.cv_dnf; constructor).
-assert (HT : T (cL U_leaf ε tt) (cL U_leaf ε tt) b E0 b E0) by exact (conj Hb (conj (N0_cand ε) (conj (N0_cand ε) (fun X u t t' => conj (fun k => k) (fun k => k))))).
-pose (r := (fun _ => Ent b (cL U_leaf ε tt) E0) : env ε).
-assert (Hr : VE ε r) by (split; [intros n; exact (conj I HT)|exact I]).
-assert (HB : LRf (ε ,, tSort set @ set) set (tRel 0) (tyc (univ_ty (tm_var (ε ,, tSort set @ set) 0 _ set (in_here _ _ _))))) by (intros X x Hx; exact (proj1 (ty_ok (univ_ty _) _ _ Hx))).
-pose proof (tm_ok (cl_at H (hs_l (ty_pi (ty_sort _ set) (univ_ty (tm_var (ε ,, tSort set @ set) 0 _ set (in_here _ _ _)))))) _ _ Hr) as [H1 H2].
-pose proof (fn_V2 (fun G r H => proj1 (ty_ok (ty_sort ε set) G r H)) HB Hr _ _ _ _ _ H1 H2) as F.
-pose proof (proj1 (proj2 (proj1 F)) ε hid b E0 b E0 HT ε hid (conj I HT) (conj I HT) (conj I HT) (conj I HT)) as [K _].
-assert (K' : Pred.N0r (Rh (@hid ε) (tApp (Rh (@hid ε) (inst r t)) b)) (Rh (@hid ε) (tApp (Rh (@hid ε) (inst r t)) b))) by exact (proj1 K); rewrite !Rh_id in K'.
-destruct K' as [n _ R _ W _ _].
-apply (closed0_whne n); [|exact W].
-assert (Hc : closed0 (tApp (inst r t) b)) by (assert (C : closedn 0 (inst r t)) by (apply closed_sub; intros m; reflexivity); unfold closed0, closedn, is_true in *; cbn; now rewrite C).
-exact (reds_closed _ _ R Hc).
-Qed.
+Theorem consistency t : [ ε ⊢ t : Fls ] -> False. Proof. exact (consistency_all t prop). Qed.
+Theorem consistency_set t : [ ε ⊢ t : tProd (tSort set) (tRel 0) ] -> False. Proof. exact (consistency_all t set). Qed.
+
 (** * Canonicity *)
 (* evaluation is a function, so that normal forms can be extracted from their mere existence *)
 Lemma nf_ex t v : inhabited ([t ⇊ v]) -> [t ⇊ v].
@@ -122,7 +149,7 @@ assert (E : u = v) by (destruct H as [H]; exact (bigstep_det _ _ _ _ e H)); now 
 Qed.
 Fixpoint to_nat (v : num) : nat := match v with vZ => 0 | vS v => S (to_nat v) | vN => 0 end.
 (* a closed term related to itself at a numeral is not neutral *)
-Lemma nrel_closed v : forall t, closed0 t -> nrel v t t -> inhabited ([t ⇊ qNat (to_nat v)]).
+Lemma nrel_closed v : forall t, closed0 t -> nrel (GT := nf_typing) (cnil (GT := nf_typing)) v t t -> inhabited ([t ⇊ qNat (to_nat v)]).
 Proof.
 assert (K : forall t t' u, [t ⤳* t'] -> [t' ⇊ u] -> [t ⇊ u]).
 { intros t t' u R H; destruct (isNf_exp _ _ _ R (Build_isNf _ _ (bigstep_dredalg _ _ _ H) (bigstep_dnf _ _ H))); now apply dredalg_bigstep. }
@@ -130,36 +157,44 @@ induction v as [|v IH|]; intros t Ht H; cbn [to_nat qNat].
 - destruct H as [[R] _]; constructor; refine (K _ _ _ R _); constructor.
 - destruct H as (m&m'&[R]&[R']&H); pose proof (Pred.wh_det _ _ _ R R' ltac:(constructor) ltac:(constructor)) as e; injection e; intros; subst m'.
   destruct (IH m (reds_closed _ _ R Ht) H) as [IH']; constructor; refine (K _ _ _ R _); now constructor.
-- destruct H as [n _ R _ W _ _]; destruct (closed0_whne n (reds_closed _ _ R Ht) W).
+- destruct (closed_N0 _ _ _ _ Ht H).
 Qed.
 Theorem canonicity t : [ ε ⊢ t : tNat ] -> ∑ n : nat, [t ⇊ qNat n].
+Proof. intros H; exists (to_nat (cl_num (GT := nf_typing) H)); apply nf_ex; apply nrel_closed; [exact (cl_closed H)|exact (cl_num_ok (GT := nf_typing) t H)]. Qed.
+(* moreover, it is convertible to this numeral *)
+Lemma nrel_decl v : forall t, closed0 t -> nrel (GT := decl_typing) (cnil (GT := decl_typing)) v t t -> inhabited ([ ε ⊢ t ≡ qNat (to_nat v) : tNat ]) /\ inhabited ([t ⇊ qNat (to_nat v)]).
 Proof.
-intros H; destruct id_nil as (G&r&Hr&Hn); set (e := cl_at H (hs_l (ty_nat _))).
-exists (to_nat (nv e G r Hr)); apply nf_ex; apply nrel_closed; [exact (cl_closed H)|].
-destruct (nv_V2 _ _ e _ _ Hr) as (_&_&_&K); now rewrite (inst_id _ _ _ Hn) in K.
+intros t Ht H; split; [|apply nrel_closed; [exact Ht|revert t Ht H]].
+- revert t Ht H; induction v as [|v IH|]; intros t Ht H; cbn [to_nat qNat].
+  + destruct H as [[(_&(_&E))] _]; constructor; exact E.
+  + destruct H as (m&m'&[(R&(_&E))]&[(R'&_)]&H); pose proof (Pred.wh_det _ _ _ R R' ltac:(constructor) ltac:(constructor)) as e; injection e; intros; subst m'.
+    destruct (IH m (reds_closed _ _ R Ht) H) as [IH']; constructor; exact (cqTrans _ _ _ _ _ E (cqSucc _ _ _ IH')).
+  + destruct (closed_N0 _ _ _ _ Ht H).
+- induction v as [|v IH|]; intros t Ht H.
+  + destruct H as [[(R&_)] [(R'&_)]]; split; constructor; assumption.
+  + destruct H as (m&m'&[(R&_)]&[(R'&_)]&H); pose proof (Pred.wh_det _ _ _ R R' ltac:(constructor) ltac:(constructor)) as e; injection e; intros; subst m'.
+    exists m, m; split; [constructor; exact R|split; [constructor; exact R|exact (IH m (reds_closed _ _ R Ht) H)]].
+  + destruct (closed_N0 _ _ _ _ Ht H).
 Qed.
-(* a closed equality proof reduces to reflexivity, and its two sides are convertible *)
-Theorem canonicity_id A x y e : [ ε ⊢ e : tId A x y ] -> isR e /\ inhabited (eqNf x y).
+Theorem canonicity_conv t : [ ε ⊢ t : tNat ] -> exists n, inhabited ([ ε ⊢ t ≡ qNat n : tNat ]) /\ inhabited ([t ⇊ qNat n]).
+Proof. intros H; exists (to_nat (cl_num (GT := decl_typing) H)); exact (nrel_decl _ _ (cl_closed H) (cl_num_ok (GT := decl_typing) t H)). Qed.
+(* a closed equality proof reduces to reflexivity, and its two sides are convertible: equality is reflected in the empty context *)
+Theorem canonicity_id A x y e : [ ε ⊢ e : tId A x y ] -> isRu e /\ inhabited ([ ε ⊢ x ≡ y : A ]) /\ cv x y.
 Proof.
-intros H; destruct id_nil as (G&r&Hr&Hn).
-destruct (cl_tm H) as [s e0]; destruct (tm_ok e0 _ _ Hr) as [H1 H2].
-destruct (LR_inv _ _ _ _ _ _ H1) as [(o&A'&Hred&_)|(->&sA&V0&a&v&v'&HA&_&Hx&_&Hy&HQ)]; [inversion Hred|].
-assert (HL : LR prop G r (tId A x y) _ (cId a (inst r x) v (inst r y) v')) by (refine (LR_Q _ _ _ _ _ _ _ _ (proj1 Hr) H1 _); apply q_sym; exact HQ).
-pose proof (cS_ty _ _ _ _ _ _ _ _ _ (proj1 Hr) H1 HL H2) as (_&_&[K _]).
-rewrite (inst_id _ _ e Hn) in K; pose proof (cl_closed H) as Hc.
-destruct K as [[n _ R _ W _ _]|(_&K&_&HE)]; [destruct (closed0_whne n (reds_closed _ _ R Hc) W)|split; [exact K|]].
-pose proof (escape _ _ _ (LR_wf _ _ _ _ _ _ HA) HE) as L; rewrite !Rh_id, !(inst_id _ _ _ Hn) in L; exact L.
+intros H; destruct (cl_id (GT := decl_typing) _ _ _ _ H) as [K [(_&E)]]; split; [exact K|split; [constructor; exact E|exact (conv_tm _ _ _ _ E)]].
 Qed.
 (* a closed element of a type of pairs reduces to a pair *)
 Theorem canonicity_sig A B p : [ ε ⊢ p : tSig A B ] -> exists A' B' a b, inhabited ([p ⤳* tPair A' B' a b]).
 Proof.
-intros H; destruct id_nil as (G&r&Hr&Hn).
-destruct (cl_tm H) as [s e0]; destruct (tm_ok e0 _ _ Hr) as [H1 H2].
-destruct (LR_inv _ _ _ _ _ _ H1) as [(o&A'&Hred&_)|(->&sA&sB&G0&w0&Va&a&Ka&Vf&f&_&_&Hc&HQ)]; [inversion Hred|].
-destruct (V2_cst _ _ _ _ _ _ _ (cSg G G0 w0 a f) _ (q_sym _ _ _ HQ) (proj1 Hr) H2) as (_&_&K).
-destruct (escape _ _ _ (sg_a _ _ _ Hc) (sg_A _ _ _ _ _ _ K)) as [[v _ [R N] _ _]]; rewrite (inst_id _ _ p Hn) in R.
-pose proof (cl_closed H) as Hp; pose proof (dredalg_bigstep _ _ R N) as E; inversion E; subst.
+pose (GT := nf_typing); intros H; destruct (cl_tm (GT := GT) H) as [s e0]; destruct (tm_ok e0 _ _ env0_VE) as [H1 H2].
+destruct (LR_inv _ _ _ _ _ _ H1) as [(o&A'&Hred&_)|(->&sA&sB&Bf&G0&w0&Va&a&Ka&Vf&f&HA&_&Hc&HQ)]; [inversion Hred|].
+destruct (V2_cst _ _ _ _ _ _ _ (cSg _ Bf G0 w0 a f) _ (q_sym _ _ _ HQ) (proj1 env0_VE) H2) as (_&_&K).
+pose proof (escape _ _ _ (LR_wf _ _ _ _ _ _ HA) (sg_A _ _ _ _ _ _ K)) as L; pose proof (cl_closed H) as Hp; rewrite (inst0 _ Hp) in L.
+assert (L' : cv (tFst p) (tFst p)) by exact L; destruct L' as [[v _ [R N] _ _]].
+pose proof (dredalg_bigstep _ _ R N) as E; inversion E; subst.
 - eexists _, _, _, _; constructor; eapply bigstep_dredalg; eassumption.
 - match goal with W : whne ?n, E' : bigstep false p ?n |- _ => destruct (closed0_whne n (reds_closed _ _ (bigstep_dredalg _ _ _ E') Hp) W) end.
 Qed.
-Print Assumptions norm_tm. Print Assumptions consistency. Print Assumptions consistency_set. Print Assumptions consistency_empty. Print Assumptions canonicity. Print Assumptions canonicity_id. Print Assumptions canonicity_sig.
+(* all of the results at once, as each query traverses the whole development *)
+Definition results := (@norm_tm, @norm_ty, @conv_tm, @conv_ty, @consistency, @consistency_set, @consistency_empty, @canonicity, @canonicity_conv, @canonicity_id, @canonicity_sig, @boundary_tm, @boundary_ty, @boundary_cv).
+Print Assumptions results.

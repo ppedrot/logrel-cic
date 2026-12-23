@@ -23,7 +23,8 @@ generated `allfv` lemmas for binders of two variables.
   - Accessibility: `tAcc sA A R x`, `tAccIntro sA A R x f` and
     `tAccElim sA s A R P F x p`, with their types and reduct (`accInvTy`, `elimAccHypTy`,
     `accRed`) in `Extra.v`. Equality of normal forms ignores the annotations `A`, `R` and
-    `x` of `tAccIntro`, and `A` and `R` of `tAccElim`.
+    `x` of `tAccIntro`, and `A` and `R` of `tAccElim`. The motive `P` binds two variables, an
+    element and its proof of accessibility.
   - Equality of normal forms also ignores both annotations of `tRefl`.
 - `theories/Pred.v`: the model.
   - `LR G r A k s` is an inductive graph: in the environment `r`, the type `A`
@@ -114,6 +115,9 @@ generated `allfv` lemmas for binders of two variables.
   a proposition for any type `A`, with a motive of any sort.
   - `inv_LR`, `br_LR`: codes of the type of the argument of `tAccIntro`, and of the
     branch of `tAccElim`. `ll_V2`: validity of a `tLambda` in a given environment.
+  - `PK`, `PK_sub`: the code of the motive (`Cn`) is indexed by the element and by the proof, up to
+    the relation of proofs (`Cn_Q`). At an introduction it is taken at a representative without
+    annotations (`itr`), and the value of the branch is cast to the code at the given proof.
   - `KA_ex`: every related proof has a correct value for its elimination, by recursion
     on `dom`. As for `tNatElim`, values are built together with their correctness
     (`KA`), as the branch is only defined on valid values.
@@ -122,7 +126,7 @@ generated `allfv` lemmas for binders of two variables.
   - Products in `U` need a small domain (`tmProdSet`), those in `PROP` accept any
     type as domain, for instance `U` itself (`tmProdProp`).
   - `tAcc` has the rules of `Acc` in Rocq: it is in `PROP`, and its eliminator has a
-    motive of any sort. The motive does not depend on the proof.
+    motive of any sort, which depends on the index and on the proof.
   - `tId` has the rules of `eq` in Rocq: it is in `PROP`, and its eliminator has a motive of
     any sort, which depends on the right-hand side and on the proof. It has no eta nor K.
   - `tSig` has components of any sort, and eta. It is of sort `set`, and in `U` when both components
@@ -143,7 +147,8 @@ generated `allfv` lemmas for binders of two variables.
 - `theories/FundTest.v`: the polymorphic identity on `PROP`, applied to its own
   type; `False` in `PROP` eliminated into `U`; an induction on
   `tNat` with a motive in `PROP`; a proposition quantifying over `U`; an accessibility
-  proof for the empty order on `tNat`, eliminated into `tNat`, and the same for a variable;
+  proof for the empty order on `tNat`, eliminated into `tNat`, with a motive that depends on
+  the proof, and the same into `tNat` for a variable;
   a cast between equal types of `U`; an elimination of equality with a motive that depends
   on the proof; `zero_one`: 0 and 1 are not equal; the natural numbers equal to 0, as pairs; eta
   for a variable; pointed types, with a second projection typed by conversion.

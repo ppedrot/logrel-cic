@@ -793,6 +793,9 @@ Lemma shf_ren x t : ren_term (upRen_term_term x) (shf t) = shf (ren_term x t).
 Proof. rewrite !renRen_term; now apply extRen_term. Qed.
 Lemma shf_up_ren x t : ren_term (upRen_term_term (upRen_term_term x)) (ren_term (upRen_term_term shift) t) = ren_term (upRen_term_term shift) (ren_term (upRen_term_term x) t).
 Proof. rewrite !renRen_term; apply extRen_term; now intros [|?]. Qed.
+Lemma shf_up2_ren x t : ren_term (upRen_term_term (upRen_term_term (upRen_term_term x))) (ren_term (upRen_term_term (upRen_term_term shift)) t) =
+  ren_term (upRen_term_term (upRen_term_term shift)) (ren_term (upRen_term_term (upRen_term_term x)) t).
+Proof. rewrite !renRen_term; apply extRen_term; now intros [|[|n]]. Qed.
 Lemma STB_rel D G (w : D ≤ G) x r r' t : okenv r -> REN w x r r' -> NRS r t -> natr (R w (inst r t)) (inst r' (ren_term x t)).
 Proof. intros Hr H [_ Ht]; rewrite inst_x; exact (Ht D w (fun n => r' (x n)) H). Qed.
 Lemma red_ren D G (w : D ≤ G) x r r' A o A' : okenv r -> okenv r' -> REN w x r r' -> red r A o A' ->
@@ -1287,6 +1290,12 @@ Lemma shf_up_sub s t : subst_term (up_term_term (up_term_term s)) (ren_term (upR
 Proof.
 rewrite renSubst_term, substRen_term; apply ext_term; intros [|n]; [reflexivity|].
 change (shf (shf (s n)) = ren_term (upRen_term_term shift) (shf (s n))); now rewrite shf_ren.
+Qed.
+Lemma shf_up2_sub s t : subst_term (up_term_term (up_term_term (up_term_term s))) (ren_term (upRen_term_term (upRen_term_term shift)) t) =
+  ren_term (upRen_term_term (upRen_term_term shift)) (subst_term (up_term_term (up_term_term s)) t).
+Proof.
+rewrite renSubst_term, substRen_term; apply ext_term; intros [|[|n]]; [reflexivity|reflexivity|]; unfold funcomp; cbn.
+change (shf (shf (shf (s n))) = ren_term (upRen_term_term (upRen_term_term shift)) (shf (shf (s n)))); now rewrite !shf_ren.
 Qed.
 (* variables of kind of size < N may be replaced by terms having the same value; the others are only renamed *)
 Definition SUBN N {G} (s : nat -> term) (r r' : env G) := forall n, inst r' (s n) = et (r n) /\

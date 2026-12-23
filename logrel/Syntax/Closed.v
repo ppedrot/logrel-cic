@@ -41,7 +41,7 @@ match t with
 | tAcc _ A R x => andb (is_closedn n A) (andb (is_closedn n R) (is_closedn n x))
 | tAccIntro _ A R x f => andb (is_closedn n A) (andb (is_closedn n R) (andb (is_closedn n x) (is_closedn n f)))
 | tAccElim _ _ A R P F x p =>
-  andb (is_closedn n A) (andb (is_closedn n R) (andb (is_closedn (S n) P)
+  andb (is_closedn n A) (andb (is_closedn n R) (andb (is_closedn (S (S n)) P)
     (andb (is_closedn n F) (andb (is_closedn n x) (is_closedn n p)))))
 end.
 

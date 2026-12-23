@@ -79,12 +79,12 @@ pose proof (Ht X u (fun n => Ent (inst r1 (s n)) (rc u (ec (r n))) (res (ec (r n
 unfold inst at 2; rewrite substSubst_term; exact K.
 Qed.
 Lemma accRed_sub sA s A R P F x f σ : subst_term σ (accRed sA s A R P F x f) =
-  accRed sA s (subst_term σ A) (subst_term σ R) (subst_term (up_term_term σ) P) (subst_term σ F) (subst_term σ x) (subst_term σ f).
+  accRed sA s (subst_term σ A) (subst_term σ R) (subst_term (up_term_term (up_term_term σ)) P) (subst_term σ F) (subst_term σ x) (subst_term σ f).
 Proof.
 assert (E : forall t, subst_term (up_term_term σ) (shf t) = shf (subst_term σ t)) by (intros t; apply Pred.shf_sub).
 assert (E2 : forall t, subst_term (up_term_term (up_term_term σ)) (shf (shf t)) = shf (shf (subst_term σ t))) by (intros t; now rewrite Pred.shf_sub, E).
 unfold accRed, accIh; cbn; change (@ren1 _ _ _ Ren_term) with ren_term.
-rewrite !E, !E2, !Pred.shf_up_sub; reflexivity.
+rewrite !E, !E2, !Pred.shf_up2_sub; reflexivity.
 Qed.
 Lemma red_sub G (r r' : env G) s A o A' : okenv r -> okenv r' -> SUB s r r' -> red r A o A' -> red r' (subst_term s A) o (subst_term (shs o s) A').
 Proof.
@@ -99,12 +99,12 @@ induction 1; cbn [shs].
 - replace (subst_term (up_term_term s) (stp s0 P a b)) with (stp s0 (subst_term (up_term_term s) P) (subst_term s a) (subst_term s b)).
   + constructor; [now apply HN|now rewrite Hi].
   + unfold stp; cbn; now rewrite !Pred.shf_sub, Pred.shf_up_sub.
-- replace (subst_term (up_term_term s) (accRed sA s0 (shf A) (shf R) (ren_term (upRen_term_term shift) P) (shf F) (shf b) (tRel 0)))
-    with (accRed sA s0 (shf (subst_term s A)) (shf (subst_term s R)) (ren_term (upRen_term_term shift) (subst_term (up_term_term s) P)) (shf (subst_term s F)) (shf (subst_term s b)) (tRel 0)).
+- replace (subst_term (up_term_term s) (accRed sA s0 (shf A) (shf R) (ren_term (upRen_term_term (upRen_term_term shift)) P) (shf F) (shf b) (tRel 0)))
+    with (accRed sA s0 (shf (subst_term s A)) (shf (subst_term s R)) (ren_term (upRen_term_term (upRen_term_term shift)) (subst_term (up_term_term (up_term_term s)) P)) (shf (subst_term s F)) (shf (subst_term s b)) (tRel 0)).
   + constructor; destruct H as (H1&H2&H3&H4); split; [exact H1|split; [exact H2|split; [now rewrite Hi|]]].
     intros X u r1 Hu; destruct (H4 X u _ (sub_env _ _ _ _ Hr Hs _ _ _ Hu)) as (f'&K1&K2); exists f'; split; [|exact K2].
-    refine (eq_ind _ (fun t => toI t f') K1 _ _); unfold inst; rewrite substSubst_term; now apply ext_term.
-  + rewrite accRed_sub, !Pred.shf_sub, Pred.shf_up_sub; reflexivity.
+    refine (eq_ind _ (fun t => toI sA t f') K1 _ _); unfold inst; rewrite substSubst_term; now apply ext_term.
+  + rewrite accRed_sub, !Pred.shf_sub, Pred.shf_up2_sub; reflexivity.
 - constructor; destruct H as [H1 H2]; split; [now rewrite Hi|]; intros X u r1 Hu; pose proof (H2 X u _ (sub_env _ _ _ _ Hr Hs _ _ _ Hu)) as K.
   refine (eq_ind _ isR K _ _); unfold inst; rewrite substSubst_term; now apply ext_term.
 - constructor.
@@ -213,7 +213,7 @@ apply LR_mut.
 - intros sA s G r A R P F b n V0 c0 V c v Hn HL IH Hc He σ r' Hr Hr' H; left.
   assert (He' : EQ (inst r' (subst_term σ (tAccElim sA s A R P F b n))) c0 (dv0 c0) c v) by (rewrite (SUB_inst _ _ _ _ _ H); exact He).
   refine (neAcc _ _ _ _ _ _ _ _ _ _ _ c0 _ c v (STB_sub _ _ _ _ _ _ (cE G) tt Hr Hr' H (wfE G) Hn) _ _ He').
-  + replace (subst_term (up_term_term σ) P)[(subst_term σ b)..] with (subst_term σ P[b..]) by now asimpl.
+  + replace (subst_term (up_term_term (up_term_term σ)) P)[(subst_term σ n) .: (subst_term σ b)..] with (subst_term σ P[n .: b..]) by now asimpl.
     now apply IH.
   + exact (CVS_sub _ _ _ _ _ Hr H Hc).
 - intros s' G r A y P hr z n V0 c0 V c v Hn HL IH Hc He σ r' Hr Hr' H; left.

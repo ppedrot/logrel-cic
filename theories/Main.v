@@ -29,12 +29,12 @@ Proof.
 assert (Hup : forall k σ, (forall m, closedn k (σ m)) -> forall m, closedn (S k) (up_term_term σ m)) by (intros k σ H [|m]; [reflexivity|exact (closedn_shift _ _ (H m))]).
 unfold closedn, is_true in *; induction t; intros k σ H; cbn; try reflexivity; try exact (H _); rewrite ?Bool.andb_true_iff; repeat split; auto.
 Qed.
-Lemma accRed_closed sA s A R P F x f : closedn 0 A -> closedn 0 R -> closedn 1 P -> closedn 0 F -> closedn 0 x -> closedn 0 f -> closedn 0 (accRed sA s A R P F x f).
+Lemma accRed_closed sA s A R P F x f : closedn 0 A -> closedn 0 R -> closedn 2 P -> closedn 0 F -> closedn 0 x -> closedn 0 f -> closedn 0 (accRed sA s A R P F x f).
 Proof.
 assert (H1 : forall t, closedn 0 t -> closedn 1 t⟨↑⟩) by (intros; now apply closedn_shift).
 assert (H2 : forall t, closedn 0 t -> closedn 2 t⟨↑⟩⟨↑⟩) by (intros; now apply closedn_shift, H1).
-assert (HP : forall k t, closedn (S k) t -> closedn (S (S k)) t⟨upRen_term_term ↑⟩).
-{ intros k t; apply closedn_ren; intros [|m] Hm; cbn; unfold shift; Lia.lia. }
+assert (HP : forall k t, closedn (S (S k)) t -> closedn (S (S (S k))) t⟨upRen_term_term (upRen_term_term ↑)⟩).
+{ intros k t; apply closedn_ren; intros [|[|m]] Hm; cbn; unfold shift; Lia.lia. }
 intros HA HR HP0 HF Hx Hf; pose proof (HP 1 _ (HP 0 _ HP0)) as HP2; pose proof (H1 _ HR) as R1; pose proof (H1 _ Hx) as x1.
 pose proof (H2 _ HA) as A2; pose proof (H2 _ HR) as R2; pose proof (H2 _ HF) as F2; pose proof (H2 _ Hf) as f2.
 unfold closedn, is_true in *; unfold accRed, accIh; cbn; rewrite HF, Hx, Hf, HA, R1, x1, A2, R2, HP2, F2, f2; reflexivity.

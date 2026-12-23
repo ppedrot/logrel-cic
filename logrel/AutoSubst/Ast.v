@@ -317,8 +317,8 @@ Fixpoint ren_term (xi_term : nat -> nat) (s : term) {struct s} : term :=
         (ren_term xi_term s3) (ren_term xi_term s4)
   | tAccElim s0 s1 s2 s3 s4 s5 s6 s7 =>
       tAccElim s0 s1 (ren_term xi_term s2) (ren_term xi_term s3)
-        (ren_term (upRen_term_term xi_term) s4) (ren_term xi_term s5)
-        (ren_term xi_term s6) (ren_term xi_term s7)
+        (ren_term (upRen_term_term (upRen_term_term xi_term)) s4)
+        (ren_term xi_term s5) (ren_term xi_term s6) (ren_term xi_term s7)
   end.
 
 Lemma up_term_term (sigma : nat -> term) : nat -> term.
@@ -384,8 +384,9 @@ term :=
         (subst_term sigma_term s3) (subst_term sigma_term s4)
   | tAccElim s0 s1 s2 s3 s4 s5 s6 s7 =>
       tAccElim s0 s1 (subst_term sigma_term s2) (subst_term sigma_term s3)
-        (subst_term (up_term_term sigma_term) s4) (subst_term sigma_term s5)
-        (subst_term sigma_term s6) (subst_term sigma_term s7)
+        (subst_term (up_term_term (up_term_term sigma_term)) s4)
+        (subst_term sigma_term s5) (subst_term sigma_term s6)
+        (subst_term sigma_term s7)
   end.
 
 Lemma upId_term_term (sigma : nat -> term) (Eq : forall x, sigma x = tRel x)
@@ -474,7 +475,8 @@ subst_term sigma_term s = s :=
       congr_tAccElim (eq_refl s0) (eq_refl s1)
         (idSubst_term sigma_term Eq_term s2)
         (idSubst_term sigma_term Eq_term s3)
-        (idSubst_term (up_term_term sigma_term) (upId_term_term _ Eq_term) s4)
+        (idSubst_term (up_term_term (up_term_term sigma_term))
+           (upId_term_term _ (upId_term_term _ Eq_term)) s4)
         (idSubst_term sigma_term Eq_term s5)
         (idSubst_term sigma_term Eq_term s6)
         (idSubst_term sigma_term Eq_term s7)
@@ -574,8 +576,9 @@ ren_term xi_term s = ren_term zeta_term s :=
       congr_tAccElim (eq_refl s0) (eq_refl s1)
         (extRen_term xi_term zeta_term Eq_term s2)
         (extRen_term xi_term zeta_term Eq_term s3)
-        (extRen_term (upRen_term_term xi_term) (upRen_term_term zeta_term)
-           (upExtRen_term_term _ _ Eq_term) s4)
+        (extRen_term (upRen_term_term (upRen_term_term xi_term))
+           (upRen_term_term (upRen_term_term zeta_term))
+           (upExtRen_term_term _ _ (upExtRen_term_term _ _ Eq_term)) s4)
         (extRen_term xi_term zeta_term Eq_term s5)
         (extRen_term xi_term zeta_term Eq_term s6)
         (extRen_term xi_term zeta_term Eq_term s7)
@@ -676,8 +679,9 @@ subst_term sigma_term s = subst_term tau_term s :=
       congr_tAccElim (eq_refl s0) (eq_refl s1)
         (ext_term sigma_term tau_term Eq_term s2)
         (ext_term sigma_term tau_term Eq_term s3)
-        (ext_term (up_term_term sigma_term) (up_term_term tau_term)
-           (upExt_term_term _ _ Eq_term) s4)
+        (ext_term (up_term_term (up_term_term sigma_term))
+           (up_term_term (up_term_term tau_term))
+           (upExt_term_term _ _ (upExt_term_term _ _ Eq_term)) s4)
         (ext_term sigma_term tau_term Eq_term s5)
         (ext_term sigma_term tau_term Eq_term s6)
         (ext_term sigma_term tau_term Eq_term s7)
@@ -793,9 +797,10 @@ Fixpoint compRenRen_term (xi_term : nat -> nat) (zeta_term : nat -> nat)
       congr_tAccElim (eq_refl s0) (eq_refl s1)
         (compRenRen_term xi_term zeta_term rho_term Eq_term s2)
         (compRenRen_term xi_term zeta_term rho_term Eq_term s3)
-        (compRenRen_term (upRen_term_term xi_term)
-           (upRen_term_term zeta_term) (upRen_term_term rho_term)
-           (up_ren_ren _ _ _ Eq_term) s4)
+        (compRenRen_term (upRen_term_term (upRen_term_term xi_term))
+           (upRen_term_term (upRen_term_term zeta_term))
+           (upRen_term_term (upRen_term_term rho_term))
+           (up_ren_ren _ _ _ (up_ren_ren _ _ _ Eq_term)) s4)
         (compRenRen_term xi_term zeta_term rho_term Eq_term s5)
         (compRenRen_term xi_term zeta_term rho_term Eq_term s6)
         (compRenRen_term xi_term zeta_term rho_term Eq_term s7)
@@ -922,8 +927,11 @@ subst_term tau_term (ren_term xi_term s) = subst_term theta_term s :=
       congr_tAccElim (eq_refl s0) (eq_refl s1)
         (compRenSubst_term xi_term tau_term theta_term Eq_term s2)
         (compRenSubst_term xi_term tau_term theta_term Eq_term s3)
-        (compRenSubst_term (upRen_term_term xi_term) (up_term_term tau_term)
-           (up_term_term theta_term) (up_ren_subst_term_term _ _ _ Eq_term)
+        (compRenSubst_term (upRen_term_term (upRen_term_term xi_term))
+           (up_term_term (up_term_term tau_term))
+           (up_term_term (up_term_term theta_term))
+           (up_ren_subst_term_term _ _ _
+              (up_ren_subst_term_term _ _ _ Eq_term))
            s4)
         (compRenSubst_term xi_term tau_term theta_term Eq_term s5)
         (compRenSubst_term xi_term tau_term theta_term Eq_term s6)
@@ -1071,9 +1079,12 @@ ren_term zeta_term (subst_term sigma_term s) = subst_term theta_term s :=
       congr_tAccElim (eq_refl s0) (eq_refl s1)
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s2)
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s3)
-        (compSubstRen_term (up_term_term sigma_term)
-           (upRen_term_term zeta_term) (up_term_term theta_term)
-           (up_subst_ren_term_term _ _ _ Eq_term) s4)
+        (compSubstRen_term (up_term_term (up_term_term sigma_term))
+           (upRen_term_term (upRen_term_term zeta_term))
+           (up_term_term (up_term_term theta_term))
+           (up_subst_ren_term_term _ _ _
+              (up_subst_ren_term_term _ _ _ Eq_term))
+           s4)
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s5)
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s6)
         (compSubstRen_term sigma_term zeta_term theta_term Eq_term s7)
@@ -1223,9 +1234,12 @@ subst_term tau_term (subst_term sigma_term s) = subst_term theta_term s :=
       congr_tAccElim (eq_refl s0) (eq_refl s1)
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s2)
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s3)
-        (compSubstSubst_term (up_term_term sigma_term)
-           (up_term_term tau_term) (up_term_term theta_term)
-           (up_subst_subst_term_term _ _ _ Eq_term) s4)
+        (compSubstSubst_term (up_term_term (up_term_term sigma_term))
+           (up_term_term (up_term_term tau_term))
+           (up_term_term (up_term_term theta_term))
+           (up_subst_subst_term_term _ _ _
+              (up_subst_subst_term_term _ _ _ Eq_term))
+           s4)
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s5)
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s6)
         (compSubstSubst_term sigma_term tau_term theta_term Eq_term s7)
@@ -1397,8 +1411,10 @@ Fixpoint rinst_inst_term (xi_term : nat -> nat) (sigma_term : nat -> term)
       congr_tAccElim (eq_refl s0) (eq_refl s1)
         (rinst_inst_term xi_term sigma_term Eq_term s2)
         (rinst_inst_term xi_term sigma_term Eq_term s3)
-        (rinst_inst_term (upRen_term_term xi_term) (up_term_term sigma_term)
-           (rinstInst_up_term_term _ _ Eq_term) s4)
+        (rinst_inst_term (upRen_term_term (upRen_term_term xi_term))
+           (up_term_term (up_term_term sigma_term))
+           (rinstInst_up_term_term _ _ (rinstInst_up_term_term _ _ Eq_term))
+           s4)
         (rinst_inst_term xi_term sigma_term Eq_term s5)
         (rinst_inst_term xi_term sigma_term Eq_term s6)
         (rinst_inst_term xi_term sigma_term Eq_term s7)
@@ -1660,7 +1676,9 @@ Fixpoint allfv_term (p_term : nat -> Prop) (s : term) {struct s} : Prop :=
         (and True
            (and (allfv_term p_term s2)
               (and (allfv_term p_term s3)
-                 (and (allfv_term (upAllfv_term_term p_term) s4)
+                 (and
+                    (allfv_term
+                       (upAllfv_term_term (upAllfv_term_term p_term)) s4)
                     (and (allfv_term p_term s5)
                        (and (allfv_term p_term s6)
                           (and (allfv_term p_term s7) True)))))))
@@ -1774,8 +1792,10 @@ Fixpoint allfvTriv_term (p_term : nat -> Prop) (H_term : forall x, p_term x)
            (conj (allfvTriv_term p_term H_term s2)
               (conj (allfvTriv_term p_term H_term s3)
                  (conj
-                    (allfvTriv_term (upAllfv_term_term p_term)
-                       (upAllfvTriv_term_term H_term) s4)
+                    (allfvTriv_term
+                       (upAllfv_term_term (upAllfv_term_term p_term))
+                       (upAllfvTriv_term_term (upAllfvTriv_term_term H_term))
+                       s4)
                     (conj (allfvTriv_term p_term H_term s5)
                        (conj (allfvTriv_term p_term H_term s6)
                           (conj (allfvTriv_term p_term H_term s7) I)))))))
@@ -2307,9 +2327,11 @@ allfv_term p_term s -> allfv_term q_term s :=
                         end
                     end)
                  (conj
-                    (allfvImpl_term (upAllfv_term_term p_term)
-                       (upAllfv_term_term q_term)
-                       (upAllfvImpl_term_term H_term) s4
+                    (allfvImpl_term
+                       (upAllfv_term_term (upAllfv_term_term p_term))
+                       (upAllfv_term_term (upAllfv_term_term q_term))
+                       (upAllfvImpl_term_term (upAllfvImpl_term_term H_term))
+                       s4
                        match HP with
                        | conj _ HP =>
                            match HP with
@@ -2925,9 +2947,10 @@ allfv_term (funcomp p_term xi_term) s :=
                     end)
                  (conj
                     (allfvImpl_term _ _
-                       (upAllfvRenL_term_term p_term xi_term) s4
-                       (allfvRenL_term (upAllfv_term_term p_term)
-                          (upRen_term_term xi_term) s4
+                       (upAllfvRenL_term_term2 p_term xi_term) s4
+                       (allfvRenL_term
+                          (upAllfv_term_term (upAllfv_term_term p_term))
+                          (upRen_term_term (upRen_term_term xi_term)) s4
                           match H with
                           | conj _ H =>
                               match H with
@@ -3548,10 +3571,11 @@ allfv_term p_term (ren_term xi_term s)
                         end
                     end)
                  (conj
-                    (allfvRenR_term (upAllfv_term_term p_term)
-                       (upRen_term_term xi_term) s4
+                    (allfvRenR_term
+                       (upAllfv_term_term (upAllfv_term_term p_term))
+                       (upRen_term_term (upRen_term_term xi_term)) s4
                        (allfvImpl_term _ _
-                          (upAllfvRenR_term_term p_term xi_term) s4
+                          (upAllfvRenR_term_term2 p_term xi_term) s4
                           match H with
                           | conj _ H =>
                               match H with

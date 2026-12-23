@@ -179,7 +179,7 @@ apply (typing_r IdE (fun Γ s A => ETy Γ s A A) (fun Γ s t A => ETm Γ s t t A
 - eapply empty_elim; eassumption.
 - now apply tm_acc.
 - accr ltac:(fun eA eR ex => match goal with ef : ETm _ prop _ _ (accInvTy _ _ _ _) |- _ => exact (tm_accIntro eA eR ex _ _ _ _ _ _ ef) end).
-- accr ltac:(fun eA eR ex => match goal with eP : ETy (_ ,, _ @ _) _ _ _, eF : ETm _ _ _ _ (elimAccHypTy _ _ _ _ _), ep : ETm _ prop _ _ (tAcc _ _ _ _) |- _ => exact (tm_accElim eA eR ex eP eF ep) end).
+- accr ltac:(fun eA eR ex => match goal with eP : ETy (_ ,, _ @ _ ,, _ @ prop) _ _ _, eF : ETm _ _ _ _ (elimAccHypTy _ _ _ _ _), ep : ETm _ prop _ _ (tAcc _ _ _ _) |- _ => exact (tm_accElim eA eR ex eP eF ep) end).
 - eapply tm_id; eassumption.
 - eapply tm_refl; eassumption.
 - eapply tm_idElim; eassumption.
@@ -207,8 +207,8 @@ apply (typing_r IdE (fun Γ s A => ETy Γ s A A) (fun Γ s t A => ETm Γ s t t A
 - eapply empty_elim; eassumption.
 - now apply tm_acc.
 - accr ltac:(fun eA eR ex => match goal with ef : ETm _ prop _ _ (accInvTy _ _ _ _) |- _ => exact (tm_accIntro eA eR ex _ _ _ _ _ _ ef) end).
-- accr ltac:(fun eA eR ex => match goal with eP : ETy (_ ,, _ @ _) _ _ _, eF : ETm _ _ _ _ (elimAccHypTy _ _ _ _ _), ep : ETm _ prop _ _ (tAcc _ _ _ _) |- _ => exact (tm_accElim eA eR ex eP eF ep) end).
-- accr ltac:(fun eA eR ex => match goal with eP : ETy (_ ,, _ @ _) _ _ _, eF : ETm _ _ _ _ (elimAccHypTy _ _ _ _ _), ef : ETm _ prop _ _ (accInvTy _ _ _ _) |- _ => exact (tm_accBeta eA eR ex eP eF ef) end).
+- accr ltac:(fun eA eR ex => match goal with eP : ETy (_ ,, _ @ _ ,, _ @ prop) _ _ _, eF : ETm _ _ _ _ (elimAccHypTy _ _ _ _ _), ep : ETm _ prop _ _ (tAcc _ _ _ _) |- _ => exact (tm_accElim eA eR ex eP eF ep) end).
+- accr ltac:(fun eA eR ex => match goal with eP : ETy (_ ,, _ @ _ ,, _ @ prop) _ _ _, eF : ETm _ _ _ _ (elimAccHypTy _ _ _ _ _), ef : ETm _ prop _ _ (accInvTy _ _ _ _) |- _ => exact (tm_accBeta eA eR ex eP eF ef) end).
 - eapply tm_id; eassumption.
 - eapply tm_refl; eassumption.
 - eapply tm_idElim; eassumption.

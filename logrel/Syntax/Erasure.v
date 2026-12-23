@@ -52,7 +52,7 @@ match t with
 | tBoxElim A P h t => noccurn n A && noccurn (S n) P && noccurn n h && noccurn n t
 | tAcc _ A R x => noccurn n A && noccurn n R && noccurn n x
 | tAccIntro _ A R x f => noccurn n A && noccurn n R && noccurn n x && noccurn n f
-| tAccElim _ _ A R P F x p => noccurn n A && noccurn n R && noccurn (S n) P && noccurn n F && noccurn n x && noccurn n p
+| tAccElim _ _ A R P F x p => noccurn n A && noccurn n R && noccurn (S (S n)) P && noccurn n F && noccurn n x && noccurn n p
 end.
 
 Lemma noccurn_ren_id : forall n t ρ, (forall m, m <> n -> ρ m = m) -> noccurn n t -> t⟨ρ⟩ = t.

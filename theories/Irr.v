@@ -70,7 +70,7 @@ induction 1 as [| |s G r P a b n V0 c0 V c v Hn| |sA s G r A R P F b p V0 c0 V c
 - match goal with H : NE _ _ (tLambda _ _ _) _ _ _ |- _ => exact (NE_inv _ _ _ _ _ _ H) end.
 - match goal with K : NRS _ _ vZ |- _ => discriminate (HN _ _ _ Hn K) end.
 - match goal with K : NRS _ _ (vS _) |- _ => discriminate (HN _ _ _ Hn K) end.
-- match goal with K : IRS _ _ _ _ |- _ => pose proof (proj1 (proj2 (proj2 K))) as K'; rewrite (SH_inst _ _ _ _ Hsh) in K'; exact (toI_ne _ _ _ (proj1 (proj1 Hn)) K') end.
+- match goal with K : IRS _ _ _ _ _ |- _ => pose proof (proj1 (proj2 (proj2 K))) as K'; rewrite (SH_inst _ _ _ _ Hsh) in K'; exact (toI_ne _ _ _ (proj1 (proj1 Hn)) K') end.
 - match goal with K : RFS _ _ |- _ => pose proof (proj1 K) as K'; rewrite (SH_inst _ _ _ _ Hsh) in K'; exact (isR_ne _ _ (proj1 (proj1 Hn)) K') end.
 - match goal with H : NE _ _ (tPair _ _ _ _) _ _ _ |- _ => exact (NE_inv _ _ _ _ _ _ H) end.
 - match goal with H : NE _ _ (tPair _ _ _ _) _ _ _ |- _ => exact (NE_inv _ _ _ _ _ _ H) end.

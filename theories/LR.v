@@ -167,8 +167,8 @@ Definition accE {G} (f : term) (C : rel G) : ent G := Ent f (cS U_leaf G C) tt.
 Definition ext {G} (o : option (ent G)) (r : env G) : env G := match o with None => r | Some e => cons e r end.
 Definition oko {G} (o : option (ent G)) := match o with None => True | Some e => okE e end.
 Definition sh {G} (o : option (ent G)) (t : term) := match o with None => t | Some _ => shf t end.
-Definition IRS {G} (r : env G) p f (C : rel G) : Prop := cand C /\ C G hid f f /\ toI (inst r p) f /\
-  forall D (w : D ⊑ G) r', sim (rste w r) r' -> exists f', toI (inst r' p) f' /\ C D w (Rh w f) f'.
+Definition IRS {G} sA (r : env G) p f (C : rel G) : Prop := cand C /\ C G hid f f /\ toI sA (inst r p) f /\
+  forall D (w : D ⊑ G) r', sim (rste w r) r' -> exists f', toI sA (inst r' p) f' /\ C D w (Rh w f) f'.
 (* the proof of an equality reduces to reflexivity, in all related environments *)
 Definition RFS {G} (r : env G) p : Prop := isR (inst r p) /\ forall D (w : D ⊑ G) r', sim (rste w r) r' -> isR (inst r' p).
 Definition stp s P a b := tApp (tApp (shf b) (tRel 0) set) (tNatElim s (ren_term (upRen_term_term shift) P) (shf a) (shf b) (tRel 0)) s.
@@ -177,7 +177,7 @@ Inductive red {G} (r : env G) : term -> option (ent G) -> term -> Prop :=
 | rApp f o f' u s : red r f o f' -> red r (tApp f u s) o (tApp f' (sh o u) s)
 | rZ s P a b n : NRS r n vZ -> red r (tNatElim s P a b n) None a
 | rS s P a b n m v : NRS r n (vS v) -> inhabited ([inst r n ⤳* tSucc m]) -> red r (tNatElim s P a b n) (Some (numE (m, v))) (stp s P a b)
-| rI sA s A R P F b p f C : IRS r p f C -> red r (tAccElim sA s A R P F b p) (Some (accE f C)) (accRed sA s (shf A) (shf R) (ren_term (upRen_term_term shift) P) (shf F) (shf b) (tRel 0))
+| rI sA s A R P F b p f C : IRS sA r p f C -> red r (tAccElim sA s A R P F b p) (Some (accE f C)) (accRed sA s (shf A) (shf R) (ren_term (upRen_term_term (upRen_term_term shift)) P) (shf F) (shf b) (tRel 0))
 | rR A x P hr y e : RFS r e -> red r (tIdElim A x P hr y e) None hr
 | rF A B a b : red r (tFst (tPair A B a b)) None a
 | rG A B a b : red r (tSnd (tPair A B a b)) None b
@@ -196,7 +196,7 @@ all: try match goal with H : red _ (tLambda _ _ _) _ _ |- _ => solve [inversion 
 all: try match goal with K : NRS _ ?n ?a, K' : NRS _ ?n ?b |- _ => assert_fails (constr_eq a b); pose proof (NRS_uniq _ _ _ _ _ K K') as e; try discriminate e; injection e; intros; subst end.
 - match goal with K : inhabited ([inst _ _ ⤳* ?a]), K' : inhabited ([inst _ _ ⤳* ?b]) |- _ => assert_fails (constr_eq a b); destruct K as [K], K' as [K'];
   pose proof (Pred.wh_det _ _ _ K K' ltac:(constructor) ltac:(constructor)) as e'; injection e'; intros; subst; split; [now left|reflexivity] end.
-- match goal with K : IRS _ _ ?a ?c |- cmpo (Some (accE f _)) (Some (accE ?a ?c)) /\ _ => pose proof (toI_det _ _ _ (proj1 (proj2 (proj2 H))) (proj1 (proj2 (proj2 K)))); subst a;
+- match goal with K : IRS _ _ _ ?a ?c |- cmpo (Some (accE f _)) (Some (accE ?a ?c)) /\ _ => pose proof (toI_det _ _ _ (proj1 (proj2 (proj2 H))) (proj1 (proj2 (proj2 K)))); subst a;
   split; [right; exists f, C, c; auto|reflexivity] end.
 - match goal with K : red _ _ ?o1 ?q |- cmpo _ ?o1 /\ _ = tFst ?q => destruct (IHred _ _ K) as [Ko ->]; exact (conj Ko eq_refl) end.
 - match goal with K : red _ _ ?o1 ?q |- cmpo _ ?o1 /\ _ = tSnd ?q => destruct (IHred _ _ K) as [Ko ->]; exact (conj Ko eq_refl) end.
@@ -228,8 +228,8 @@ Proof.
 intros Hr Hr' H Ht; apply (STB_ren _ _ w x r r' t _ (cN U_leaf G) v _ (cN U_leaf D) v Hr Hr' I H Ht).
 exact (conj I (conj eq_refl (nrel_mono _ _ _ w _ _ (proj2 (proj1 Ht))))).
 Qed.
-Lemma IRS_ren D G (w : D ⊑ G) x r r' p f C : okenv r -> REN w x r r' -> IRS r p f C ->
-  exists f', eqE (rstE w (accE f C)) (accE f' (rst w C)) /\ IRS r' (ren_term x p) f' (rst w C).
+Lemma IRS_ren {sA} D G (w : D ⊑ G) x r r' p f C : okenv r -> REN w x r r' -> IRS sA r p f C ->
+  exists f', eqE (rstE w (accE f C)) (accE f' (rst w C)) /\ IRS sA r' (ren_term x p) f' (rst w C).
 Proof.
 intros Hr HR (H1&H2&H3&H4); destruct (H4 D w (fun n => r' (x n)) HR) as (f'&K1&K2); exists f'.
 split; [exact (accE_eq _ (Rh w f) f' (rst w C) (cand_rst _ _ w _ H1) K2)|].
@@ -259,9 +259,9 @@ intros Hr Hr' H; induction 1 as [A s t a|f o f' u s Hf (o'&IH1&IH2)|s P a b n Hn
   + constructor; [now apply (NRS_ren _ _ w x r)|now constructor].
   + unfold stp; cbn; now rewrite !Pred.shf_ren, Pred.shf_up_ren.
 - destruct (IRS_ren _ _ w x r r' _ _ _ Hr H Hp) as (f'&K1&K2); exists (Some (accE f' (rst w C))); split; [now constructor|]; cbn [shr].
-  change (red r' (tAccElim sA s (ren_term x A) (ren_term x R) (ren_term (upRen_term_term x) P) (ren_term x F) (ren_term x b) (ren_term x p)) (Some (accE f' (rst w C)))
-    ((accRed sA s (shf A) (shf R) (ren_term (upRen_term_term shift) P) (shf F) (shf b) (tRel 0))⟨upRen_term_term x⟩)).
-  rewrite accRed_ren; change (@ren1 _ _ _ Ren_term) with ren_term; rewrite !Pred.shf_ren, Pred.shf_up_ren; now constructor.
+  change (red r' (tAccElim sA s (ren_term x A) (ren_term x R) (ren_term (upRen_term_term (upRen_term_term x)) P) (ren_term x F) (ren_term x b) (ren_term x p)) (Some (accE f' (rst w C)))
+    ((accRed sA s (shf A) (shf R) (ren_term (upRen_term_term (upRen_term_term shift)) P) (shf F) (shf b) (tRel 0))⟨upRen_term_term x⟩)).
+  rewrite accRed_ren; change (@ren1 _ _ _ Ren_term) with ren_term; rewrite !Pred.shf_ren, Pred.shf_up2_ren; now constructor.
 - exists None; split; [constructor|]; constructor; exact (RFS_ren _ _ w x r r' _ Hr H He).
 - exists None; split; [constructor|]; exact (rF r' _ _ _ _).
 - exists None; split; [constructor|]; exact (rG r' _ _ _ _).
@@ -269,19 +269,19 @@ intros Hr Hr' H; induction 1 as [A s t a|f o f' u s Hf (o'&IH1&IH2)|s P a b n Hn
 - exists o'; split; [exact IH1|exact (rGc r' _ _ _ IH2)].
 Qed.
 (* instances of closures reduce *)
-Lemma accRed_inst G e (r : env G) sA s A R P F b : inst (cons e r) (accRed sA s (shf A) (shf R) (ren_term (upRen_term_term shift) P) (shf F) (shf b) (tRel 0)) =
-  accRed sA s (inst r A) (inst r R) (subst_term (up_term_term (sub r)) P) (inst r F) (inst r b) (et e).
+Lemma accRed_inst G e (r : env G) sA s A R P F b : inst (cons e r) (accRed sA s (shf A) (shf R) (ren_term (upRen_term_term (upRen_term_term shift)) P) (shf F) (shf b) (tRel 0)) =
+  accRed sA s (inst r A) (inst r R) (subst_term (up_term_term (up_term_term (sub r))) P) (inst r F) (inst r b) (et e).
 Proof.
 unfold accRed, accIh, inst; cbn.
 assert (E : forall t, subst_term (sub (cons e r)) (shf t) = subst_term (sub r) t) by (intros t; rewrite renSubst_term; now apply ext_term).
 assert (E1 : forall t, subst_term (up_term_term (sub (cons e r))) (shf (shf t)) = shf (subst_term (sub r) t)) by (intros t; now rewrite Pred.shf_sub, E).
 assert (E2 : forall t, subst_term (up_term_term (up_term_term (sub (cons e r)))) (shf (shf (shf t))) = shf (shf (subst_term (sub r) t))) by (intros t; now rewrite Pred.shf_sub, E1).
 rewrite !E, !E1, !E2; repeat f_equal.
-rewrite !renRen_term, renSubst_term, substRen_term; apply ext_term; intros [|n]; [reflexivity|]; cbn; unfold funcomp; cbn; now rewrite !renRen_term.
+rewrite !renRen_term, renSubst_term, substRen_term; apply ext_term; intros [|[|n]]; [reflexivity|reflexivity|]; cbn; unfold funcomp; cbn; now rewrite !renRen_term.
 Qed.
 Lemma red_inst G (r : env G) A o A' : red r A o A' -> inhabited ([inst r A ⤳* inst (ext o r) A']).
 Proof.
-induction 1 as [A s t a|f o f' u s H [IH]|s P a b n [[_ [[Hn] _]] _]|s P a b n m v Hn [Hm]|sA s A R P F b p f C (_&_&(s1&A1&R1&b1&[Hp])&_)|A x P hr y e [(A1&x1&[He]) _]|A B a b|A B a b|p o p' H [IH]|p o p' H [IH]]; constructor.
+induction 1 as [A s t a|f o f' u s H [IH]|s P a b n [[_ [[Hn] _]] _]|s P a b n m v Hn [Hm]|sA s A R P F b p f C (_&_&(A1&R1&b1&[Hp])&_)|A x P hr y e [(A1&x1&[He]) _]|A B a b|A B a b|p o p' H [IH]|p o p' H [IH]]; constructor.
 - replace (inst (ext None r) t[a..]) with ((subst_term (up_term_term (sub r)) t)[(inst r a)..]) by (unfold inst; now asimpl).
   apply redalg_one_step; constructor.
 - replace (inst (ext o r) (tApp f' (sh o u) s)) with (tApp (inst (ext o r) f') (inst r u) s); [now apply (redalg_app (s := s) (u := inst r u))|].
@@ -382,7 +382,7 @@ with NE : forall G, env G -> term -> forall V, bcode G V -> V G hid -> Prop :=
 (* the sort [s'] of the motive is not determined by the term: see [irr_sort] *)
 | neEmp s' s G r P e V0 (c0 : bcode G V0) V (c : bcode G V) v : ERS r e -> LR s' G r P[e..] V0 c0 -> CVS r (tEmptyElim s P e) ->
     EQ (inst r (tEmptyElim s P e)) c0 (dv0 c0) c v -> NE G r (tEmptyElim s P e) V c v
-| neAcc sA s G r A R P F b p V0 (c0 : bcode G V0) V (c : bcode G V) v : ERS r p -> LR s G r P[b..] V0 c0 -> CVS r (tAccElim sA s A R P F b p) ->
+| neAcc sA s G r A R P F b p V0 (c0 : bcode G V0) V (c : bcode G V) v : ERS r p -> LR s G r P[p .: b..] V0 c0 -> CVS r (tAccElim sA s A R P F b p) ->
     EQ (inst r (tAccElim sA s A R P F b p)) c0 (dv0 c0) c v -> NE G r (tAccElim sA s A R P F b p) V c v
 | neId s' G r A x P hr y e V0 (c0 : bcode G V0) V (c : bcode G V) v : ERS r e -> LR s' G r P[e .: y..] V0 c0 -> CVS r (tIdElim A x P hr y e) ->
     EQ (inst r (tIdElim A x P hr y e)) c0 (dv0 c0) c v -> NE G r (tIdElim A x P hr y e) V c v
@@ -926,14 +926,14 @@ apply LR_mut.
   pose proof (LR_wf _ _ _ _ _ _ HL) as Hs; pose proof (Q_rst _ _ _ _ _ _ w Hs) as Hsw.
   pose proof (CVS_ren _ _ w x r r' _ Hr H Hc) as Hc'.
   apply (neAcc _ _ _ _ _ _ _ _ _ _ _ (rc w c0)); [now apply (ERS_ren _ _ w x r)| |exact Hc'|].
-  + replace (ren_term (upRen_term_term x) P)[(ren_term x b)..] with (ren_term x P[b..]) by now asimpl.
+  + replace (ren_term (upRen_term_term (upRen_term_term x)) P)[(ren_term x n) .: (ren_term x b)..] with (ren_term x P[n .: b..]) by now asimpl.
     now apply (IH _ w).
   + pose proof (EQ_trans _ _ _ _ _ _ _ _ _ _ (EQ_rst _ _ _ _ _ _ _ _ w He) Hv') as E1.
     apply (eq_ind _ (fun z : V0 D w => EQ (Rh w (inst r (tAccElim sA s A R P F b n))) (rc w c0) z c' v')) with (2 := res_dv _ _ c0 _ w) in E1; cbn beta in E1.
     refine (EQ_tm _ _ _ _ _ _ _ _ _ _ _ E1 Hsw _).
     pose proof (proj2 (STB_acc _ _ _ _ _ _ _ _ _ _ _ _ Hr Hs Hn Hc) D w (fun n => r' (x n)) H) as K.
     apply (eq_ind _ (fun z : V0 D w => T (rc w c0) (rc w c0) (Rh w (inst r (tAccElim sA s A R P F b n))) z (inst (fun n0 => r' (x n0)) (tAccElim sA s A R P F b n)) z)) with (2 := res_dv _ _ c0 _ w) in K; cbn beta in K.
-    change (tAccElim sA s (ren_term x A) (ren_term x R) (ren_term (upRen_term_term x) P) (ren_term x F) (ren_term x b) (ren_term x n)) with (ren_term x (tAccElim sA s A R P F b n)); rewrite inst_x; exact K.
+    change (tAccElim sA s (ren_term x A) (ren_term x R) (ren_term (upRen_term_term (upRen_term_term x)) P) (ren_term x F) (ren_term x b) (ren_term x n)) with (ren_term x (tAccElim sA s A R P F b n)); rewrite inst_x; exact K.
 - intros s' G r A y P hr z n V0 c0 V c v Hn HL IH Hc He D w x r' V' c' v' Hr Hr' H Hv'; cbn [ren_term].
   pose proof (LR_wf _ _ _ _ _ _ HL) as Hs; pose proof (Q_rst _ _ _ _ _ _ w Hs) as Hsw.
   pose proof (CVS_ren _ _ w x r r' _ Hr H Hc) as Hc'.
@@ -1025,7 +1025,7 @@ Lemma NE_inv G r t V (c : bcode G V) v : NE G r t V c v -> match t with
     EQ (inst r (tApp n u so)) (f G w0 (inst r u) v0 k) (g G hid (inst r u) v0 k) c v
 | tNatElim s P a b n => exists V0 (c0 : bcode G V0), NRS r n vN /\ LR s G r P[n..] V0 c0 /\ EQ (inst r (tNatElim s P a b n)) c0 (dv0 c0) c v
 | tEmptyElim s P e => exists s' V0 (c0 : bcode G V0), ERS r e /\ LR s' G r P[e..] V0 c0 /\ EQ (inst r (tEmptyElim s P e)) c0 (dv0 c0) c v
-| tAccElim sA s A R P F b p => exists V0 (c0 : bcode G V0), ERS r p /\ LR s G r P[b..] V0 c0 /\ EQ (inst r (tAccElim sA s A R P F b p)) c0 (dv0 c0) c v
+| tAccElim sA s A R P F b p => exists V0 (c0 : bcode G V0), ERS r p /\ LR s G r P[p .: b..] V0 c0 /\ EQ (inst r (tAccElim sA s A R P F b p)) c0 (dv0 c0) c v
 | tIdElim A x P hr y e => exists s' V0 (c0 : bcode G V0), ERS r e /\ LR s' G r P[e .: y..] V0 c0 /\ EQ (inst r (tIdElim A x P hr y e)) c0 (dv0 c0) c v
 | tFst n => exists G0 (w0 : G ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v), bcode D (Vf D w b v k)) g, NE G r n _ (cSg G G0 w0 a f) g /\ EQ (inst r (tFst n)) (rc w0 a) (g1 g G hid) c v
 | tSnd n => exists G0 (w0 : G ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v), bcode D (Vf D w b v k)) g (k : Ka G w0 (inst r (tFst n)) (g1 g G hid)) (q : gR g G hid (inst r (tFst n))),
@@ -1049,7 +1049,7 @@ induction 1 as [| |s G r P a b n V0 c0 V c v Hn| |sA s G r A R P F b p V0 c0 V c
 - match goal with H : NE _ _ (tLambda _ _ _) _ _ _ |- _ => exact (NE_inv _ _ _ _ _ _ H) end.
 - match goal with K : NRS _ _ vZ |- _ => discriminate (NRS_uniq _ _ _ _ _ Hn K) end.
 - match goal with K : NRS _ _ (vS _) |- _ => discriminate (NRS_uniq _ _ _ _ _ Hn K) end.
-- match goal with K : IRS _ _ _ _ |- _ => exact (toI_ne _ _ _ (proj1 (proj1 Hn)) (proj1 (proj2 (proj2 K)))) end.
+- match goal with K : IRS _ _ _ _ _ |- _ => exact (toI_ne _ _ _ (proj1 (proj1 Hn)) (proj1 (proj2 (proj2 K)))) end.
 - match goal with K : RFS _ _ |- _ => exact (isR_ne _ _ (proj1 (proj1 Hn)) (proj1 K)) end.
 - match goal with H : NE _ _ (tPair _ _ _ _) _ _ _ |- _ => exact (NE_inv _ _ _ _ _ _ H) end.
 - match goal with H : NE _ _ (tPair _ _ _ _) _ _ _ |- _ => exact (NE_inv _ _ _ _ _ _ H) end.

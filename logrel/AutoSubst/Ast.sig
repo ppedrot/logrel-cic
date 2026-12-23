@@ -30,4 +30,4 @@ tBoxElim : term -> (bind term in term) -> term -> term -> term
 
 tAcc : sort -> term -> term -> term -> term
 tAccIntro : sort -> term -> term -> term -> term -> term
-tAccElim : sort -> sort -> term -> term -> (bind term in term) -> term -> term -> term -> term
+tAccElim : sort -> sort -> term -> term -> (bind term , term in term) -> term -> term -> term -> term

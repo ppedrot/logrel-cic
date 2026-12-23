@@ -12,6 +12,8 @@ Reserved Notation "[ Γ ⊢ t ≡ u : A @ s ]" (at level 0, Γ, t, u, A, s at le
 
 (* the type of the proof in the context of a motive of [tIdElim]: the equality of [x] and the last variable *)
 Notation idMotTy A x := (tId (ren_term shift A) (ren_term shift x) (tRel 0)).
+(* the type of the proof in the context of a motive of [tAccElim]: the accessibility of the last variable *)
+Notation accMotTy sA A R := (tAcc sA (ren_term shift A) (ren_term shift R) (tRel 0)).
 Inductive wfC : context -> Type :=
 | cNil : [ ⊢ ε ]
 | cCons Γ A s : [ ⊢ Γ ] -> [ Γ ⊢ A @ s ] -> [ ⊢ (Γ ,, A @ s) ]
@@ -44,8 +46,8 @@ with wfE : context -> sort -> term -> term -> Type :=
 | tmAcc Γ sA A R x : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ R : accRelTy sA A @ set ] -> [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ tAcc sA A R x : tSort prop @ set ]
 | tmAccIntro Γ sA A R x f : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ R : accRelTy sA A @ set ] -> [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ f : accInvTy sA A R x @ prop ] ->
     [ Γ ⊢ tAccIntro sA A R x f : tAcc sA A R x @ prop ]
-| tmAccElim Γ sA s A R P F x p : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ R : accRelTy sA A @ set ] -> [ (Γ ,, A @ sA) ⊢ P @ s ] -> [ Γ ⊢ F : elimAccHypTy sA s A R P @ s ] ->
-    [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ p : tAcc sA A R x @ prop ] -> [ Γ ⊢ tAccElim sA s A R P F x p : P[x..] @ s ]
+| tmAccElim Γ sA s A R P F x p : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ R : accRelTy sA A @ set ] -> [ (Γ ,, A @ sA ,, accMotTy sA A R @ prop) ⊢ P @ s ] -> [ Γ ⊢ F : elimAccHypTy sA s A R P @ s ] ->
+    [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ p : tAcc sA A R x @ prop ] -> [ Γ ⊢ tAccElim sA s A R P F x p : P[p .: x..] @ s ]
 (* equality is a proposition too, whatever the size of its type; the motive of its eliminator has any sort, and depends on the proof *)
 | tmId Γ sA A x y : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ y : A @ sA ] -> [ Γ ⊢ tId A x y : tSort prop @ set ]
 | tmRefl Γ sA A x : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ tRefl A x : tId A x x @ prop ]
@@ -90,11 +92,11 @@ with cvE : context -> sort -> term -> term -> term -> Type :=
     [ Γ ⊢ tAcc sA A R x ≡ tAcc sA A' R' x' : tSort prop @ set ]
 | cqAccIntro Γ sA A A' R R' x x' f f' : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ R ≡ R' : accRelTy sA A @ set ] -> [ Γ ⊢ x ≡ x' : A @ sA ] -> [ Γ ⊢ f ≡ f' : accInvTy sA A R x @ prop ] ->
     [ Γ ⊢ tAccIntro sA A R x f ≡ tAccIntro sA A' R' x' f' : tAcc sA A R x @ prop ]
-| cqAccElim Γ sA s A A' R R' P P' F F' x x' p p' : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ R ≡ R' : accRelTy sA A @ set ] -> [ (Γ ,, A @ sA) ⊢ P ≡ P' @ s ] ->
+| cqAccElim Γ sA s A A' R R' P P' F F' x x' p p' : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ R ≡ R' : accRelTy sA A @ set ] -> [ (Γ ,, A @ sA ,, accMotTy sA A R @ prop) ⊢ P ≡ P' @ s ] ->
     [ Γ ⊢ F ≡ F' : elimAccHypTy sA s A R P @ s ] -> [ Γ ⊢ x ≡ x' : A @ sA ] -> [ Γ ⊢ p ≡ p' : tAcc sA A R x @ prop ] ->
-    [ Γ ⊢ tAccElim sA s A R P F x p ≡ tAccElim sA s A' R' P' F' x' p' : P[x..] @ s ]
-| cqAccBeta Γ sA s A R P F x f : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ R : accRelTy sA A @ set ] -> [ (Γ ,, A @ sA) ⊢ P @ s ] -> [ Γ ⊢ F : elimAccHypTy sA s A R P @ s ] ->
-    [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ f : accInvTy sA A R x @ prop ] -> [ Γ ⊢ tAccElim sA s A R P F x (tAccIntro sA A R x f) ≡ accRed sA s A R P F x f : P[x..] @ s ]
+    [ Γ ⊢ tAccElim sA s A R P F x p ≡ tAccElim sA s A' R' P' F' x' p' : P[p .: x..] @ s ]
+| cqAccBeta Γ sA s A R P F x f : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ R : accRelTy sA A @ set ] -> [ (Γ ,, A @ sA ,, accMotTy sA A R @ prop) ⊢ P @ s ] -> [ Γ ⊢ F : elimAccHypTy sA s A R P @ s ] ->
+    [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ f : accInvTy sA A R x @ prop ] -> [ Γ ⊢ tAccElim sA s A R P F x (tAccIntro sA A R x f) ≡ accRed sA s A R P F x f : P[(tAccIntro sA A R x f) .: x..] @ s ]
 | cqId Γ sA A A' x x' y y' : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ x ≡ x' : A @ sA ] -> [ Γ ⊢ y ≡ y' : A @ sA ] -> [ Γ ⊢ tId A x y ≡ tId A' x' y' : tSort prop @ set ]
 | cqIdRefl Γ sA A A' x x' : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ x ≡ x' : A @ sA ] -> [ Γ ⊢ tRefl A x ≡ tRefl A' x' : tId A x x @ prop ]
 | cqIdElim Γ sA s A A' x x' P P' hr hr' y y' e e' : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ x ≡ x' : A @ sA ] -> [ (Γ ,, A @ sA ,, idMotTy A x @ prop) ⊢ P ≡ P' @ s ] ->

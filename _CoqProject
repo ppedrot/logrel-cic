@@ -49,4 +49,5 @@ theories/Untyped.v
 theories/Main.v
 theories/SubjRed.v
 theories/Conv.v
+theories/Infer.v
 theories/FundTest.v

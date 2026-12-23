@@ -257,6 +257,11 @@ candidates, and products a function space. The interpretation proper comes next.
   - `nf_sound`, `nf_sound_ty`: well-typed deep normal forms with the same erasure, that is equal up to eta and annotations, are
     convertible. The proof is by induction on their size, together with that for neutral terms, whose types are convertible too.
   - `conv_iff`, `conv_ty_iff`: conversion of well-typed terms and types is equality of normal forms. `conv_dec`, `conv_ty_dec`: it is decidable.
+- `theories/Infer.v`: decidability of typing, by inference of types, structurally on terms.
+  - `type_uniq`: the type of a term is unique up to conversion.
+  - `type_infer`: a term has a type, which is computed, or it has none. `typing_dec`, `type_dec`, `ctx_dec`: typing, formation of
+    types and formation of contexts are decidable.
+  - `convE_dec`, `convT_dec`: conversion is decidable for arbitrary terms and types, not only well-typed ones.
 - `theories/FundTest.v`: the polymorphic identity on `PROP`, applied to its own
   type; `False` in `PROP` eliminated into `U`; an induction on
   `tNat` with a motive in `PROP`; a proposition quantifying over `U`; an accessibility
@@ -275,7 +280,7 @@ candidates, and products a function space. The interpretation proper comes next.
 - In `Typing.v`, application, projections and eta have the formation of the type as extra
   premises, unlike in `logrel-quote`. The equivalence with the rules without them
   is not proved.
-- Conversion is decidable for well-typed terms (`Conv.v`), but decidability of typing is not addressed.
+- The decision procedures of `Conv.v` and `Infer.v` state that a derivation exists (`inhabited`), without computing it.
 - `PROP : U` is not supported by `Pred.v`: kinds are simple types, while it needs
   the kind of a codomain to depend on the value of the argument. `Codes.v`,
   `LR.v` and `Subst.v` address this.

@@ -1,9 +1,18 @@
 # Impredicative PROP in a logical relation: toy model
 
-A `Prop`-valued logical relation with an impredicative `PROP` and a predicative
-`U`, on the syntax and weak-head reduction of `logrel-quote`, of which a copy is
-included. No result depends on an axiom: `logrel/Utils.v` declares one, `fixme`, inherited from
-`logrel-quote`, which nothing uses.
+This is a mechanized logical relation for a system which is basically a variant
+of CIC with a single universe `U`, an impredicative `PROP : U` and, more
+importantly, an accessibility predicate in `PROP` which can be eliminated into
+any type, as `Acc` in Rocq. Instead of general inductive types it has a fixed
+set of them: natural numbers, the empty type, dependent pairs, equality (in
+`PROP`, also eliminated into any type) and accessibility. There is no
+cumulativity. We prove normalization, consistency and canonicity for it.
+
+This repository has been heavily slopped from its original CoqHott/logrel-coq
+implementation and is not meant to reflect the good practices of Rocq
+formalization. Rather it is a proof of concept to quickly put an end to a lot of
+scientific gossip about the lack of actual proof of the strong normalization of
+CIC. Don't do that at home, kids.
 
 ## Build
 

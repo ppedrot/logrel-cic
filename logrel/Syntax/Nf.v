@@ -1,7 +1,7 @@
-From Coq Require Import ssreflect.
+From Stdlib Require Import ssreflect.
 From smpl Require Import Smpl.
 From LogRel Require Import Utils AutoSubst.Extra Notations.
-From LogRel.Syntax Require Import BasicAst Context Closed NormalForms Erasure NormalEq Weakening UntypedReduction.
+From LogRel.Syntax Require Import BasicAst Computation Context Closed NormalForms NormalEq Weakening UntypedReduction.
 
 Set Primitive Projections.
 
@@ -146,9 +146,14 @@ Proof.
 intros * []; split; eauto using dredalg_succ, dnf.
 Qed.
 
-Lemma isNf_tApp : forall s t t₀ u u₀, whne t -> isNf t t₀ -> isNf u u₀ -> isNf (tApp t u s) (tApp t₀ u₀ s).
+Lemma isNf_tApp : forall t t₀ u u₀, whne t -> isNf t t₀ -> isNf u u₀ -> isNf (tApp t u set) (tApp t₀ u₀ set).
 Proof.
 intros * ? [] []; split; eauto using dredalg_app, dnf, dne, dne_dnf_whne, dredalg_whne.
+Qed.
+
+Lemma isNf_tAppProp : forall t t₀ u, whne t -> isNf t t₀ -> isNf (tApp t u prop) (tApp t₀ u prop).
+Proof.
+intros * ? []; split; eauto using dredalg_app_head, dnf, dne, dne_dnf_whne, dredalg_whne.
 Qed.
 
 Lemma isNf_tFst : forall t t₀, whne t -> isNf t t₀ -> isNf (tFst t) (tFst t₀).
@@ -161,9 +166,14 @@ Proof.
 intros * ? []; split; eauto using dredalg_snd, dnf, dne, dne_dnf_whne, dredalg_whne.
 Qed.
 
-Lemma isNf_tEmptyElim : forall s P P₀ t t₀, whne t -> isNf P P₀ -> isNf t t₀ -> isNf (tEmptyElim s P t) (tEmptyElim s P₀ t₀).
+Lemma isNf_tEmptyElim : forall P P₀ t t₀, whne t -> isNf P P₀ -> isNf t t₀ -> isNf (tEmptyElim set P t) (tEmptyElim set P₀ t₀).
 Proof.
 intros * ? [] []; split; eauto using dredalg_emptyElim, dnf, dne, dne_dnf_whne, dredalg_whne.
+Qed.
+
+Lemma isNf_tEmptyPropElim : forall P P₀ t, isNf P P₀ -> isNf (tEmptyElim prop P t) (tEmptyElim prop P₀ t).
+Proof.
+intros * []; split; eauto using dredalg_emptyPropElim, dnf, dne.
 Qed.
 
 Lemma isNf_tNatElim : forall s P P₀ hz hz₀ hs hs₀ t t₀,
@@ -172,10 +182,11 @@ Proof.
 intros * ? [] [] [] []; split; eauto using dredalg_natElim, dnf, dne, dne_dnf_whne, dredalg_whne.
 Qed.
 
-Lemma isNf_tIdElim : forall A A₀ x x₀ P P₀ hr hr₀ y y₀ e e₀,
-  whne e -> isNf A A₀ -> isNf x x₀ -> isNf P P₀ -> isNf hr hr₀ -> isNf y y₀ -> isNf e e₀ -> isNf (tIdElim A x P hr y e) (tIdElim A₀ x₀ P₀ hr₀ y₀ e₀).
+Lemma isNf_tIdElim : forall A A₀ x P P₀ hr hr₀ y e,
+  dnf x -> dnf y -> ~ eqnf x y ->
+  isNf A A₀ -> isNf P P₀ -> isNf hr hr₀ -> isNf (tIdElim A x P hr y e) (tIdElim A₀ x P₀ hr₀ y e).
 Proof.
-intros * ? [] [] [] [] [] []; split; eauto using dredalg_idElim, dnf, dne, dne_dnf_whne, dredalg_whne.
+intros * ??? [] [] []; split; eauto using dredalg_idElim, dnf, dne.
 Qed.
 
 Lemma isNf_tBox : forall A A₀, isNf A A₀ -> isNf (tBox A) (tBox A₀).
@@ -183,9 +194,9 @@ Proof.
 intros * []; split; eauto using dredalg_box, dnf.
 Qed.
 
-Lemma isNf_tReturn : forall A A₀ t t₀, isNf A A₀ -> isNf t t₀ -> isNf (tReturn A t) (tReturn A₀ t₀).
+Lemma isNf_tReturn : forall A A₀ t, isNf A A₀ -> isNf (tReturn A t) (tReturn A₀ t).
 Proof.
-intros * [] []; split; eauto using dredalg_return, dnf.
+intros * []; split; eauto using dredalg_return, dnf.
 Qed.
 
 Lemma isNf_tBoxElim : forall A A₀ P P₀ h h₀ t t₀,
@@ -195,28 +206,14 @@ Proof.
 intros * ? [] [] [] []; split; eauto using dredalg_boxElim, dnf, dne, dne_dnf_whne, dredalg_whne.
 Qed.
 
-Lemma isNf_tAcc : forall sA A A₀ R R₀ x x₀, isNf A A₀ -> isNf R R₀ -> isNf x x₀ -> isNf (tAcc sA A R x) (tAcc sA A₀ R₀ x₀).
+(** We generalize over the argument, as the only occurrences of the bound variable may be irrelevant *)
+Lemma isNf_eta_tLambda_gen : forall s t u t₀,
+  (forall A v, [t ⤳* tLambda A s v] -> v⟨upRen_term_term ↑⟩[u..] = v) ->
+  (s = set -> dnf u) ->
+  isNf (tApp t⟨↑⟩ u s) t₀ -> ∑ r₀, isNf t r₀ × ((∑ A, r₀ = tLambda A s t₀) + (tApp r₀⟨↑⟩ u s = t₀)).
 Proof.
-intros * [] [] []; split; eauto using dredalg_acc, dnf.
-Qed.
-
-Lemma isNf_tAccIntro : forall sA A R x f f₀, isNf f f₀ -> isNf (tAccIntro sA A R x f) (tAccIntro sA A R x f₀).
-Proof.
-intros * []; split; eauto using dredalg_accIntro, dnf.
-Qed.
-
-Lemma isNf_tAccElim : forall sA s A R P P₀ F F₀ x x₀ p p₀,
-  whne p -> isNf P P₀ -> isNf F F₀ -> isNf x x₀ -> isNf p p₀ ->
-  isNf (tAccElim sA s A R P F x p) (tAccElim sA s A R P₀ F₀ x₀ p₀).
-Proof.
-intros * ? [] [] [] []; split; eauto using dredalg_accElim, dnf, dne, dne_dnf_whne, dredalg_whne.
-Qed.
-
-Lemma isNf_eta_tLambda : forall s t t₀,
-  isNf (eta_expand s t) t₀ -> ∑ r₀, isNf t r₀ × ((∑ A, r₀ = tLambda A s t₀) + (eta_expand s r₀ = t₀)).
-Proof.
-intros s t t₀ [? Hnf].
-assert (Hr : [eta_expand s t ⇊ t₀]) by eauto using dredalg_bigstep.
+intros s t u t₀ Hβ Hu [? Hnf].
+assert (Hr : [tApp t⟨↑⟩ u s ⇊ t₀]) by eauto using dredalg_bigstep.
 inversion Hr; subst; clear Hr;
 repeat match goal with [ H : bigstep _ _ _ |- _ ] => apply bigstep_dredalg in H end.
 + let H := match goal with [H : [ _ ⤳* _ ] |- _] => H end in
@@ -226,7 +223,7 @@ repeat match goal with [ H : bigstep _ _ _ |- _ ] => apply bigstep_dredalg in H 
   match goal with s' : sort |- _ => rename s' into s end.
   assert [t ⤳* tLambda A₀ s v₀].
   { eapply redalg_ren_inv; [apply shift_inj|tea]. }
-  assert (Hrw : v₀⟨upRen_term_term ↑⟩[(tRel 0)..] = v₀) by now bsimpl.
+  assert (Hrw : v₀⟨upRen_term_term ↑⟩[u..] = v₀) by now eapply Hβ.
   assert [v₀ ⇶* t₀] by now rewrite <- Hrw.
   exists (tLambda A₀ s t₀); split; [split|]; [|eauto using dnf|].
   - etransitivity; [now eapply dred_red|].
@@ -240,14 +237,35 @@ repeat match goal with [ H : bigstep _ _ _ |- _ ] => apply bigstep_dredalg in H 
   destruct (dredalg_ren_adj _ _ _ _ shift_inj H) as [w₀ Hw]; subst.
   assert [v₀ ⇶* w₀].
   { eapply redalg_ren_inv; [apply shift_inj|tea]. }
-  match goal with [H : [ tRel 0 ⇶* ?v ] |- _] =>
-    assert (tRel 0 = v) by eauto using dred_dnf, dnf, dne; subst v
+  match goal with [H : [ u ⇶* ?v ] |- _] =>
+    assert (u = v) by eauto using dred_dnf; subst v
   end.
-  inversion Hnf as [| | | | | | | | | | | | | | |? Hne]; subst; inversion Hne; subst.
+  inversion Hnf as [| | | | | | | | | | | | |? Hne]; subst; inversion Hne; subst.
   assert (dne w₀) by eauto using dne_ren_rev.
   exists w₀; split; [split|]; [|eauto using dnf|right; reflexivity].
   etransitivity; [|tea].
   now eapply dred_red.
++ let H := match goal with [H : [ _ ⤳* _ ] |- _] => H end in
+  destruct (dredalg_ren_adj _ _ _ _ shift_inj H) as [v₀ Hv]; subst.
+  assert [t ⤳* v₀].
+  { eapply redalg_ren_inv; [apply shift_inj|tea]. }
+  let H := match goal with [H : [ _⟨_⟩ ⇶* _ ] |- _] => H end in
+  destruct (dredalg_ren_adj _ _ _ _ shift_inj H) as [w₀ Hw]; subst.
+  assert [v₀ ⇶* w₀].
+  { eapply redalg_ren_inv; [apply shift_inj|tea]. }
+  inversion Hnf as [| | | | | | | | | | | | |? Hne]; subst; inversion Hne; subst.
+  assert (dne w₀) by eauto using dne_ren_rev.
+  exists w₀; split; [split|]; [|eauto using dnf|right; reflexivity].
+  etransitivity; [|tea].
+  now eapply dred_red.
+Qed.
+
+Lemma isNf_eta_tLambda : forall s t t₀,
+  isNf (eta_expand s t) t₀ -> ∑ r₀, isNf t r₀ × ((∑ A, r₀ = tLambda A s t₀) + (eta_expand s r₀ = t₀)).
+Proof.
+intros; apply isNf_eta_tLambda_gen; tea.
++ intros; now bsimpl.
++ eauto using dnf, dne.
 Qed.
 
 Lemma isNf_eta_tPair : forall t p₀ q₀,
@@ -348,9 +366,9 @@ intros * [A₀ A₁] [t₀ t₁] [u₀ u₁]; exists (tId A₀ t₀ u₀) (tId A
 eauto using isNf_tId, eqnf_tId.
 Qed.
 
-Lemma eqNf_tRefl : forall A A' t t', eqNf A A -> eqNf A' A' -> eqNf t t -> eqNf t' t' -> eqNf (tRefl A t) (tRefl A' t').
+Lemma eqNf_tRefl : forall A A' t t', eqNf A A' -> eqNf t t' -> eqNf (tRefl A t) (tRefl A' t').
 Proof.
-intros * [A₀ ? ?] [A₁ ? ?] [t₀ ? ?] [t₁ ? ?]; exists (tRefl A₀ t₀) (tRefl A₁ t₁);
+intros * [A₀ A₁] [t₀ t₁]; exists (tRefl A₀ t₀) (tRefl A₁ t₁);
 eauto using isNf_tRefl, eqnf_tRefl.
 Qed.
 
@@ -360,10 +378,16 @@ intros * [t₀ t₁]; exists (tSucc t₀) (tSucc t₁);
 eauto using isNf_tSucc, eqnf_tSucc.
 Qed.
 
-Lemma eqNf_tApp : forall s t t' u u', whne t -> whne t' -> eqNf t t' -> eqNf u u' -> eqNf (tApp t u s) (tApp t' u' s).
+Lemma eqNf_tApp : forall t t' u u', whne t -> whne t' -> eqNf t t' -> eqNf u u' -> eqNf (tApp t u set) (tApp t' u' set).
 Proof.
-intros * ?? [t₀ t₁] [u₀ u₁]; exists (tApp t₀ u₀ s) (tApp t₁ u₁ s);
+intros * ?? [t₀ t₁] [u₀ u₁]; exists (tApp t₀ u₀ set) (tApp t₁ u₁ set);
 eauto using isNf_tApp, eqnf_tApp.
+Qed.
+
+Lemma eqNf_tAppProp : forall t t' u u', whne t -> whne t' -> eqNf t t' -> eqNf (tApp t u prop) (tApp t' u' prop).
+Proof.
+intros * ?? [t₀ t₁]; exists (tApp t₀ u prop) (tApp t₁ u' prop);
+eauto using isNf_tAppProp, eqnf_tAppProp.
 Qed.
 
 Lemma eqNf_tFst : forall t t', whne t -> whne t' -> eqNf t t' -> eqNf (tFst t) (tFst t').
@@ -378,10 +402,16 @@ intros * ?? [t₀ t₁]; exists (tSnd t₀) (tSnd t₁);
 eauto using isNf_tSnd, eqnf_tSnd.
 Qed.
 
-Lemma eqNf_tEmptyElim : forall s P P' t t', whne t -> whne t' -> eqNf P P' -> eqNf t t' -> eqNf (tEmptyElim s P t) (tEmptyElim s P' t').
+Lemma eqNf_tEmptyElim : forall P P' t t', whne t -> whne t' -> eqNf P P' -> eqNf t t' -> eqNf (tEmptyElim set P t) (tEmptyElim set P' t').
 Proof.
-intros * ?? [P₀ P₁] [t₀ t₁]; exists (tEmptyElim s P₀ t₀) (tEmptyElim s P₁ t₁);
+intros * ?? [P₀ P₁] [t₀ t₁]; exists (tEmptyElim set P₀ t₀) (tEmptyElim set P₁ t₁);
 eauto using isNf_tEmptyElim, eqnf_tEmptyElim.
+Qed.
+
+Lemma eqNf_tEmptyPropElim : forall P P' t t', eqNf P P' -> eqNf (tEmptyElim prop P t) (tEmptyElim prop P' t').
+Proof.
+intros * [P₀ P₁]; exists (tEmptyElim prop P₀ t) (tEmptyElim prop P₁ t');
+eauto using isNf_tEmptyPropElim, eqnf_tEmptyPropElim.
 Qed.
 
 Lemma eqNf_tNatElim : forall s P P' hz hz' hs hs' t t', whne t -> whne t' ->
@@ -392,10 +422,10 @@ eauto using isNf_tNatElim, eqnf_tNatElim.
 Qed.
 
 Lemma eqNf_tIdElim : forall A A' x x' P P' hr hr' y y' e e',
-  whne e -> whne e' ->
-  eqNf A A' -> eqNf x x' -> eqNf P P' -> eqNf hr hr' -> eqNf y y' -> eqNf e e' -> eqNf (tIdElim A x P hr y e) (tIdElim A' x' P' hr' y' e').
+  dnf x -> dnf x' -> dnf y -> dnf y' -> ~ eqnf x y -> ~ eqnf x' y' -> eqnf x x' -> eqnf y y' ->
+  eqNf A A' -> eqNf P P' -> eqNf hr hr' -> eqNf (tIdElim A x P hr y e) (tIdElim A' x' P' hr' y' e').
 Proof.
-intros * ?? [A₀ A₁] [x₀ x₁] [P₀ P₁] [hr₀ hr₁] [y₀ y₁] [e₀ e₁]; exists (tIdElim A₀ x₀ P₀ hr₀ y₀ e₀) (tIdElim A₁ x₁ P₁ hr₁ y₁ e₁);
+intros * ???????? [A₀ A₁] [P₀ P₁] [hr₀ hr₁]; exists (tIdElim A₀ x P₀ hr₀ y e) (tIdElim A₁ x' P₁ hr₁ y' e');
 eauto using isNf_tIdElim, eqnf_tIdElim.
 Qed.
 
@@ -405,9 +435,9 @@ intros * [A₀ A₁]; exists (tBox A₀) (tBox A₁);
 eauto using isNf_tBox, eqnf_tBox.
 Qed.
 
-Lemma eqNf_tReturn : forall A A' t t', eqNf A A' -> eqNf t t' -> eqNf (tReturn A t) (tReturn A' t').
+Lemma eqNf_tReturn : forall A A' t t', eqNf A A' -> eqNf (tReturn A t) (tReturn A' t').
 Proof.
-intros * [A₀ A₁] [t₀ t₁]; exists (tReturn A₀ t₀) (tReturn A₁ t₁);
+intros * [A₀ A₁]; exists (tReturn A₀ t) (tReturn A₁ t');
 eauto using isNf_tReturn, eqnf_tReturn.
 Qed.
 
@@ -416,25 +446,6 @@ Lemma eqNf_tBoxElim : forall A A' P P' h h' t t', whne t -> whne t' ->
 Proof.
 intros * ?? [A₀ A₁] [P₀ P₁] [h₀ h₁] [t₀ t₁]; exists (tBoxElim A₀ P₀ h₀ t₀) (tBoxElim A₁ P₁ h₁ t₁);
 eauto using isNf_tBoxElim, eqnf_tBoxElim.
-Qed.
-
-Lemma eqNf_tAcc : forall sA A A' R R' x x', eqNf A A' -> eqNf R R' -> eqNf x x' -> eqNf (tAcc sA A R x) (tAcc sA A' R' x').
-Proof.
-intros * [A₀ A₁] [R₀ R₁] [x₀ x₁]; exists (tAcc sA A₀ R₀ x₀) (tAcc sA A₁ R₁ x₁);
-eauto using isNf_tAcc, eqnf_tAcc.
-Qed.
-
-Lemma eqNf_tAccIntro : forall sA A A' R R' x x' f f', eqNf f f' -> eqNf (tAccIntro sA A R x f) (tAccIntro sA A' R' x' f').
-Proof.
-intros * [f₀ f₁]; exists (tAccIntro sA A R x f₀) (tAccIntro sA A' R' x' f₁);
-eauto using isNf_tAccIntro, eqnf_tAccIntro.
-Qed.
-
-Lemma eqNf_tAccElim : forall sA s A A' R R' P P' F F' x x' p p', whne p -> whne p' ->
-  eqNf P P' -> eqNf F F' -> eqNf x x' -> eqNf p p' -> eqNf (tAccElim sA s A R P F x p) (tAccElim sA s A' R' P' F' x' p').
-Proof.
-intros * ?? [P₀ P₁] [F₀ F₁] [x₀ x₁] [p₀ p₁]; exists (tAccElim sA s A R P₀ F₀ x₀ p₀) (tAccElim sA s A' R' P₁ F₁ x₁ p₁);
-eauto using isNf_tAccElim, eqnf_tAccElim.
 Qed.
 
 Lemma eqNf_refl_l : forall t u, eqNf t u -> eqNf t t.

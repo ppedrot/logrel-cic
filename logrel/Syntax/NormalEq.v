@@ -1,10 +1,44 @@
-From Coq Require Import ssrbool.
+From Stdlib Require Import ssrbool.
 From LogRel.AutoSubst Require Import core unscoped Ast Extra.
 From LogRel Require Import AutoSubst.Extra Utils.
-From LogRel.Syntax Require Import BasicAst.
+From LogRel.Syntax Require Import BasicAst Closed Computation Context NormalForms.
 From LogRel.Syntax Require Export Erasure.
 
+Lemma dnf_dne_erase : (forall t, dnf t -> dnf (erase t)) × (forall t, dne t -> dne (erase t)).
+Proof.
+apply dnf_dne_rect; intros; cbn in *.
+all: try now (constructor; eauto).
++ destruct (eta_fun_intro s (erase t)).
+  - constructor; tea; constructor.
+  - inversion H; subst; inversion H0; subst.
+    all: constructor; now eapply dne_ren_rev.
++ destruct (eta_pair_intro (erase a) (erase b)).
+  - constructor; tea; constructor.
+  - inversion H; subst; inversion H1; subst.
+    now constructor.
++ constructor; eauto.
+  now intros ?%eqnf_erase.
+Qed.
+
+Lemma dnf_erase : forall t, dnf t -> dnf (erase t).
+Proof.
+apply dnf_dne_erase.
+Qed.
+
+Lemma dne_erase : forall t, dne t -> dne (erase t).
+Proof.
+apply dnf_dne_erase.
+Qed.
+
 (** Equality of normal forms *)
+
+Lemma eqnf_is_closedn : forall t u n,
+  eqnf t u -> is_closedn n t = is_closedn n u.
+Proof.
+intros * He.
+rewrite <- (erase_is_closedn _ t), <- (erase_is_closedn _ u).
+now rewrite He.
+Qed.
 
 Lemma eqnf_tSort {s} : eqnf (tSort s) (tSort s).
 Proof.
@@ -26,7 +60,7 @@ Lemma eqnf_tLambda_whne {s A t n} :
 Proof.
 unfold eqnf; cbn; intros ->; cbn.
 rewrite <- erase_ren; [|apply shift_inj].
-now rewrite get_eta_fun_eta.
+change (erase_arg s (tRel 0)) with (eta_arg s); now rewrite get_eta_fun_eta.
 Qed.
 
 Lemma eqnf_whne_tLambda {s A t n} :
@@ -85,9 +119,9 @@ Proof.
 unfold eqnf; cbn; now intros -> -> ->.
 Qed.
 
-Lemma eqnf_tRefl {A A' x x'} : eqnf (tRefl A x) (tRefl A' x').
+Lemma eqnf_tRefl {A A' x x'} : eqnf A A' -> eqnf x x' -> eqnf (tRefl A x) (tRefl A' x').
 Proof.
-reflexivity.
+unfold eqnf; cbn; now intros -> ->.
 Qed.
 
 Lemma eqnf_tRel {v} : eqnf (tRel v) (tRel v).
@@ -98,6 +132,12 @@ Qed.
 Lemma eqnf_tApp {s n n' t t'} : eqnf n n' -> eqnf t t' -> eqnf (tApp n t s) (tApp n' t' s).
 Proof.
 unfold eqnf; cbn; now intros -> ->.
+Qed.
+
+(** The argument of a function whose domain is a proposition is irrelevant *)
+Lemma eqnf_tAppProp {n n' t t'} : eqnf n n' -> eqnf (tApp n t prop) (tApp n' t' prop).
+Proof.
+unfold eqnf; cbn; now intros ->.
 Qed.
 
 Lemma eqnf_tNatElim {s P P' hz hz' hs hs' n n'} :
@@ -112,6 +152,13 @@ Proof.
 unfold eqnf; cbn; now intros -> ->.
 Qed.
 
+(** The argument of [tEmptyElim prop] is irrelevant *)
+Lemma eqnf_tEmptyPropElim {P P' n n'} :
+  eqnf P P' -> eqnf (tEmptyElim prop P n) (tEmptyElim prop P' n').
+Proof.
+unfold eqnf; cbn; now intros ->.
+Qed.
+
 Lemma eqnf_tFst {n n'} :
   eqnf n n' -> eqnf (tFst n) (tFst n').
 Proof.
@@ -124,11 +171,12 @@ Proof.
 unfold eqnf; cbn; now intros ->.
 Qed.
 
-Lemma eqnf_tIdElim {A A' x x' P P' hr hr' y y' n n'} :
-  eqnf A A' -> eqnf x x' -> eqnf P P' -> eqnf hr hr' -> eqnf y y' -> eqnf n n' ->
-  eqnf (tIdElim A x P hr y n) (tIdElim A' x' P' hr' y' n').
+(** The proof argument of [tIdElim] is irrelevant *)
+Lemma eqnf_tIdElim {A A' x x' P P' hr hr' y y' e e'} :
+  eqnf A A' -> eqnf x x' -> eqnf P P' -> eqnf hr hr' -> eqnf y y' ->
+  eqnf (tIdElim A x P hr y e) (tIdElim A' x' P' hr' y' e').
 Proof.
-unfold eqnf; cbn; now intros -> -> -> -> -> ->.
+unfold eqnf; cbn; now intros -> -> -> -> ->.
 Qed.
 
 Lemma eqnf_tBox {A A'} : eqnf A A' -> eqnf (tBox A) (tBox A').
@@ -136,31 +184,14 @@ Proof.
 unfold eqnf; cbn; now intros ->.
 Qed.
 
-Lemma eqnf_tReturn {A A' t t'} : eqnf A A' -> eqnf t t' -> eqnf (tReturn A t) (tReturn A' t').
+Lemma eqnf_tReturn {A A' t t'} : eqnf A A' -> eqnf (tReturn A t) (tReturn A' t').
 Proof.
-unfold eqnf; cbn; now intros -> ->.
+unfold eqnf; cbn; now intros ->.
 Qed.
 
 Lemma eqnf_tBoxElim {A A' P P' h h' t t'} :
   eqnf A A' -> eqnf P P' -> eqnf h h' -> eqnf t t' ->
   eqnf (tBoxElim A P h t) (tBoxElim A' P' h' t').
-Proof.
-unfold eqnf; cbn; now intros -> -> -> ->.
-Qed.
-
-Lemma eqnf_tAcc {sA A A' R R' x x'} : eqnf A A' -> eqnf R R' -> eqnf x x' -> eqnf (tAcc sA A R x) (tAcc sA A' R' x').
-Proof.
-unfold eqnf; cbn; now intros -> -> ->.
-Qed.
-
-Lemma eqnf_tAccIntro {sA A A' R R' x x' f f'} : eqnf f f' -> eqnf (tAccIntro sA A R x f) (tAccIntro sA A' R' x' f').
-Proof.
-unfold eqnf; cbn; now intros ->.
-Qed.
-
-Lemma eqnf_tAccElim {sA s A A' R R' P P' F F' x x' p p'} :
-  eqnf P P' -> eqnf F F' -> eqnf x x' -> eqnf p p' ->
-  eqnf (tAccElim sA s A R P F x p) (tAccElim sA s A' R' P' F' x' p').
 Proof.
 unfold eqnf; cbn; now intros -> -> -> ->.
 Qed.

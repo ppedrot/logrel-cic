@@ -1,6 +1,9 @@
 (* Declarative typing for the toy: products over both sorts, natural numbers and empty
-   types with elimination into both sorts, accessibility, a proposition, with elimination
-   into both sorts, equality, likewise, dependent pairs, with eta, and two universes, U, predicative, and PROP, impredicative, with PROP : U. The rules follow LogRel.DeclarativeTyping, except that
+   types with elimination into both sorts, equality, a proposition, with elimination into both sorts,
+   dependent pairs, with eta, and two universes, U, predicative, and PROP, impredicative, with PROP : U.
+   Propositions are definitionally irrelevant: any two proofs are convertible. Accordingly, the elimination
+   of equality computes as soon as both sides are convertible, whatever the proof is
+   (Gilbert, Cockx, Sozeau and Tabareau, Definitional proof-irrelevance without K). The rules follow LogRel.DeclarativeTyping, except that
    application and eta also have the formation of the product as premises, and likewise for projections. *)
 From LogRel Require Import Utils Syntax.All.
 
@@ -12,8 +15,6 @@ Reserved Notation "[ Γ ⊢ t ≡ u : A @ s ]" (at level 0, Γ, t, u, A, s at le
 
 (* the type of the proof in the context of a motive of [tIdElim]: the equality of [x] and the last variable *)
 Notation idMotTy A x := (tId (ren_term shift A) (ren_term shift x) (tRel 0)).
-(* the type of the proof in the context of a motive of [tAccElim]: the accessibility of the last variable *)
-Notation accMotTy sA A R := (tAcc sA (ren_term shift A) (ren_term shift R) (tRel 0)).
 Inductive wfC : context -> Type :=
 | cNil : [ ⊢ ε ]
 | cCons Γ A s : [ ⊢ Γ ] -> [ Γ ⊢ A @ s ] -> [ ⊢ (Γ ,, A @ s) ]
@@ -22,7 +23,7 @@ with wfT : context -> sort -> term -> Type :=
 | tyNat Γ : [ ⊢ Γ ] -> [ Γ ⊢ tNat @ set ]
 | tyEmpty Γ s : [ ⊢ Γ ] -> [ Γ ⊢ tEmpty s @ s ]
 | tyProd Γ A sA B sB : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ tProd A sA B @ sB ]
-| tySig Γ A sA B sB : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ tSig A B @ set ]
+| tySig Γ A B : [ Γ ⊢ A @ set ] -> [ (Γ ,, A @ set) ⊢ B @ set ] -> [ Γ ⊢ tSig A B @ set ]
 | tyUniv Γ A s : [ Γ ⊢ A : tSort s @ set ] -> [ Γ ⊢ A @ s ]
 with wfE : context -> sort -> term -> term -> Type :=
 | tmVar Γ n A s : [ ⊢ Γ ] -> in_ctx Γ n A s -> [ Γ ⊢ tRel n : A @ s ]
@@ -41,27 +42,20 @@ with wfE : context -> sort -> term -> term -> Type :=
     [ Γ ⊢ n : tNat @ set ] -> [ Γ ⊢ tNatElim s P a b n : P[n..] @ s ]
 | tmEmpty Γ s : [ ⊢ Γ ] -> [ Γ ⊢ tEmpty s : tSort s @ set ]
 | tmEmptyElim Γ s P e s' : [ (Γ ,, tEmpty s @ s) ⊢ P @ s' ] -> [ Γ ⊢ e : tEmpty s @ s ] -> [ Γ ⊢ tEmptyElim s P e : P[e..] @ s' ]
-(* accessibility is a proposition, whatever the size of its type; its arguments are parameters,
-   and as in Rocq it can be eliminated into any sort *)
-| tmAcc Γ sA A R x : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ R : accRelTy sA A @ set ] -> [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ tAcc sA A R x : tSort prop @ set ]
-| tmAccIntro Γ sA A R x f : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ R : accRelTy sA A @ set ] -> [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ f : accInvTy sA A R x @ prop ] ->
-    [ Γ ⊢ tAccIntro sA A R x f : tAcc sA A R x @ prop ]
-| tmAccElim Γ sA s A R P F x p : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ R : accRelTy sA A @ set ] -> [ (Γ ,, A @ sA ,, accMotTy sA A R @ prop) ⊢ P @ s ] -> [ Γ ⊢ F : elimAccHypTy sA s A R P @ s ] ->
-    [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ p : tAcc sA A R x @ prop ] -> [ Γ ⊢ tAccElim sA s A R P F x p : P[p .: x..] @ s ]
-(* equality is a proposition too, whatever the size of its type; the motive of its eliminator has any sort, and depends on the proof *)
-| tmId Γ sA A x y : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ y : A @ sA ] -> [ Γ ⊢ tId A x y : tSort prop @ set ]
-| tmRefl Γ sA A x : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ tRefl A x : tId A x x @ prop ]
-| tmIdElim Γ sA s A x P hr y e : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ x : A @ sA ] -> [ (Γ ,, A @ sA ,, idMotTy A x @ prop) ⊢ P @ s ] -> [ Γ ⊢ hr : P[(tRefl A x) .: x..] @ s ] ->
-    [ Γ ⊢ y : A @ sA ] -> [ Γ ⊢ e : tId A x y @ prop ] -> [ Γ ⊢ tIdElim A x P hr y e : P[e .: y..] @ s ]
-(* pairs: the components have any sort, which the term does not mention; the type of pairs is in U when both components are small *)
-| tmSig Γ A sA B sB : [ Γ ⊢ A : tSort sA @ set ] -> [ (Γ ,, A @ sA) ⊢ B : tSort sB @ set ] -> [ Γ ⊢ tSig A B : tSort set @ set ]
-| tmPair Γ A sA B sB a b : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ a : A @ sA ] -> [ Γ ⊢ b : B[a..] @ sB ] -> [ Γ ⊢ tPair A B a b : tSig A B @ set ]
-| tmFst Γ A sA B sB p : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ p : tSig A B @ set ] -> [ Γ ⊢ tFst p : A @ sA ]
-| tmSnd Γ A sA B sB p : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ p : tSig A B @ set ] -> [ Γ ⊢ tSnd p : B[(tFst p)..] @ sB ]
+(* equality is a proposition, whatever the size of its type, which is relevant; the motive of its eliminator has any sort, and depends on the proof *)
+| tmId Γ A x y : [ Γ ⊢ A @ set ] -> [ Γ ⊢ x : A @ set ] -> [ Γ ⊢ y : A @ set ] -> [ Γ ⊢ tId A x y : tSort prop @ set ]
+| tmRefl Γ A x : [ Γ ⊢ A @ set ] -> [ Γ ⊢ x : A @ set ] -> [ Γ ⊢ tRefl A x : tId A x x @ prop ]
+| tmIdElim Γ s A x P hr y e : [ Γ ⊢ A @ set ] -> [ Γ ⊢ x : A @ set ] -> [ (Γ ,, A @ set ,, idMotTy A x @ prop) ⊢ P @ s ] -> [ Γ ⊢ hr : P[(tRefl A x) .: x..] @ s ] ->
+    [ Γ ⊢ y : A @ set ] -> [ Γ ⊢ e : tId A x y @ prop ] -> [ Γ ⊢ tIdElim A x P hr y e : P[e .: y..] @ s ]
+(* pairs: both components are relevant; the type of pairs is in U when both components are small *)
+| tmSig Γ A B : [ Γ ⊢ A : tSort set @ set ] -> [ (Γ ,, A @ set) ⊢ B : tSort set @ set ] -> [ Γ ⊢ tSig A B : tSort set @ set ]
+| tmPair Γ A B a b : [ Γ ⊢ A @ set ] -> [ (Γ ,, A @ set) ⊢ B @ set ] -> [ Γ ⊢ a : A @ set ] -> [ Γ ⊢ b : B[a..] @ set ] -> [ Γ ⊢ tPair A B a b : tSig A B @ set ]
+| tmFst Γ A B p : [ Γ ⊢ A @ set ] -> [ (Γ ,, A @ set) ⊢ B @ set ] -> [ Γ ⊢ p : tSig A B @ set ] -> [ Γ ⊢ tFst p : A @ set ]
+| tmSnd Γ A B p : [ Γ ⊢ A @ set ] -> [ (Γ ,, A @ set) ⊢ B @ set ] -> [ Γ ⊢ p : tSig A B @ set ] -> [ Γ ⊢ tSnd p : B[(tFst p)..] @ set ]
 | tmConv Γ t A B s : [ Γ ⊢ t : A @ s ] -> [ Γ ⊢ A ≡ B @ s ] -> [ Γ ⊢ t : B @ s ]
 with cvT : context -> sort -> term -> term -> Type :=
 | ceProd Γ A B C D sA sB : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ A ≡ B @ sA ] -> [ (Γ ,, A @ sA) ⊢ C ≡ D @ sB ] -> [ Γ ⊢ tProd A sA C ≡ tProd B sA D @ sB ]
-| ceSig Γ A A' B B' sA sB : [ Γ ⊢ A ≡ A' @ sA ] -> [ (Γ ,, A @ sA) ⊢ B ≡ B' @ sB ] -> [ Γ ⊢ tSig A B ≡ tSig A' B' @ set ]
+| ceSig Γ A A' B B' : [ Γ ⊢ A ≡ A' @ set ] -> [ (Γ ,, A @ set) ⊢ B ≡ B' @ set ] -> [ Γ ⊢ tSig A B ≡ tSig A' B' @ set ]
 | ceRefl Γ A s : [ Γ ⊢ A @ s ] -> [ Γ ⊢ A ≡ A @ s ]
 | ceUniv Γ A B s : [ Γ ⊢ A ≡ B : tSort s @ set ] -> [ Γ ⊢ A ≡ B @ s ]
 | ceSym Γ A B s : [ Γ ⊢ A ≡ B @ s ] -> [ Γ ⊢ B ≡ A @ s ]
@@ -88,31 +82,25 @@ with cvE : context -> sort -> term -> term -> term -> Type :=
     [ Γ ⊢ tNatElim s P a b (tSucc n) ≡ tApp (tApp b n set) (tNatElim s P a b n) s : P[(tSucc n)..] @ s ]
 | cqEmptyElim Γ s P P' e e' s' : [ (Γ ,, tEmpty s @ s) ⊢ P ≡ P' @ s' ] -> [ Γ ⊢ e ≡ e' : tEmpty s @ s ] ->
     [ Γ ⊢ tEmptyElim s P e ≡ tEmptyElim s P' e' : P[e..] @ s' ]
-| cqAcc Γ sA A A' R R' x x' : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ R ≡ R' : accRelTy sA A @ set ] -> [ Γ ⊢ x ≡ x' : A @ sA ] ->
-    [ Γ ⊢ tAcc sA A R x ≡ tAcc sA A' R' x' : tSort prop @ set ]
-| cqAccIntro Γ sA A A' R R' x x' f f' : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ R ≡ R' : accRelTy sA A @ set ] -> [ Γ ⊢ x ≡ x' : A @ sA ] -> [ Γ ⊢ f ≡ f' : accInvTy sA A R x @ prop ] ->
-    [ Γ ⊢ tAccIntro sA A R x f ≡ tAccIntro sA A' R' x' f' : tAcc sA A R x @ prop ]
-| cqAccElim Γ sA s A A' R R' P P' F F' x x' p p' : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ R ≡ R' : accRelTy sA A @ set ] -> [ (Γ ,, A @ sA ,, accMotTy sA A R @ prop) ⊢ P ≡ P' @ s ] ->
-    [ Γ ⊢ F ≡ F' : elimAccHypTy sA s A R P @ s ] -> [ Γ ⊢ x ≡ x' : A @ sA ] -> [ Γ ⊢ p ≡ p' : tAcc sA A R x @ prop ] ->
-    [ Γ ⊢ tAccElim sA s A R P F x p ≡ tAccElim sA s A' R' P' F' x' p' : P[p .: x..] @ s ]
-| cqAccBeta Γ sA s A R P F x f : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ R : accRelTy sA A @ set ] -> [ (Γ ,, A @ sA ,, accMotTy sA A R @ prop) ⊢ P @ s ] -> [ Γ ⊢ F : elimAccHypTy sA s A R P @ s ] ->
-    [ Γ ⊢ x : A @ sA ] -> [ Γ ⊢ f : accInvTy sA A R x @ prop ] -> [ Γ ⊢ tAccElim sA s A R P F x (tAccIntro sA A R x f) ≡ accRed sA s A R P F x f : P[(tAccIntro sA A R x f) .: x..] @ s ]
-| cqId Γ sA A A' x x' y y' : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ x ≡ x' : A @ sA ] -> [ Γ ⊢ y ≡ y' : A @ sA ] -> [ Γ ⊢ tId A x y ≡ tId A' x' y' : tSort prop @ set ]
-| cqIdRefl Γ sA A A' x x' : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ x ≡ x' : A @ sA ] -> [ Γ ⊢ tRefl A x ≡ tRefl A' x' : tId A x x @ prop ]
-| cqIdElim Γ sA s A A' x x' P P' hr hr' y y' e e' : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ x ≡ x' : A @ sA ] -> [ (Γ ,, A @ sA ,, idMotTy A x @ prop) ⊢ P ≡ P' @ s ] ->
-    [ Γ ⊢ hr ≡ hr' : P[(tRefl A x) .: x..] @ s ] -> [ Γ ⊢ y ≡ y' : A @ sA ] -> [ Γ ⊢ e ≡ e' : tId A x y @ prop ] ->
+| cqId Γ A A' x x' y y' : [ Γ ⊢ A ≡ A' @ set ] -> [ Γ ⊢ x ≡ x' : A @ set ] -> [ Γ ⊢ y ≡ y' : A @ set ] -> [ Γ ⊢ tId A x y ≡ tId A' x' y' : tSort prop @ set ]
+| cqIdRefl Γ A A' x x' : [ Γ ⊢ A ≡ A' @ set ] -> [ Γ ⊢ x ≡ x' : A @ set ] -> [ Γ ⊢ tRefl A x ≡ tRefl A' x' : tId A x x @ prop ]
+| cqIdElim Γ s A A' x x' P P' hr hr' y y' e e' : [ Γ ⊢ A ≡ A' @ set ] -> [ Γ ⊢ x ≡ x' : A @ set ] -> [ (Γ ,, A @ set ,, idMotTy A x @ prop) ⊢ P ≡ P' @ s ] ->
+    [ Γ ⊢ hr ≡ hr' : P[(tRefl A x) .: x..] @ s ] -> [ Γ ⊢ y ≡ y' : A @ set ] -> [ Γ ⊢ e ≡ e' : tId A x y @ prop ] ->
     [ Γ ⊢ tIdElim A x P hr y e ≡ tIdElim A' x' P' hr' y' e' : P[e .: y..] @ s ]
-| cqIdBeta Γ sA s A x P hr : [ Γ ⊢ A @ sA ] -> [ Γ ⊢ x : A @ sA ] -> [ (Γ ,, A @ sA ,, idMotTy A x @ prop) ⊢ P @ s ] -> [ Γ ⊢ hr : P[(tRefl A x) .: x..] @ s ] ->
-    [ Γ ⊢ tIdElim A x P hr x (tRefl A x) ≡ hr : P[(tRefl A x) .: x..] @ s ]
-| cqSig Γ A A' B B' sA sB : [ Γ ⊢ A ≡ A' : tSort sA @ set ] -> [ (Γ ,, A @ sA) ⊢ B ≡ B' : tSort sB @ set ] -> [ Γ ⊢ tSig A B ≡ tSig A' B' : tSort set @ set ]
-| cqPair Γ A A' A'' B B' B'' a a' b b' sA sB : [ Γ ⊢ A ≡ A' @ sA ] -> [ Γ ⊢ A ≡ A'' @ sA ] -> [ (Γ ,, A @ sA) ⊢ B ≡ B' @ sB ] -> [ (Γ ,, A @ sA) ⊢ B ≡ B'' @ sB ] ->
-    [ Γ ⊢ a ≡ a' : A @ sA ] -> [ Γ ⊢ b ≡ b' : B[a..] @ sB ] -> [ Γ ⊢ tPair A' B' a b ≡ tPair A'' B'' a' b' : tSig A B @ set ]
-| cqFst Γ A sA B sB p p' : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ p ≡ p' : tSig A B @ set ] -> [ Γ ⊢ tFst p ≡ tFst p' : A @ sA ]
-| cqSnd Γ A sA B sB p p' : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ p ≡ p' : tSig A B @ set ] -> [ Γ ⊢ tSnd p ≡ tSnd p' : B[(tFst p)..] @ sB ]
-| cqPairEta Γ A sA B sB p : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ p : tSig A B @ set ] -> [ Γ ⊢ tPair A B (tFst p) (tSnd p) ≡ p : tSig A B @ set ]
-| cqFstBeta Γ A sA B sB a b : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ a : A @ sA ] -> [ Γ ⊢ b : B[a..] @ sB ] -> [ Γ ⊢ tFst (tPair A B a b) ≡ a : A @ sA ]
-| cqSndBeta Γ A sA B sB a b : [ Γ ⊢ A @ sA ] -> [ (Γ ,, A @ sA) ⊢ B @ sB ] -> [ Γ ⊢ a : A @ sA ] -> [ Γ ⊢ b : B[a..] @ sB ] ->
-    [ Γ ⊢ tSnd (tPair A B a b) ≡ b : B[(tFst (tPair A B a b))..] @ sB ]
+(* transport computes when both sides are convertible, without looking at the proof *)
+| cqIdBeta Γ s A x P hr y e : [ Γ ⊢ A @ set ] -> [ Γ ⊢ x : A @ set ] -> [ Γ ⊢ y : A @ set ] -> [ Γ ⊢ x ≡ y : A @ set ] -> [ (Γ ,, A @ set ,, idMotTy A x @ prop) ⊢ P @ s ] ->
+    [ Γ ⊢ hr : P[(tRefl A x) .: x..] @ s ] -> [ Γ ⊢ e : tId A x y @ prop ] -> [ Γ ⊢ tIdElim A x P hr y e ≡ hr : P[e .: y..] @ s ]
+| cqSig Γ A A' B B' : [ Γ ⊢ A ≡ A' : tSort set @ set ] -> [ (Γ ,, A @ set) ⊢ B ≡ B' : tSort set @ set ] -> [ Γ ⊢ tSig A B ≡ tSig A' B' : tSort set @ set ]
+| cqPair Γ A A' A'' B B' B'' a a' b b' : [ Γ ⊢ A ≡ A' @ set ] -> [ Γ ⊢ A ≡ A'' @ set ] -> [ (Γ ,, A @ set) ⊢ B ≡ B' @ set ] -> [ (Γ ,, A @ set) ⊢ B ≡ B'' @ set ] ->
+    [ Γ ⊢ a ≡ a' : A @ set ] -> [ Γ ⊢ b ≡ b' : B[a..] @ set ] -> [ Γ ⊢ tPair A' B' a b ≡ tPair A'' B'' a' b' : tSig A B @ set ]
+| cqFst Γ A B p p' : [ Γ ⊢ A @ set ] -> [ (Γ ,, A @ set) ⊢ B @ set ] -> [ Γ ⊢ p ≡ p' : tSig A B @ set ] -> [ Γ ⊢ tFst p ≡ tFst p' : A @ set ]
+| cqSnd Γ A B p p' : [ Γ ⊢ A @ set ] -> [ (Γ ,, A @ set) ⊢ B @ set ] -> [ Γ ⊢ p ≡ p' : tSig A B @ set ] -> [ Γ ⊢ tSnd p ≡ tSnd p' : B[(tFst p)..] @ set ]
+| cqPairEta Γ A B p : [ Γ ⊢ A @ set ] -> [ (Γ ,, A @ set) ⊢ B @ set ] -> [ Γ ⊢ p : tSig A B @ set ] -> [ Γ ⊢ tPair A B (tFst p) (tSnd p) ≡ p : tSig A B @ set ]
+| cqFstBeta Γ A B a b : [ Γ ⊢ A @ set ] -> [ (Γ ,, A @ set) ⊢ B @ set ] -> [ Γ ⊢ a : A @ set ] -> [ Γ ⊢ b : B[a..] @ set ] -> [ Γ ⊢ tFst (tPair A B a b) ≡ a : A @ set ]
+| cqSndBeta Γ A B a b : [ Γ ⊢ A @ set ] -> [ (Γ ,, A @ set) ⊢ B @ set ] -> [ Γ ⊢ a : A @ set ] -> [ Γ ⊢ b : B[a..] @ set ] ->
+    [ Γ ⊢ tSnd (tPair A B a b) ≡ b : B[(tFst (tPair A B a b))..] @ set ]
+(* proof irrelevance *)
+| cqIrr Γ A t u : [ Γ ⊢ t : A @ prop ] -> [ Γ ⊢ u : A @ prop ] -> [ Γ ⊢ t ≡ u : A @ prop ]
 | cqRefl Γ t A s : [ Γ ⊢ t : A @ s ] -> [ Γ ⊢ t ≡ t : A @ s ]
 | cqConv Γ t u A B s : [ Γ ⊢ t ≡ u : A @ s ] -> [ Γ ⊢ A ≡ B @ s ] -> [ Γ ⊢ t ≡ u : B @ s ]
 | cqSym Γ t u A s : [ Γ ⊢ t ≡ u : A @ s ] -> [ Γ ⊢ u ≡ t : A @ s ]
@@ -131,13 +119,32 @@ Proof.
 apply (typing_r (fun Γ => [ ⊢ Γ ]) (fun Γ _ _ => [ ⊢ Γ ]) (fun Γ _ _ _ => [ ⊢ Γ ]) (fun Γ _ _ _ => [ ⊢ Γ ]) (fun Γ _ _ _ _ => [ ⊢ Γ ])); intros; try assumption; now constructor.
 Qed.
 
-(* well-typed terms are well scoped *)
+(* well-typed terms are well scoped: they only depend on the variables of their context *)
+Definition scoped n t := forall σ, (forall m, m < n -> σ m = tRel m) -> t[σ] = t.
 Lemma in_ctx_length Γ n A s : in_ctx Γ n A s -> n < length Γ.
 Proof. induction 1; cbn; [apply PeanoNat.Nat.lt_0_succ|now apply -> PeanoNat.Nat.succ_lt_mono]. Qed.
-Lemma typing_closed : (forall Γ, [ ⊢ Γ ] -> True) * ((forall Γ s A, [ Γ ⊢ A @ s ] -> closedn (length Γ) A) * ((forall Γ s t A, [ Γ ⊢ t : A @ s ] -> closedn (length Γ) t) *
-  ((forall Γ s A B, [ Γ ⊢ A ≡ B @ s ] -> True) * (forall Γ s t u A, [ Γ ⊢ t ≡ u : A @ s ] -> True)))).
+Lemma up_id n σ : (forall m, m < n -> σ m = tRel m) -> forall m, m < S n -> up_term_term σ m = tRel m.
+Proof. intros H [|m] Hm; [reflexivity|]; unfold up_term_term; cbn; unfold core.funcomp; rewrite (H m) by (now apply PeanoNat.Nat.succ_lt_mono); reflexivity. Qed.
+Lemma scoped_ext n t : scoped n t -> forall σ τ, (forall m, m < n -> σ m = τ m) -> t[σ] = t[τ].
 Proof.
-apply (typing_r (fun Γ => True) (fun Γ _ A => closedn (length Γ) A) (fun Γ _ t _ => closedn (length Γ) t) (fun _ _ _ _ => True) (fun _ _ _ _ _ => True)); intros; try exact I;
-  unfold closedn, is_true in *; cbn in *; rewrite ?Bool.andb_true_iff; repeat split; try assumption.
-eapply PeanoNat.Nat.ltb_lt, in_ctx_length; eassumption.
+intros H σ τ E; pose (δ := fun m => if PeanoNat.Nat.ltb m n then tRel m else tZero).
+assert (Hd : t[δ] = t) by (apply H; intros m Hm; unfold δ; now rewrite (proj2 (PeanoNat.Nat.ltb_lt _ _) Hm)).
+rewrite <- Hd, !substSubst_term; apply ext_term; intros m; unfold δ, core.funcomp; destruct (PeanoNat.Nat.ltb m n) eqn:e; [|reflexivity]; exact (E m (proj1 (PeanoNat.Nat.ltb_lt _ _) e)).
+Qed.
+Lemma scoped_shift n t : scoped n t -> scoped (S n) t⟨↑⟩.
+Proof.
+intros H σ E; rewrite renSubst_term, rinstInst'_term; apply (scoped_ext _ _ H); intros m Hm; unfold core.funcomp; apply E; now apply -> PeanoNat.Nat.succ_lt_mono.
+Qed.
+Lemma scoped_beta n t u : scoped (S n) t -> scoped n u -> scoped n t[u..].
+Proof.
+intros H K σ E; rewrite substSubst_term; apply (scoped_ext _ _ H); intros [|m] Hm; unfold core.funcomp; cbn; [exact (K _ E)|]; apply E; now apply PeanoNat.Nat.succ_lt_mono.
+Qed.
+Lemma typing_scoped : (forall Γ, [ ⊢ Γ ] -> True) * ((forall Γ s A, [ Γ ⊢ A @ s ] -> scoped (length Γ) A) * ((forall Γ s t A, [ Γ ⊢ t : A @ s ] -> scoped (length Γ) t) *
+  ((forall Γ s A B, [ Γ ⊢ A ≡ B @ s ] -> scoped (length Γ) A /\ scoped (length Γ) B) * (forall Γ s t u A, [ Γ ⊢ t ≡ u : A @ s ] -> scoped (length Γ) t /\ scoped (length Γ) u)))).
+Proof.
+apply (typing_r (fun Γ => True) (fun Γ _ A => scoped (length Γ) A) (fun Γ _ t _ => scoped (length Γ) t) (fun Γ _ A B => scoped (length Γ) A /\ scoped (length Γ) B) (fun Γ _ t u _ => scoped (length Γ) t /\ scoped (length Γ) u));
+  intros; repeat match goal with H : _ /\ _ |- _ => destruct H end; try exact I; try assumption; repeat split; try assumption; try (now apply scoped_beta);
+  intros σ E; cbn; pose proof (up_id _ _ E) as E1; pose proof (up_id _ _ E1) as E2; repeat f_equal; auto.
+- intros _; exact (E _ (in_ctx_length _ _ _ _ H1)).
+- apply (scoped_shift _ _ H4); exact E1.
 Qed.

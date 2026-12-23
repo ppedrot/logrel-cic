@@ -243,32 +243,32 @@ Section RenWlWhnf.
 
   Lemma whne_ren_wl t : whne t -> whne (t⟨ρ⟩).
   Proof.
-    apply whne_ren.
+    apply whne_ren, wk_inj.
   Qed.
 
   Lemma whnf_ren_wl t : whnf t -> whnf (t⟨ρ⟩).
   Proof.
-    apply whnf_ren.
+    apply whnf_ren, wk_inj.
   Qed.
 
   Lemma isType_ren_wl A : isType A -> isType (A⟨ρ⟩).
   Proof.
-    apply isType_ren.
+    apply isType_ren, wk_inj.
   Qed.
 
   Lemma isPosType_ren_wl A : isPosType A -> isPosType (A⟨ρ⟩).
   Proof.
-    apply isPosType_ren.
+    apply isPosType_ren, wk_inj.
   Qed.
 
   Lemma isFun_ren_wl f : isFun f -> isFun (f⟨ρ⟩).
   Proof.
-    apply isFun_ren.
+    apply isFun_ren, wk_inj.
   Qed.
 
   Lemma isPair_ren_wl f : isPair f -> isPair (f⟨ρ⟩).
   Proof.
-    apply isPair_ren.
+    apply isPair_ren, wk_inj.
   Qed.
 
   Lemma isCanonical_ren_wl t : isCanonical t <~> isCanonical (t⟨ρ⟩).
@@ -463,7 +463,7 @@ Proof. now bsimpl. Qed.
 
 
 Lemma wk_idElim {A x P hr y e Δ Γ} (ρ : Δ ≤ Γ) :
-  tIdElim A⟨ρ⟩ x⟨ρ⟩ P⟨wk_up set (tId A⟨@wk1 Γ set A⟩ x⟨@wk1 Γ set A⟩ (tRel 0)) (wk_up set A ρ)⟩ hr⟨ρ⟩ y⟨ρ⟩ e⟨ρ⟩ = (tIdElim A x P hr y e)⟨ρ⟩.
+  tIdElim A⟨ρ⟩ x⟨ρ⟩ P⟨wk_up prop (tId A⟨@wk1 Γ set A⟩ x⟨@wk1 Γ set A⟩ (tRel 0)) (wk_up set A ρ)⟩ hr⟨ρ⟩ y⟨ρ⟩ e⟨ρ⟩ = (tIdElim A x P hr y e)⟨ρ⟩.
 Proof.  now cbn. Qed.
 
 Lemma wk_elimBoxHypTy {A P Δ Γ s} (ρ : Δ ≤ Γ) :

@@ -129,39 +129,6 @@ Qed.
 Lemma elimBoxHypTy_cod A P a : P[tReturn A⟨↑⟩ (tRel 0)]⇑[a..] = P[(tReturn A a)..].
 Proof. now asimpl. Qed.
 
-(** Accessibility. In all these, [A : sA] is the domain and [R : A -> A -> PROP] the order *)
-Notation accRel sA R y x := (tApp (tApp R y sA) x sA) (only parsing).
-Definition accRelTy sA A := tProd A sA (tProd A⟨↑⟩ sA PROP).
-(** Type of the argument of [tAccIntro sA A R x] *)
-Definition accInvTy sA A R x :=
-  tProd A sA (tProd (accRel sA R⟨↑⟩ (tRel 0) x⟨↑⟩) prop (tAcc sA A⟨↑⟩⟨↑⟩ R⟨↑⟩⟨↑⟩ (tRel 1))).
-(** Lifting below the two variables of the motive of [tAccElim]: an element, and its proof *)
-Notation upup2 ρ := (upRen_term_term (upRen_term_term ρ)) (only parsing).
-(** Type of the recursive calls at [x], for the motive [P] and the argument [f] of [tAccIntro] *)
-Definition accIhTy sA A R P x f :=
-  tProd A sA (tProd (accRel sA R⟨↑⟩ (tRel 0) x⟨↑⟩) prop
-    P⟨upup2 ↑⟩⟨upup2 ↑⟩[(tApp (tApp f⟨↑⟩⟨↑⟩ (tRel 1) sA) (tRel 0) prop) .: (tRel 1)..]).
-(** Type of the branch of [tAccElim sA s A R P] *)
-Definition elimAccHypTy sA s A R P :=
-  tProd A sA (tProd (accInvTy sA A⟨↑⟩ R⟨↑⟩ (tRel 0)) prop
-    (tProd (accIhTy sA A⟨↑⟩⟨↑⟩ R⟨↑⟩⟨↑⟩ P⟨upup2 ↑⟩⟨upup2 ↑⟩ (tRel 1) (tRel 0)) s
-      P⟨upup2 ↑⟩⟨upup2 ↑⟩⟨upup2 ↑⟩[(tAccIntro sA A⟨↑⟩⟨↑⟩⟨↑⟩ R⟨↑⟩⟨↑⟩⟨↑⟩ (tRel 2) (tRel 1)) .: (tRel 2)..])).
-(** The recursive calls, and the reduct of [tAccElim sA s A R P F x (tAccIntro _ _ _ _ f)] *)
-Definition accIh sA s A R P F x f :=
-  tLambda A sA (tLambda (accRel sA R⟨↑⟩ (tRel 0) x⟨↑⟩) prop
-    (tAccElim sA s A⟨↑⟩⟨↑⟩ R⟨↑⟩⟨↑⟩ P⟨upup2 ↑⟩⟨upup2 ↑⟩ F⟨↑⟩⟨↑⟩ (tRel 1)
-      (tApp (tApp f⟨↑⟩⟨↑⟩ (tRel 1) sA) (tRel 0) prop))).
-Definition accRed sA s A R P F x f := tApp (tApp (tApp F x sA) f prop) (accIh sA s A R P F x f) s.
-
-Lemma accRed_ren sA s A R P F x f ρ :
-  (accRed sA s A R P F x f)⟨ρ⟩ = accRed sA s A⟨ρ⟩ R⟨ρ⟩ P⟨upup2 ρ⟩ F⟨ρ⟩ x⟨ρ⟩ f⟨ρ⟩.
-Proof.
-assert (E : forall t ρ, t⟨ρ⟩⟨↑⟩ = t⟨↑⟩⟨upRen_term_term ρ⟩) by (intros; cbn; rewrite !renRen_term; now apply extRen_term).
-assert (E' : forall t ρ, t⟨upup2 ρ⟩⟨upup2 ↑⟩ = t⟨upup2 ↑⟩⟨upup2 (upRen_term_term ρ)⟩)
-  by (intros; cbn; rewrite !renRen_term; apply extRen_term; now intros [|[|]]).
-unfold accRed, accIh; rewrite (E' P ρ), (E' _ (upRen_term_term ρ)), !(fun t => E t ρ), !(fun t => E t (upRen_term_term ρ)); reflexivity.
-Qed.
-
 Definition ren_inj (ρ : nat -> nat) := forall m n, ρ m = ρ n -> m = n.
 
 Lemma shift_inj : ren_inj ↑.

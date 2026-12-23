@@ -19,16 +19,23 @@ Inductive in_ct : ctx -> nat -> term -> Type :=
 | ct_here (Γ : ctx) A : in_ct (Γ ,, A) 0 A⟨↑⟩
 | ct_there (Γ : ctx) A B n : in_ct Γ n A -> in_ct (Γ ,, B) (S n) A⟨↑⟩.
 
+(* the context of a list of declarations with sorts *)
+Fixpoint er (Δ : context) : ctx := match Δ with nil => nil | Datatypes.cons d Δ => cext (er Δ) (decl_type d) end.
+Lemma er_in G n A s : in_ctx G n A s -> in_ct (er G) n A.
+Proof. induction 1; cbn; [apply ct_here|now apply ct_there]. Qed.
+Lemma in_ct_er Δ n A : in_ct (er Δ) n A -> { s & in_ctx Δ n A s }.
+Proof.
+remember (er Δ) as Γ eqn:e; intros H; revert Δ e; induction H as [Γ A|Γ A B n H IH]; intros [|[A' s'] Δ] e; try discriminate; injection e; intros; subst.
+- exists s'; constructor.
+- destruct (IH _ eq_refl) as [s K]; exists s; now constructor.
+Qed.
+
 Reserved Notation "[ ⊢ Γ ]" (at level 0, Γ at level 50).
 Reserved Notation "[ Γ ⊢ A ]" (at level 0, Γ, A at level 50).
 Reserved Notation "[ Γ ⊢ t : A ]" (at level 0, Γ, t, A at level 50).
 Reserved Notation "[ Γ ⊢ A ≡ B ]" (at level 0, Γ, A, B at level 50).
 Reserved Notation "[ Γ ⊢ t ≡ u : A ]" (at level 0, Γ, t, u, A at level 50).
 
-(* the type of the proof in the context of a motive of [tIdElim]: the equality of [x] and the last variable *)
-Notation idMotTy A x := (tId (ren_term shift A) (ren_term shift x) (tRel 0)).
-(* the type of the proof in the context of a motive of [tAccElim]: the accessibility of the last variable *)
-Notation accMotTy A R := (tAcc (ren_term shift A) (ren_term shift R) (tRel 0)).
 Inductive wfC : ctx -> Type :=
 | cNil : [ ⊢ ε ]
 | cCons Γ A : [ ⊢ Γ ] -> [ Γ ⊢ A ] -> [ ⊢ (Γ ,, A) ]
@@ -149,13 +156,48 @@ Proof.
 apply (typing_r (fun Γ => [ ⊢ Γ ]) (fun Γ _ => [ ⊢ Γ ]) (fun Γ _ _ => [ ⊢ Γ ]) (fun Γ _ _ => [ ⊢ Γ ]) (fun Γ _ _ _ => [ ⊢ Γ ])); intros; try assumption; now constructor.
 Qed.
 
-(* well-typed terms are well scoped *)
+(* judgements are well scoped *)
 Lemma in_ct_length Γ n A : in_ct Γ n A -> n < length Γ.
 Proof. induction 1; cbn; [apply PeanoNat.Nat.lt_0_succ|now apply -> PeanoNat.Nat.succ_lt_mono]. Qed.
-Lemma typing_closed : (forall Γ, [ ⊢ Γ ] -> True) * ((forall Γ A, [ Γ ⊢ A ] -> closedn (length Γ) A) * ((forall Γ t A, [ Γ ⊢ t : A ] -> closedn (length Γ) t) *
-  ((forall Γ A B, [ Γ ⊢ A ≡ B ] -> True) * (forall Γ t u A, [ Γ ⊢ t ≡ u : A ] -> True)))).
+Definition closedc (Γ : ctx) : Prop := forall n A, in_ct Γ n A -> closedn (length Γ) A.
+Lemma closedn_var n m : m < n -> closedn n (tRel m). Proof. apply PeanoNat.Nat.ltb_lt. Qed.
+Lemma closedn_prod n A B : closedn n (tProd A B) <-> closedn n A /\ closedn (S n) B.
+Proof. unfold closedn, is_true; cbn; now rewrite Bool.andb_true_iff. Qed.
+Lemma closedn_sig n A B : closedn n (tSig A B) <-> closedn n A /\ closedn (S n) B.
+Proof. unfold closedn, is_true; cbn; now rewrite Bool.andb_true_iff. Qed.
+Lemma closedn_acc n A R x : closedn n (tAcc A R x) <-> closedn n A /\ closedn n R /\ closedn n x.
+Proof. unfold closedn, is_true; cbn; now rewrite !Bool.andb_true_iff. Qed.
+Lemma closedn_id n A x y : closedn n (tId A x y) <-> closedn n A /\ closedn n x /\ closedn n y.
+Proof. unfold closedn, is_true; cbn; now rewrite !Bool.andb_true_iff. Qed.
+Lemma closedn_up2 k t : closedn (S (S k)) t -> closedn (S (S (S k))) t⟨upRen_term_term (upRen_term_term ↑)⟩.
+Proof. apply closedn_ren; intros [|[|m]] Hm; cbn; unfold shift; Lia.lia. Qed.
+Lemma accRed_closed n A R P F x f : closedn n A -> closedn n R -> closedn (S (S n)) P -> closedn n F -> closedn n x -> closedn n f -> closedn n (accRed A R P F x f).
 Proof.
-apply (typing_r (fun Γ => True) (fun Γ A => closedn (length Γ) A) (fun Γ t _ => closedn (length Γ) t) (fun _ _ _ => True) (fun _ _ _ _ => True)); intros; try exact I;
-  unfold closedn, is_true in *; cbn in *; rewrite ?Bool.andb_true_iff; repeat split; try assumption.
-eapply PeanoNat.Nat.ltb_lt, in_ct_length; eassumption.
+intros HA HR HP HF Hx Hf; pose proof (closedn_up2 _ _ (closedn_up2 _ _ HP)) as HP2; pose proof (closedn_shift _ _ HR) as R1; pose proof (closedn_shift _ _ Hx) as x1.
+pose proof (closedn_shift _ _ (closedn_shift _ _ HA)) as A2; pose proof (closedn_shift _ _ R1) as R2; pose proof (closedn_shift _ _ (closedn_shift _ _ HF)) as F2; pose proof (closedn_shift _ _ (closedn_shift _ _ Hf)) as f2.
+unfold closedn, is_true in *; unfold accRed, accIh; cbn; rewrite HF, Hx, Hf, HA, R1, x1, A2, R2, HP2, F2, f2; reflexivity.
+Qed.
+Lemma closedn_accRel n A : closedn n A -> closedn n (accRelTy A).
+Proof. intros H; pose proof (closedn_shift _ _ H) as H'; unfold accRelTy; apply closedn_prod; split; [exact H|]; apply closedn_prod; split; [exact H'|reflexivity]. Qed.
+Lemma closedn_accInv n A R x : closedn n A -> closedn n R -> closedn n x -> closedn n (accInvTy A R x).
+Proof.
+intros HA HR Hx; pose proof (closedn_shift _ _ HR) as R1; pose proof (closedn_shift _ _ Hx) as x1; pose proof (closedn_shift _ _ (closedn_shift _ _ HA)) as A2; pose proof (closedn_shift _ _ R1) as R2.
+unfold closedn, is_true in *; unfold accInvTy; cbn; rewrite HA, R1, x1, A2, R2; reflexivity.
+Qed.
+Ltac cl_split := unfold closedn, is_true in *; cbn [is_closedn length] in *; repeat match goal with
+  | H : context [andb _ _ = true] |- _ => rewrite Bool.andb_true_iff in H | H : _ /\ _ |- _ => destruct H | |- context [andb _ _ = true] => rewrite Bool.andb_true_iff | |- _ /\ _ => split end.
+Lemma typing_closed : (forall Γ, [ ⊢ Γ ] -> closedc Γ) * ((forall Γ A, [ Γ ⊢ A ] -> closedn (length Γ) A) * ((forall Γ t A, [ Γ ⊢ t : A ] -> closedn (length Γ) t /\ closedn (length Γ) A) *
+  ((forall Γ A B, [ Γ ⊢ A ≡ B ] -> closedn (length Γ) A /\ closedn (length Γ) B) * (forall Γ t u A, [ Γ ⊢ t ≡ u : A ] -> closedn (length Γ) t /\ closedn (length Γ) u /\ closedn (length Γ) A)))).
+Proof.
+apply (typing_r closedc (fun Γ A => closedn (length Γ) A) (fun Γ t A => closedn (length Γ) t /\ closedn (length Γ) A) (fun Γ A B => closedn (length Γ) A /\ closedn (length Γ) B)
+  (fun Γ t u A => closedn (length Γ) t /\ closedn (length Γ) u /\ closedn (length Γ) A)); intros.
+1: intros n A H; inversion H.
+1: match goal with HC : closedc ?G, HA : closedn _ ?A |- _ => intros n B H'; remember (cext G A) as G' eqn:e; destruct H' as [G0 A0|G0 A0 B0 n H']; injection e; intros; subst; cbn; apply closedn_shift; [exact HA|exact (HC _ _ H')] end.
+all: cl_split; try reflexivity; try assumption.
+all: try solve [apply (closedn_beta _ _ _); unfold closedn, is_true; cbn; cl_split; assumption || reflexivity].
+all: try solve [apply (closedn_beta2 _ _ _ _); unfold closedn, is_true; cbn; cl_split; assumption].
+all: try solve [apply (closedn_shift _ _); assumption].
+all: try solve [apply accRed_closed; assumption].
+all: try solve [apply closedn_accRel; assumption|apply closedn_accInv; assumption].
+all: try solve [apply PeanoNat.Nat.ltb_lt; eapply in_ct_length; eassumption|match goal with H : closedc _ |- _ => eapply H; eassumption end].
 Qed.

@@ -1,27 +1,26 @@
-(* The substitution lemma at work. *)
+(* Substitution at work: instances of semantic judgements. *)
 From LogRel Require Import Utils Syntax.All.
 From ImpredToy Require Pred.
-From ImpredToy Require Import Codes AccRel LR LRTest Subst Irr.
+From ImpredToy Require Import Gen Codes AccRel LR Subst Irr Valid Sem Rules Nat Empty Id Prod Fund LRTest.
+Section Gt.
+Context {GT : GenTyping}.
 
-(* x : forall (X : U), X |- x PROP : PROP; its value is a candidate *)
-Theorem app_PROP G (r : env G) t g : okenv r -> VAL G r t _ (PiUX G) g -> STB r t (PiUX G) g ->
-  exists C : rel G, VAL G r (tApp t (tSort prop)) _ (cT U_leaf G prop) C /\ STB r (tApp t (tSort prop)) (cT U_leaf G prop) C.
-Proof.
-intros Hr Ht Hs; destruct (PROP_in_U G r) as [H1 H2]; eexists.
-exact (application G r t (tSort prop) G hid _ (cL U_leaf G tt) (vE _) _ (fun D w b (S : Uval D) _ => El (Uc S)) g (mkU (cT no_leaf G prop)) Hr (PiUX_S G) Ht Hs H1 H2 (PROP_U G)).
-Qed.
-(* hence x PROP is a type of sort PROP *)
-Corollary app_PROP_ty G (r : env G) t g : okenv r -> VAL G r t _ (PiUX G) g -> STB r t (PiUX G) g -> exists C, LR prop G r (tApp t (tSort prop)) _ (cS U_leaf G C).
-Proof. intros Hr Ht Hs; destruct (app_PROP G r t g Hr Ht Hs) as (C&H&_); exists C; exact (VAL_inv _ _ _ _ _ _ H). Qed.
+(* x : forall (X : U), X |- x PROP : PROP *)
+Definition Γx : context := ε ,, tProd (tSort set) (tRel 0) @ set.
+Definition app_PROP : ETm Γx set (tApp (tRel 0) (tSort prop)) (tApp (tRel 0) (tSort prop)) (tSort prop) :=
+  tm_app (B := tRel 0) (ty_sort Γx set) (univ_ty (tm_var _ 0 _ set (in_here Γx (tSort set) set))) (tm_var Γx 0 _ set (in_here ε (tProd (tSort set) (tRel 0)) set)) (tm_prop Γx).
+(* hence x PROP is a type of sort PROP: its code is a candidate *)
+Corollary app_PROP_ty G (r : env G) : VE Γx r -> exists C : rel G, LR prop G r (tApp (tRel 0) (tSort prop)) _ (cS U_leaf G (tmf (inst r (tApp (tRel 0) (tSort prop)))) C).
+Proof. intros Hr; exists (smf app_PROP G r Hr); exact (proj1 (ty_ok (univ_ty app_PROP) _ _ Hr)). Qed.
 
 (* instances of a family defined by large elimination: T 0 is PROP *)
-Theorem elim_zero G (r : env G) : okenv r -> LR set G r Tt[tZero..] _ (cT U_leaf G prop).
+Theorem elim_zero_ty G (r : env G) : okenv r -> LR set G r Tt[tZero..] _ (cT U_leaf G prop).
 Proof.
-intros Hr; assert (Z : forall D (w : D ⊑ G), [Rh w tZero ⤳* tZero]) by (intros; reflexivity).
-assert (Hs : STB r tZero (cN U_leaf G) vZ).
-{ split; [exact (conj eq_refl (conj (inhabits (Z G hid)) (inhabits (Z G hid))))|]; intros D w r' _; exact (conj eq_refl (conj (inhabits (Z D w)) (inhabits (Z D w)))). }
-apply (substitution set G r Tt tZero _ (cN U_leaf G) vZ _ (cT U_leaf G prop) Hr I (vlN _ _ _ _) Hs).
-set (r1 := cons _ _); assert (Hr1 : okenv r1) by (apply sim_cons; [exact (conj I (proj1 Hs))|exact Hr]).
-eapply lrRed; [apply rZ; exact (STB_var _ r1 0 Hr1)|]; apply lrProp; exact eq_refl.
+intros Hr; pose proof (nil_VE _ _ Hr) as V.
+pose (e := elim_zero (P := tSort set) (P' := tSort set) (ty_sort _ set) (tm_prop ε) (tm_lam (ty_nat ε) (ty_nat ε) (ty_nat ε) (tm_lam (ty_sort _ set) (ty_sort _ set) (ty_sort _ set) (tm_nat _)))).
+destruct (ty_ok (ty_trans (univ_ty e) (ty_sort ε prop)) _ _ V) as (H1&H2&_); refine (LR_Q _ _ _ _ _ _ _ _ Hr H1 _).
+exact (proj1 irr _ _ _ _ _ _ H2 _ _ Hr (lrProp G r _ (cT U_leaf G prop) eq_refl)).
 Qed.
-Print Assumptions app_PROP. Print Assumptions app_PROP_ty. Print Assumptions elim_zero.
+End Gt.
+Definition subst_tests := (@app_PROP_ty, @elim_zero_ty).
+Print Assumptions subst_tests.

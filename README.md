@@ -7,7 +7,8 @@ any type, as `Acc` in Rocq. Instead of general inductive types it has a fixed
 set of them: natural numbers, the empty type, dependent pairs, equality (in
 `PROP`, also eliminated into any type) and accessibility. `PROP` is included in
 `U`: if `A : PROP` then `A : U`, without coercion. We prove normalization, consistency and
-canonicity for it.
+canonicity for it. The relation is defined over a generic typing interface, as in logrel-coq, so
+that it is also complete with respect to declarative typing: see below.
 
 This repository has been heavily slopped from its original CoqHott/logrel-coq
 implementation and is not meant to reflect the good practices of Rocq
@@ -80,6 +81,24 @@ predicate in `Prop`, that is, the graph of a partial function from types to code
 The fundamental lemma then says that a well-typed type has a code, and a well-typed term a value which
 relates it to itself, in all valid environments.
 
+**Typing.** Both tiers are parameterized by an instance of a typing interface (`GenTyping`, in `Gen.v`), made of
+well-formed contexts, typed conversions of types, terms and neutral terms, and typed weak-head reduction. For that,
+codes carry the types of their elements: `cS` has a presheaf `A` of types, and products and pairs the
+presheaf `Bf` of their bodies. Semantic types and terms then satisfy the judgements of the interface (escape). The
+interface is that of logrel-coq, except for two points:
+
+- Judgements are propositions, as `LR` is.
+- A conversion includes the typing of both sides, and the rules take as premises the conversions between instances
+  that a syntactic proof would get by substitution. The model provides them, so that an instance only has to be stable
+  by weakening: no substitution lemma, nor any boundary condition, is proved syntactically.
+
+It also has a rule for cumulativity, `tcv_cum`: a conversion at `PROP` is one at `U`.
+
+There are three instances. Declarative typing (`Decl.v`) gives the boundary conditions and typed canonicity. In
+the untyped one (`Untyped.v`), conversion is equality of deep normal forms and typing is trivial; it gives normalization.
+The last one (`Inj.v`) is declarative typing where convertible types also have the same head and convertible
+components; it gives injectivity of type formers, hence subject reduction.
+
 **Comparison with Barras's shapes.** Codes play a role similar to that of shapes (or skeletons) in
 models of the Calculus of Constructions, such as Barras's. There, a type is first given a shape, which
 determines the set where its elements are interpreted: propositions have a trivial one, `PROP` that of
@@ -118,6 +137,8 @@ candidates, and products a function space. The interpretation proper comes next.
     `irr` / `irr_sim` (irrelevance), `LR_escape` (reducible types normalize),
     `substitution`, `prop_pi`, `set_pi`, `set_pred`.
 - `theories/PredTest.v`: examples and sanity checks.
+- `theories/Gen.v`: the interface, `GenTyping`, and what is derived from it: terms which reduce to neutral ones (`N0r`),
+  numerals (`num`, `nrel`).
 - `theories/Codes.v`: groundwork for `PROP : U`, used by `LR.v`. Dependent
   codes for semantic types (small induction-recursion, encoded by indexing codes
   by their values), casts, and the relation between the values of two codes.
@@ -131,19 +152,16 @@ candidates, and products a function space. The interpretation proper comes next.
     it is defined on any representative, among those allowed by a predicate (`gR`) stored in the value.
   - Casts take a proof that the two codes are equivalent.
   - `laws`: equivalence, symmetry, transitivity and coherence of casts.
-  - `esc_neu`, `E_exp`: escape, neutrals, closure under weak-head expansion.
+  - `escape`, `neu`, `E_exp`: escape, neutrals, closure under weak-head expansion.
   - `El_iff`: decoding small codes into large ones preserves the relations.
-  - `PROP_U`, `PiUX_ok`, `PiNT_ok`: `PROP : U`, and products whose codomain has
-    no fixed kind.
+  - `PROP_U`, `PiUX_ok`: `PROP : U`, and a product whose codomain has no fixed kind.
 - `theories/AccRel.v`: the relation of accessibility proofs (`AccC`), an inductive
   predicate: neutral proofs, or introductions whose arguments are related.
   - `AccC_eq`: it depends on the type, the order and the index only up to equivalence;
     `AccRel_cand`: it is a candidate.
-  - `dom`: the domain of the recursion on a proof. It is a proposition with a single
-    constructor, hence can be eliminated into `Type`. `AccC_dom`: it contains all related proofs.
 - `theories/IdRel.v`: the relation of equality proofs: neutral proofs, or proofs that both
   reduce to `tRefl`, when the two sides are related. `IdRel_cand`, `IdRel_eq` as above;
-  `isR_dec`: reducing to `tRefl` is decidable for a term with a weak-head normal form.
+  `isRu_dec`: reducing to `tRefl` is decidable for a term with a weak-head normal form.
 - `theories/LR.v`: the logical relation over dependent codes. `LR so G r A V c`
   is a graph in `Prop`: the type `A` of sort `so` has code `c`. At sort `prop` a
   product is collapsed to a code without values.
@@ -155,9 +173,6 @@ candidates, and products a function space. The interpretation proper comes next.
   - Reducing `tAccElim` on an introduction binds its argument in the environment,
     with a candidate which contains it (`accE`). This candidate is not unique, so
     reduction is only deterministic up to its choice.
-  - `LR_escape`.
-- `theories/LRTest.v`: `PROP_in_U`, `pi_PROP`, `pi_U`, `pi_elim` (a codomain
-  defined by large elimination), `U_pred`, `U_not_in_U`.
 - `theories/Subst.v`: the substitution lemma for `LR.v`.
   - `HS`: codes at which a variable may be substituted, hereditarily; `HS_wf`:
     all well-formed codes are such, by induction on the code.
@@ -169,14 +184,13 @@ candidates, and products a function space. The interpretation proper comes next.
   - `SH`, `LR_sh`: the candidates bound by reduction can be shrunk. Two derivations
     that choose different ones are compared at their intersection.
   - `lrPi_free`, `substitution_iff`.
-- `theories/SubstTest.v`: `app_PROP` (`x PROP` for `x : forall (X : U), X`),
-  `elim_zero`.
 - `theories/Valid.v`: valid terms (`Vd`), pairs of convertible valid terms
   (`V2`), casts between codes, closure under anti-reduction.
 - `theories/Sem.v`, `theories/Rules.v`, `theories/Nat.v`: valid environments
   (`VE`), semantic types and terms (`ETy`, `ETm`: families of codes and values
-  over valid environments), and semantic versions of the typing rules. Those for
-  functions, universes and conversion, among others, are in `Fund.v`.
+  over valid environments), and semantic versions of the typing rules. Those for universes are in `Fund.v`.
+  - `LR_Tcv`, `Vd_ttm`, `V2_tcv`: escape, for the instances of types and terms in a valid environment.
+  - `fresh`: a valid environment can be extended with a variable, which gives the instances of terms under a binder.
   - Families take the proof that the environment is valid. `fam_Q`, `tm_irr`: the
     result does not depend on it, up to equivalence.
   - The motive of `tNatElim` has any sort.
@@ -189,21 +203,22 @@ candidates, and products a function space. The interpretation proper comes next.
   sort which also depends on the proof.
   - `J_Q`: when the proof reduces to `tRefl`, the motive has equivalent codes at both ends.
     The value of the eliminator (`Jv`) is then that of the branch, cast along this equivalence.
+- `theories/Prod.v`: the same for products, with conversion and structural rules, and valid substitutions
+  (`ESub`, `ty_sub`, `tm_sub`).
 - `theories/Sig.v`: the same for `tSig`, with surjective pairing.
   - `pv`: the value of a pair, from the values of its components; `pair_E`, `pair_Vd`: it is valid.
   - `sg_exp`, `sg_eta`: the relation is closed under expansion of both projections, whence eta.
   - The components have any sort, which the terms do not mention.
-- `theories/Acc.v`, `theories/AccElim.v`, `theories/AccRules.v`: the same for `tAcc`,
-  a proposition for any type `A`, with a motive of any sort.
-  - `inv_LR`, `br_LR`: codes of the type of the argument of `tAccIntro`, and of the
-    branch of `tAccElim`. `ll_V2`: validity of a `tLambda` in a given environment.
-  - `PK`, `PK_sub`: the code of the motive (`Cn`) is indexed by the element and by the proof, up to
-    the relation of proofs (`Cn_Q`). At an introduction it is taken at a representative without
-    annotations (`itr`), and the value of the branch is cast to the code at the given proof.
-  - `KA_ex`: every related proof has a correct value for its elimination, by recursion
-    on `dom`. As for `tNatElim`, values are built together with their correctness
-    (`KA`), as the branch is only defined on valid values.
-  - `KB`, `tm_accBeta`: it is also the value of the reduct.
+- `theories/Acc.v`, `theories/AccElim.v`: the same for `tAcc`, a proposition for any type `A`, with a motive of any sort.
+  - `acc_LR`, `inv_LR`: codes of `tAcc` and of the type of the argument of `tAccIntro`. `ll_V2`: validity of a
+    `tLambda` in a given environment.
+  - The eliminator is first defined on variables, in the context of its motive (`elT`): the general rules follow by valid
+    substitutions. Its value is by recursion on the environments of this context.
+  - `Dm`: the domain of this recursion, a proposition with a single constructor, hence which can be eliminated into
+    `Type`. `Dm_all`: it contains all valid environments.
+  - `KA_ex`: the value of the eliminator, by recursion on `Dm`. As for `tNatElim`, values are built together
+    with their correctness (`KV`), as the branch is only defined on valid values. `KB`: it is also the value of the reduct.
+  - `tm_accElim`, `tm_accBeta`: the rules.
 - `theories/Typing.v`: declarative typing and conversion, with `PROP : U`.
   - `tmCum`, `cqCum`: cumulativity, for types and for their conversion.
   - Judgements do not mention the sort of types, and contexts (`ctx`) are lists of types. The rules
@@ -216,22 +231,52 @@ candidates, and products a function space. The interpretation proper comes next.
     any sort, which depends on the right-hand side and on the proof. It has no eta nor K.
   - `tSig` has components of any sort, and eta. It is of sort `set`, and in `U` when both components
     are small.
-  - `typing_closed`: well-typed terms are well scoped.
+  - `typing_closed`: judgements are well scoped.
 - `theories/Fund.v`: `fundamental`, the fundamental lemma.
   - Everything is interpreted at sort `set` (`lift`, `STy`, `STm`), which contains all types by cumulativity. The rules
     about proofs need the sort `prop`: `tm_at` goes back to it, by `irr_sort`.
   - `tm_cum`: the rule of cumulativity.
+- `theories/LRTest.v`: `PROP_in_U`, `pi_all` (`forall X : s, X`), `pi_elim` (a codomain
+  defined by large elimination), `U_pred`, `U_not_in_U`.
+- `theories/SubstTest.v`: `app_PROP` (`x PROP` for `x : forall (X : U), X`), `elim_zero_ty`.
+- `theories/Decl.v`: `weakening` for declarative typing, and the instance `decl_typing`.
+  `renaming` is the common proof of `weakening` and of the conversion of contexts, `ctx_cv`.
+- `theories/Inj.v`: the instance `inj_typing`. Heads of terms are only compared at universes, because of eta.
+- `theories/Untyped.v`: the instance `nf_typing`.
 - `theories/Main.v`: its consequences.
+  - `id_env`: the identity is a valid environment, in the context at hand. Hence `complete_tm`, `complete_ty`, `complete_type`:
+    declarative judgements imply those of any instance.
+  - `boundary_tm`, `boundary_ty`, `boundary_cv`: the type of a term is a type, and both sides of a conversion are well typed.
+  - `prod_inj`, `sig_inj`, `acc_inj`, `id_inj`: injectivity of `tProd`, `tSig`, `tAcc` and `tId`, whatever the sort. `prod_inv`, `sig_inv`, `sort_inv`: a type
+    convertible to a product, a type of pairs or a universe reduces to one.
   - `norm_tm`, `norm_ty`: well-typed terms and types have a deep normal form, at
     both sorts; `conv_tm`, `conv_ty`: convertible ones have equal normal forms, up
     to eta and annotations (`eqNf`).
   - `consistency`, `consistency_set`: `forall X : PROP, X` and `forall X : U, X`
     are not inhabited in the empty context. `consistency_empty`: neither is
     `tEmpty s`, at both sorts.
-  - `canonicity`: a closed natural number has a numeral as deep normal form.
+  - `canonicity`: a closed natural number has a numeral as deep normal form. `canonicity_conv`: it is also
+    convertible to it in the declarative system.
   - `canonicity_id`: a closed proof of `tId A x y` reduces to `tRefl`, and `x` and `y` are
-    convertible.
+    convertible in the declarative system.
   - `canonicity_sig`: a closed element of `tSig A B` reduces to a `tPair`.
+- `theories/SubjRed.v`: subject reduction, by induction on typing.
+  - `sub1`, `sub2`: instances of convertible types are convertible, by validity of substitutions in the model.
+  - `subject_reduction`, `subject_reduction_ty`: a term or a type is convertible to its reducts, for weak-head and deep reduction.
+  - `nf_tm`, `nf_ty`: it is thus convertible to its deep normal form, which is well typed.
+- `theories/Conv.v`: decidability of conversion.
+  - `nf_sound`, `nf_sound_ty`: well-typed deep normal forms with the same erasure, that is equal up to eta and annotations, are
+    convertible. The proof is by induction on their size, together with that for neutral terms (`SN`), whose types are
+    convertible too, unless they are two universes, because of cumulativity.
+  - `step_U`: a type with the same normal form as an element of a universe is also one of its elements. It replaces the
+    uniqueness of the sort of a type, which cumulativity breaks.
+  - `conv_iff`, `conv_ty_iff`: conversion of well-typed terms and types is equality of normal forms. `conv_dec`, `conv_ty_dec`: it is decidable.
+- `theories/Infer.v`: decidability of typing, by inference of types, structurally on terms.
+  - Types are not unique up to conversion, and there may be no least one: `fun x : tNat => tEmpty prop` has types `tNat -> PROP` and
+    `tNat -> U` (`two_types`), but a variable of the first type does not have the second one (`no_least`).
+  - `type_infer`: a term has finitely many types up to conversion, and their list is computed; it is empty when the term has none. `typing_dec`, `type_dec`, `ctx_dec`: typing, formation of
+    types and formation of contexts are decidable.
+  - `convE_dec`, `convT_dec`: conversion is decidable for arbitrary terms and types, not only well-typed ones.
 - `theories/FundTest.v`: the polymorphic identity on `PROP`, applied to its own
   type; `False` in `PROP` eliminated into `U`; an induction on
   `tNat` with a motive in `PROP`; a proposition quantifying over `U`, also as an element of `U`; the identity on `U`
@@ -251,8 +296,7 @@ candidates, and products a function space. The interpretation proper comes next.
 - In `Typing.v`, application, projections and eta have the formation of the type as extra
   premises, unlike in `logrel-quote`. The equivalence with the rules without them
   is not proved.
-- No typing-level results: subject reduction, injectivity of products and
-  decidability are not addressed.
+- The decision procedures of `Conv.v` and `Infer.v` state that a derivation exists (`inhabited`), without computing it.
 - `PROP : U` is not supported by `Pred.v`: kinds are simple types, while it needs
   the kind of a codomain to depend on the value of the argument. `Codes.v`,
   `LR.v` and `Subst.v` address this.

@@ -45,12 +45,15 @@ destruct (Datatypes.snd (Datatypes.snd (Datatypes.snd (Datatypes.snd fundamental
 destruct (Datatypes.snd (Datatypes.snd (Datatypes.snd (Datatypes.snd typing_closed))) _ _ _ _ H) as (C1&C2&C3).
 pose proof (tm_tcv _ _ _ _ _ eH _ _ _ Hr (proj1 Hr)) as K; rewrite !HI, HC in K by assumption; exact K.
 Qed.
+Lemma complete_sty Γ A B : [ ⊢ Γ ] -> STy Γ A B -> closedn (length Γ) A -> closedn (length Γ) B -> Tcv (gc Γ) A B.
+Proof.
+intros HG H C1 C2; destruct (id_env Γ HG) as (Δ&e&G&r&Hr&HC&HI); destruct (H Δ e (ex_intro _ G (ex_intro _ r Hr))) as [s eH].
+pose proof (ty_tcv _ _ _ _ eH _ _ _ Hr (proj1 Hr)) as K; rewrite !HI, HC in K by assumption; exact K.
+Qed.
 Theorem complete_ty Γ A B : [ Γ ⊢ A ≡ B ] -> Tcv (gc Γ) A B.
 Proof.
-intros H; destruct (id_env Γ (Datatypes.fst (Datatypes.snd (Datatypes.snd (Datatypes.snd wf_ctx))) _ _ _ H)) as (Δ&e&G&r&Hr&HC&HI).
-destruct (Datatypes.fst (Datatypes.snd (Datatypes.snd (Datatypes.snd fundamental))) _ _ _ H Δ e (ex_intro _ G (ex_intro _ r Hr))) as [s eH].
-destruct (Datatypes.fst (Datatypes.snd (Datatypes.snd (Datatypes.snd typing_closed))) _ _ _ H) as (C1&C2).
-pose proof (ty_tcv _ _ _ _ eH _ _ _ Hr (proj1 Hr)) as K; rewrite !HI, HC in K by assumption; exact K.
+intros H; destruct (Datatypes.fst (Datatypes.snd (Datatypes.snd (Datatypes.snd typing_closed))) _ _ _ H) as (C1&C2).
+exact (complete_sty _ _ _ (Datatypes.fst (Datatypes.snd (Datatypes.snd (Datatypes.snd wf_ctx))) _ _ _ H) (Datatypes.fst (Datatypes.snd (Datatypes.snd (Datatypes.snd fundamental))) _ _ _ H) C1 C2).
 Qed.
 (* the type of a term is a type *)
 Theorem complete_type Γ t A : [ Γ ⊢ t : A ] -> Tcv (gc Γ) A A.
@@ -82,7 +85,7 @@ intros H; destruct (conv_hd _ _ _ H) as ((_&K&_)&_); destruct (K A B (rd_refl _)
 Qed.
 Theorem sig_inv Γ T A B : [ Γ ⊢ tSig A B ≡ T ] -> exists A' B', inhabited ([T ⤳* tSig A' B']) /\ inhabited ([ Γ ⊢ A ≡ A' ] * [ (Γ ,, A)%ctx ⊢ B ≡ B' ]).
 Proof.
-intros H; destruct (conv_hd _ _ _ H) as ((_&_&K)&_); destruct (K A B (rd_refl _)) as (A'&B'&R&[((_&E)&E')]); exists A', B'; split; [exact R|constructor; exact (Datatypes.pair E E')].
+intros H; destruct (conv_hd _ _ _ H) as ((_&_&K&_)&_); destruct (K A B (rd_refl _)) as (A'&B'&R&[((_&E)&E')]); exists A', B'; split; [exact R|constructor; exact (Datatypes.pair E E')].
 Qed.
 Theorem sort_inv Γ T s : [ Γ ⊢ tSort s ≡ T ] -> inhabited ([T ⤳* tSort s]).
 Proof. intros H; destruct (conv_hd _ _ _ H) as ((K&_)&_); exact (K s (rd_refl _)). Qed.
@@ -90,6 +93,16 @@ Theorem prod_inj Γ A A' B B' : [ Γ ⊢ tProd A B ≡ tProd A' B' ] -> inhabite
 Proof. intros H; destruct (prod_inv _ _ _ _ H) as (C&D&R&E); apply rd_eq in R; [injection R; intros; subst; exact E|constructor]. Qed.
 Theorem sig_inj Γ A A' B B' : [ Γ ⊢ tSig A B ≡ tSig A' B' ] -> inhabited ([ Γ ⊢ A ≡ A' ] * [ (Γ ,, A)%ctx ⊢ B ≡ B' ]).
 Proof. intros H; destruct (sig_inv _ _ _ _ H) as (C&D&R&E); apply rd_eq in R; [injection R; intros; subst; exact E|constructor]. Qed.
+Theorem acc_inj Γ A A' R R' x x' : [ Γ ⊢ tAcc A R x ≡ tAcc A' R' x' ] -> inhabited ([ Γ ⊢ A ≡ A' ] * [ Γ ⊢ R ≡ R' : accRelTy A ] * [ Γ ⊢ x ≡ x' : A ]).
+Proof.
+intros H; destruct (conv_hd _ _ _ H) as ((_&_&_&K&_)&_); destruct (K _ _ _ (rd_refl _)) as (B&S&y&E&[(((_&H1)&(_&H2))&(_&H3))]); apply rd_eq in E; [|constructor].
+injection E; intros; subst; constructor; exact (Datatypes.pair (Datatypes.pair H1 H2) H3).
+Qed.
+Theorem id_inj Γ A A' x x' y y' : [ Γ ⊢ tId A x y ≡ tId A' x' y' ] -> inhabited ([ Γ ⊢ A ≡ A' ] * [ Γ ⊢ x ≡ x' : A ] * [ Γ ⊢ y ≡ y' : A ]).
+Proof.
+intros H; destruct (conv_hd _ _ _ H) as ((_&_&_&_&K)&_); destruct (K _ _ _ (rd_refl _)) as (B&S&z&E&[(((_&H1)&(_&H2))&(_&H3))]); apply rd_eq in E; [|constructor].
+injection E; intros; subst; constructor; exact (Datatypes.pair (Datatypes.pair H1 H2) H3).
+Qed.
 (* in particular for products in PROP, whose code only has the relation of their proofs *)
 Corollary prod_inj_tm Γ s A A' B B' : [ Γ ⊢ tProd A B ≡ tProd A' B' : tSort s ] -> inhabited ([ Γ ⊢ A ≡ A' ] * [ (Γ ,, A)%ctx ⊢ B ≡ B' ]).
 Proof. intros H; exact (prod_inj _ _ _ _ _ (ceUniv _ _ _ _ H)). Qed.
@@ -219,5 +232,5 @@ pose proof (dredalg_bigstep _ _ R N) as E; inversion E; subst.
 - match goal with W : whne ?n, E' : bigstep false p ?n |- _ => destruct (closed0_whne n (reds_closed _ _ (bigstep_dredalg _ _ _ E') Hp) W) end.
 Qed.
 (* all of the results at once, as each query traverses the whole development *)
-Definition results := (@norm_tm, @norm_ty, @conv_tm, @conv_ty, @consistency, @consistency_set, @consistency_empty, @canonicity, @canonicity_conv, @canonicity_id, @canonicity_sig, @boundary_tm, @boundary_ty, @boundary_cv, @prod_inv, @sig_inv, @sort_inv, @prod_inj, @sig_inj, @prod_inj_tm).
+Definition results := (@norm_tm, @norm_ty, @conv_tm, @conv_ty, @consistency, @consistency_set, @consistency_empty, @canonicity, @canonicity_conv, @canonicity_id, @canonicity_sig, @boundary_tm, @boundary_ty, @boundary_cv, @prod_inv, @sig_inv, @sort_inv, @prod_inj, @sig_inj, @acc_inj, @id_inj, @prod_inj_tm).
 Print Assumptions results.

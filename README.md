@@ -88,7 +88,7 @@ interface is that of logrel-coq, except for two points:
 There are three instances. Declarative typing (`Decl.v`) gives the boundary conditions and typed canonicity. In
 the untyped one (`Untyped.v`), conversion is equality of deep normal forms and typing is trivial; it gives normalization.
 The last one (`Inj.v`) is declarative typing where convertible types also have the same head and convertible
-components; it gives injectivity of products.
+components; it gives injectivity of type formers, hence subject reduction.
 
 **Comparison with Barras's shapes.** Codes play a role similar to that of shapes (or skeletons) in
 models of the Calculus of Constructions, such as Barras's. There, a type is first given a shape, which
@@ -236,7 +236,7 @@ candidates, and products a function space. The interpretation proper comes next.
   - `id_env`: the identity is a valid environment, in the context at hand. Hence `complete_tm`, `complete_ty`, `complete_type`:
     declarative judgements imply those of any instance.
   - `boundary_tm`, `boundary_ty`, `boundary_cv`: the type of a term is a type, and both sides of a conversion are well typed.
-  - `prod_inj`, `sig_inj`: injectivity of `tProd` and `tSig`, whatever the sort. `prod_inv`, `sig_inv`, `sort_inv`: a type
+  - `prod_inj`, `sig_inj`, `acc_inj`, `id_inj`: injectivity of `tProd`, `tSig`, `tAcc` and `tId`, whatever the sort. `prod_inv`, `sig_inv`, `sort_inv`: a type
     convertible to a product, a type of pairs or a universe reduces to one.
   - `norm_tm`, `norm_ty`: well-typed terms and types have a deep normal form, at
     both sorts; `conv_tm`, `conv_ty`: convertible ones have equal normal forms, up
@@ -249,6 +249,10 @@ candidates, and products a function space. The interpretation proper comes next.
   - `canonicity_id`: a closed proof of `tId A x y` reduces to `tRefl`, and `x` and `y` are
     convertible in the declarative system.
   - `canonicity_sig`: a closed element of `tSig A B` reduces to a `tPair`.
+- `theories/SubjRed.v`: subject reduction, by induction on typing.
+  - `sub1`, `sub2`: instances of convertible types are convertible, by validity of substitutions in the model.
+  - `subject_reduction`, `subject_reduction_ty`: a term or a type is convertible to its reducts, for weak-head and deep reduction.
+  - `nf_tm`, `nf_ty`: it is thus convertible to its deep normal form, which is well typed.
 - `theories/FundTest.v`: the polymorphic identity on `PROP`, applied to its own
   type; `False` in `PROP` eliminated into `U`; an induction on
   `tNat` with a motive in `PROP`; a proposition quantifying over `U`; an accessibility
@@ -267,7 +271,7 @@ candidates, and products a function space. The interpretation proper comes next.
 - In `Typing.v`, application, projections and eta have the formation of the type as extra
   premises, unlike in `logrel-quote`. The equivalence with the rules without them
   is not proved.
-- Subject reduction and decidability are not addressed.
+- Decidability of typing and conversion is not addressed.
 - `PROP : U` is not supported by `Pred.v`: kinds are simple types, while it needs
   the kind of a codomain to depend on the value of the argument. `Codes.v`,
   `LR.v` and `Subst.v` address this.

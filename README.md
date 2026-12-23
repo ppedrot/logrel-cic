@@ -2,7 +2,8 @@
 
 A `Prop`-valued logical relation with an impredicative `PROP` and a predicative
 `U`, on the syntax and weak-head reduction of `logrel-quote`, of which a copy is
-included. No axioms.
+included. No result depends on an axiom: `logrel/Utils.v` declares one, `fixme`, inherited from
+`logrel-quote`, which nothing uses.
 
 ## Build
 
@@ -83,8 +84,8 @@ generated `allfv` lemmas for binders of two variables.
   - `reflect`, `VAL_var`: neutral terms, hence variables, are valid.
 - `theories/Irr.v`: irrelevance.
   - `irr`, `irr_sim`: two codes of the same type are equivalent. `irr_sort` also
-    shows that the sort of a type is unique: `tEmptyElim` does not mention the sort
-    of its motive.
+    shows that the sort of a type is unique. This is needed as some terms do not mention it:
+    `tEmptyElim` and `tIdElim` for their motive, `tId` and `tSig` for their components.
   - `SH`, `LR_sh`: the candidates bound by reduction can be shrunk. Two derivations
     that choose different ones are compared at their intersection.
   - `lrPi_free`, `substitution_iff`.
@@ -94,7 +95,8 @@ generated `allfv` lemmas for binders of two variables.
   (`V2`), casts between codes, closure under anti-reduction.
 - `theories/Sem.v`, `theories/Rules.v`, `theories/Nat.v`: valid environments
   (`VE`), semantic types and terms (`ETy`, `ETm`: families of codes and values
-  over valid environments), and one semantic rule per typing rule.
+  over valid environments), and semantic versions of the typing rules. Those for
+  functions, universes and conversion, among others, are in `Fund.v`.
   - Families take the proof that the environment is valid. `fam_Q`, `tm_irr`: the
     result does not depend on it, up to equivalence.
   - The motive of `tNatElim` has any sort.
@@ -147,8 +149,8 @@ generated `allfv` lemmas for binders of two variables.
 - `theories/FundTest.v`: the polymorphic identity on `PROP`, applied to its own
   type; `False` in `PROP` eliminated into `U`; an induction on
   `tNat` with a motive in `PROP`; a proposition quantifying over `U`; an accessibility
-  proof for the empty order on `tNat`, eliminated into `tNat`, with a motive that depends on
-  the proof, and the same into `tNat` for a variable;
+  proof for the empty order on `tNat`, eliminated into `tNat`, then into `PROP` with a motive that
+  depends on the proof; a variable eliminated into `tNat`;
   a cast between equal types of `U`; an elimination of equality with a motive that depends
   on the proof; `zero_one`: 0 and 1 are not equal; the natural numbers equal to 0, as pairs; eta
   for a variable; pointed types, with a second projection typed by conversion.
@@ -157,7 +159,8 @@ generated `allfv` lemmas for binders of two variables.
 
 - Types covered: `tSort`, `tNat`, `tEmpty`, `tProd`, `tSig`, `tAcc`, `tId`, and neutrals (variables,
   applications, `tNatElim`, `tEmptyElim`, `tAccElim`, `tIdElim`, projections). `Pred.v` does not cover
-  `tEmpty`, `tAcc`, `tId` and `tSig`, nor motives of `tNatElim` in `PROP`.
+  `tEmpty`, `tAcc`, `tId` and `tSig`, nor motives of `tNatElim` in `PROP`. The syntax also has
+  `tBox`, `tReturn` and `tBoxElim`, which are neither typed nor interpreted.
 - In `Typing.v`, application, projections and eta have the formation of the type as extra
   premises, unlike in `logrel-quote`. The equivalence with the rules without them
   is not proved.
@@ -167,3 +170,7 @@ generated `allfv` lemmas for binders of two variables.
   the kind of a codomain to depend on the value of the argument. `Codes.v`,
   `LR.v` and `Subst.v` address this.
 - In `LR.v` there is no cumulativity: a type of sort `prop` is not one of sort `set`.
+
+## License
+
+WTFPL, see `LICENSE`, except for `logrel/`, which is under the MIT license, see `logrel/LICENSE`.

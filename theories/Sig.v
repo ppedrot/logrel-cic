@@ -17,10 +17,10 @@ Proof. intros Hr Hred H; refine (VAL_red_gen _ _ _ _ _ _ H Hr r t None id Hr _ (
 (** * The value of a pair *)
 (* it is built from values of the components; the second one is cast to the codomain at the other representatives of the first *)
 Section Pair.
-Context {G G0 : context} (w0 : G ⊑ G0) {Va} (a : bcode G0 Va) {Ka : KT Va} {Vf : forall D (w : D ⊑ G0) (b : term) (v : Va D w) (k : Ka D w b v) X, X ⊑ D -> Type}
-  (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v), bcode D (Vf D w b v k)).
+Context {G G0 : context} (w0 : G ⊑ G0) {Va} (a : bcode G0 Va) {Ka : KT Va} {Vf : forall D (w : D ⊑ G0) (b : term) (v : Va D w) (k : Ka D w b v b v) X, X ⊑ D -> Type}
+  (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v b v), bcode D (Vf D w b v k)).
 Notation P := (cSg G G0 w0 a f).
-Context (x : term) (v : Va G w0) (k0 : Ka G w0 x v) (y : term) (vy : Vf G w0 x v k0 G hid).
+Context (x : term) (v : Va G w0) (k0 : Ka G w0 x v x v) (y : term) (vy : Vf G w0 x v k0 G hid).
 Notation fb := (f G w0 x v k0).
 Context (Hc : wf P) (Hx : T (rc w0 a) (rc w0 a) x v x v).
 Definition vx X (u : X ⊑ G) : Va X (u ∘ w0) := rv U_leaf a G w0 X u v.
@@ -29,12 +29,12 @@ Lemma Qa X (u : X ⊑ G) : Eq (rl U_leaf a _ _ a) X (u ∘ w0) (u ∘ w0).
 Proof. exact (Eq_rst _ _ _ _ _ _ _ _ _ u (proj1 Hc)). Qed.
 Lemma Qp X (u : X ⊑ G) b k : Rp X u b -> Eq (rl U_leaf fb _ _ (f X (u ∘ w0) b (vx X u) k)) X u hid.
 Proof.
-intros Hb; assert (kx : Ka X (u ∘ w0) (Rh u x) (vx X u)).
+intros Hb; assert (kx : Ka X (u ∘ w0) (Rh u x) (vx X u) (Rh u x) (vx X u)).
 { apply (pi_K _ _ _ (sg_P Hc)); exact (conj (Q_i a a (Qa X u)) (T_i a a (e_l _ _ _ (Qa X u) Hb))). }
 pose proof (pi_fnat _ _ _ (sg_P Hc) G hid x v (conj (sg_a _ _ _ Hc) Hx) X u k0 kx) as N.
 exact (q_trans _ _ _ _ N (pi_Q w0 a f w0 a f X u _ _ _ _ (sg_P Hc) (T_i a a Hb) kx k)).
 Qed.
-Definition pv : sgv (fun X (u : X ⊑ G) => Va X (u ∘ w0)) (fun X u b v => Ka X (u ∘ w0) b v) (fun X u b v k => Vf X (u ∘ w0) b v k X hid) :=
+Definition pv : sgv (fun X (u : X ⊑ G) => Va X (u ∘ w0)) (fun X u b v => Ka X (u ∘ w0) b v b v) (fun X u b v k => Vf X (u ∘ w0) b v k X hid) :=
   mkG vx Rp (fun X u b k q => up U_leaf fb (laws U_leaf fb) X u X _ (f X (u ∘ w0) b (vx X u) k) hid (Qp X u b k q) (rv U_leaf fb G hid X u vy)).
 Context (Hy : T fb fb y vy y vy).
 Notation VY u := (rv U_leaf fb G hid _ u vy).
@@ -132,7 +132,7 @@ End Vd.
 End Pair.
 
 (** * Surjective pairing: the relation is closed under expansion of both projections *)
-Lemma sg_exp G G0 (w0 : G ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v), bcode D (Vf D w b v k)) t t1 t' t1' g g' :
+Lemma sg_exp G G0 (w0 : G ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v b v), bcode D (Vf D w b v k)) t t1 t' t1' g g' :
   wf (cSg G G0 w0 a f) -> [tFst t ⤳* tFst t1] -> [tSnd t ⤳* tSnd t1] -> [tFst t' ⤳* tFst t1'] -> [tSnd t' ⤳* tSnd t1'] ->
   T (cSg G G0 w0 a f) (cSg G G0 w0 a f) t1 g t1' g' -> T (cSg G G0 w0 a f) (cSg G G0 w0 a f) t g t' g'.
 Proof.
@@ -156,7 +156,7 @@ split; [|split; [|split]].
   split; [exact (E_exp _ _ _ _ _ _ _ _ _ _ _ _ _ _ F1 S1 S2 C1)|split; [exact (E_exp _ _ _ _ _ _ _ _ _ _ _ _ _ _ F2 S1 S2 C2)|split;
     [exact (E_exp _ _ _ _ _ _ _ _ _ _ _ _ _ _ F3 S1 S2 C3)|exact (E_exp _ _ _ _ _ _ _ _ _ _ _ _ _ _ F4 S1 S2 C4)]]].
 Qed.
-Lemma sg_eta G (r : env G) t A1 B1 G0 (w0 : G ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v), bcode D (Vf D w b v k)) g :
+Lemma sg_eta G (r : env G) t A1 B1 G0 (w0 : G ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v b v), bcode D (Vf D w b v k)) g :
   okenv r -> wf (cSg G G0 w0 a f) -> Vd r t (cSg G G0 w0 a f) g -> V2 r (tPair A1 B1 (tFst t) (tSnd t)) t (cSg G G0 w0 a f) g.
 Proof.
 intros Hr Hc [H1 [H2 H3]]; set (p := tPair A1 B1 (tFst t) (tSnd t)).
@@ -176,13 +176,13 @@ Qed.
 (** * Semantic types *)
 Section Sig.
 Context {Γ : context} {sA sB : sort} {ca : cfam Γ} {A : term} (HA : LRf Γ sA A ca) (cb : cfam (Γ ,, A @ sA)).
-Notation fc Hr := (fun D w b v k => cc (cb D (bnd ca Hr D w b v) (bnd_VE HA Hr w k))).
+Notation fc Hr := (fun D w b v (k : KX b (ca _ _ Hr) w v) => cc (cb D (bnd ca Hr D w b v) (bnd_VE HA Hr w k))).
 Definition Sg {G} {r : env G} (Hr : VE Γ r) :=
-  cSg G G hid (cc (ca G r Hr)) (fun D w b v (k : okE (Ex b (ca G r Hr) w v)) => cc (cb D (bnd ca Hr D w b v) (bnd_VE HA Hr w k))).
+  cSg G G hid (cc (ca G r Hr)) (fun D w b v (k : KX b (ca G r Hr) w v) => cc (cb D (bnd ca Hr D w b v) (bnd_VE HA Hr w k))).
 Context {B : term} (HB : LRf (Γ ,, A @ sA) sB B cb).
 Lemma Sg_ok G (r : env G) (Hr : VE Γ r) : wf (Sg Hr) /\ LR set G r (tSig A B) _ (Sg Hr).
 Proof.
-refine (lrSig_free sA sB G r A B G hid _ (cc (ca G r Hr)) _ _ (fun D w b v (k : okE (Ex b (ca G r Hr) w v)) => cc (cb D (bnd ca Hr D w b v) (bnd_VE HA Hr w k))) (proj1 Hr) (fun X u b v => iff_refl _) _ _).
+refine (lrSig_free sA sB G r A B G hid _ (cc (ca G r Hr)) _ _ (fun D w b v (k : KX b (ca G r Hr) w v) => cc (cb D (bnd ca Hr D w b v) (bnd_VE HA Hr w k))) (proj1 Hr) (KE_ok _ _ hid _ _ (Q_rst _ _ _ _ _ _ hid (LR_wf _ _ _ _ _ _ (HA _ _ Hr)))) _ _).
 - exact (LR_Q _ _ _ _ _ _ _ _ (proj1 Hr) (HA _ _ Hr) (q_sym _ _ _ (Q_hid _ _ _ (LR_wf _ _ _ _ _ _ (HA _ _ Hr))))).
 - intros D w b v k He; exact (HB _ _ (bnd_VE HA Hr w k)).
 Qed.
@@ -191,7 +191,7 @@ Lemma Sg_cong {C D} (HC : LRf Γ sA C ca) (HD : LRf (Γ ,, A @ sA) sB D cb) (HAC
   LR set G r (tSig A B) _ (Sg Hr) /\ LR set G r (tSig C D) _ (Sg Hr) /\ cv (inst r (tSig A B)) (inst r (tSig C D)).
 Proof.
 split; [exact (proj2 (Sg_ok _ _ Hr))|split].
-- refine (proj2 (lrSig_free sA sB G r C D G hid _ (cc (ca G r Hr)) _ _ (fun X w b v (k : okE (Ex b (ca G r Hr) w v)) => cc (cb X (bnd ca Hr X w b v) (bnd_VE HA Hr w k))) (proj1 Hr) (fun X u b v => iff_refl _) _ _)).
+- refine (proj2 (lrSig_free sA sB G r C D G hid _ (cc (ca G r Hr)) _ _ (fun X w b v (k : KX b (ca G r Hr) w v) => cc (cb X (bnd ca Hr X w b v) (bnd_VE HA Hr w k))) (proj1 Hr) (KE_ok _ _ hid _ _ (Q_rst _ _ _ _ _ _ hid (LR_wf _ _ _ _ _ _ (HA _ _ Hr)))) _ _)).
   + exact (LR_Q _ _ _ _ _ _ _ _ (proj1 Hr) (HC _ _ Hr) (q_sym _ _ _ (Q_hid _ _ _ (LR_wf _ _ _ _ _ _ (HC _ _ Hr))))).
   + intros X w b v k He; exact (HD _ _ (bnd_VE HA Hr w k)).
 - destruct (HAC _ _ Hr) as [K1]; set (u := of_wk (Pred.nxt G)); pose proof (Q_rst _ _ _ _ _ _ u (LR_wf _ _ _ _ _ _ (HA _ _ Hr))) as Ha.
@@ -249,7 +249,7 @@ Lemma sbv_V2 G (r : env G) (Hr : VE Γ r) : V2 r b b' (cc (scd ea Hr)) (sbv Hr).
 Proof. exact (V2_cst _ _ _ _ _ _ _ _ _ (sbv_Q G r Hr) (proj1 Hr) (proj2 (tm_ok eb G r Hr))). Qed.
 Definition tm_pair A1 B1 A2 B2 : ETm Γ set (tPair A1 B1 a b) (tPair A2 B2 a' b') (tSig A B).
 Proof.
-refine {| tmc := fun G r Hr => @mkPt G _ (Sg HA (tyc eB) Hr) (pv hid (cc (tyc eA G r Hr)) (fun D w b v (k : okE (Ex b (tyc eA G r Hr) w v)) => cc (tyc eB D (bnd (tyc eA) Hr D w b v) (bnd_VE HA Hr w k)))
+refine {| tmc := fun G r Hr => @mkPt G _ (Sg HA (tyc eB) Hr) (pv hid (cc (tyc eA G r Hr)) (fun D w b v (k : KX b (tyc eA G r Hr) w v) => cc (tyc eB D (bnd (tyc eA) Hr D w b v) (bnd_VE HA Hr w k)))
   (inst r a) (sav ea Hr) (sav_ok ea Hr) (sbv Hr) (proj1 (Sg_ok HA (tyc eB) HB _ _ Hr)) (proj1 (proj2 (proj1 (sav_V2 ea Hr))))) |}; intros G r Hr.
 destruct (Sg_ok HA (tyc eB) HB _ _ Hr) as [Hc HL]; split; [exact HL|].
 destruct (sav_V2 ea Hr) as (V1&V2&V3), (sbv_V2 _ _ Hr) as (W1&W2&W3).

@@ -34,6 +34,33 @@ Qed.
 Theorem self_norm : exists v, inhabited (isNf (tApp (tApp idt IdT) idt) v). Proof. exact (norm_tm _ _ _ self_ty). Qed.
 Print Assumptions self_norm.
 
+(* Cumulativity: a proposition is a type of U, including a product over PROP or U itself *)
+Lemma IdT_U : [ ε ⊢ IdT : tSort set ]. Proof. exact (tmCum _ _ IdT_ty). Qed.
+Lemma big_U : [ (ε ,, tSort prop) ⊢ tProd (tSort set) (tRel 1) : tSort set ].
+Proof.
+assert (H : [ (ε ,, tSort prop) ⊢ tSort set ]) by (constructor; exact ctxP).
+apply tmCum, tmProdProp; [exact H|]; refine (tmVar _ 1 _ _ (ct_there _ _ _ _ (ct_here ε (tSort prop)))); constructor; [exact ctxP|exact H].
+Qed.
+(* the polymorphic identity on U, applied to that on PROP *)
+Definition idU := tLambda (tSort set) (tLambda (tRel 0) (tRel 0)).
+Lemma ctxS : [ ⊢ (ε ,, tSort set) ]. Proof. constructor; constructor; constructor. Qed.
+Lemma XS_ty : [ (ε ,, tSort set) ⊢ tRel 0 ]. Proof. eapply tyUniv; exact (tmVar _ _ _ ctxS (ct_here ε (tSort set))). Qed.
+Lemma idU_ty : [ ε ⊢ idU : tProd (tSort set) (Imp (tRel 0)) ].
+Proof.
+apply tmLam; [constructor; constructor|]; apply tmLam; [exact XS_ty|]; refine (tmVar _ 0 _ _ (ct_here _ (tRel 0))); constructor; [exact ctxS|exact XS_ty].
+Qed.
+Lemma cum_ty : [ ε ⊢ tApp (tApp idU IdT) idt : IdT ].
+Proof.
+assert (K : [ ε ⊢ IdT ]) by exact (tyUniv _ _ _ IdT_ty); assert (C : [ ⊢ (ε ,, IdT) ]) by (constructor; [constructor|exact K]).
+refine (tmApp _ _ _ IdT (ren_term shift IdT) K _ (tmApp _ _ _ (tSort set) (Imp (tRel 0)) _ _ idU_ty IdT_U) idt_ty).
+- exact (tyUniv _ _ _ (tmProdProp _ _ _ (PROP_ty _ C) (tmProdProp _ _ _ (tyUniv _ _ _ (tmVar _ 0 _ (cCons _ _ C (PROP_ty _ C)) (ct_here _ (tSort prop))))
+    (tmVar _ 1 _ (cCons _ _ (cCons _ _ C (PROP_ty _ C)) (tyUniv _ _ _ (tmVar _ 0 _ (cCons _ _ C (PROP_ty _ C)) (ct_here _ (tSort prop))))) (ct_there _ _ _ _ (ct_here _ (tSort prop))))))).
+- constructor; constructor.
+- apply tyProd; [exact XS_ty|]; eapply tyUniv; refine (tmVar _ 1 _ _ (ct_there _ _ _ _ (ct_here ε (tSort set)))); constructor; [exact ctxS|exact XS_ty].
+Qed.
+Theorem cum_norm : exists v, inhabited (isNf (tApp (tApp idU IdT) idt) v). Proof. exact (norm_tm _ _ _ cum_ty). Qed.
+Print Assumptions cum_norm.
+
 (* a proof of False in PROP can be eliminated into U: ex falso, at a type which computes *)
 Definition exf := tLambda (tEmpty prop) (tEmptyElim (tSort set) (tRel 0)).
 Lemma exf_ty : [ ε ⊢ exf : tProd (tEmpty prop) (tSort set) ].

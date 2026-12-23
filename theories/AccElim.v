@@ -13,7 +13,7 @@ Lemma ren2_up x t : ren_term (upRen_term_term (upRen_term_term shift)) (ren_term
 Proof. rewrite renRen_term; apply extRen_term; now intros [|[|n]]. Qed.
 Lemma sub_up_ren G (r : env G) x t : subst_term (up_term_term (up_term_term (sub r))) (ren_term (upRen_term_term (upRen_term_term x)) t) = subst_term (up_term_term (up_term_term (sub (fun n => r (x n))))) t.
 Proof. rewrite renSubst_term; apply ext_term; now intros [|[|n]]. Qed.
-Lemma pc_isS s G V (c : bcode G V) : s = prop -> isS (pc s c). Proof. intros ->; exact I. Qed.
+Lemma pc_pl s G V (c : bcode G V) : s = prop -> plh (pc s c). Proof. intros ->; exact I. Qed.
 Definition cdV {G V} (_ : bcode G V) := V.
 
 Section Elim.
@@ -62,14 +62,14 @@ assert (Ho : okenv (cons (accE p (AW D w x v)) (cons (Ent x (rc w a) v) (rste w 
 pose proof (HPK D w x v k p l _ (fun n => n) Ho Ho) as H; now rewrite (rinstId'_term P : ren_term (fun n => n) P = P) in H.
 Qed.
 Lemma acc_Cn_wf D (w : D ⊑ G) x v k p l : wf (Cn D w x v k p l). Proof. exact (LR_wf _ _ _ _ _ _ (acc_Cn_LR D w x v k p l)). Qed.
-Lemma Cn_S D (w : D ⊑ G) x v k p l : s = prop -> isS (Cn D w x v k p l).
-Proof. intros e; pose proof (acc_Cn_LR D w x v k p l) as H; revert H; generalize (Cn D w x v k p l); destruct s; [discriminate e|]; intros c H; exact (prop_cS _ _ _ _ _ H). Qed.
+Lemma Cn_S D (w : D ⊑ G) x v k p l : s = prop -> plh (Cn D w x v k p l).
+Proof. intros e; pose proof (acc_Cn_LR D w x v k p l) as H; revert H; generalize (Cn D w x v k p l); destruct s; [discriminate e|]; intros c H; exact (prop_pl _ _ _ _ _ H). Qed.
 Lemma Cn_Q D (w : D ⊑ G) x v k p l x' v' k' p' l' : T (rc w a) (rc w a) x v x' v' -> AW D w x v D hid p p' -> Q (Cn D w x v k p l) (Cn D w x' v' k' p' l').
 Proof.
 intros H Hp; refine (irr_sim _ _ _ _ _ _ _ _ _ _ (acc_Cn_LR D w x v k p l) (acc_Cn_LR D w x' v' k' p' l')).
 pose proof (oeq_rst U_leaf a R a R _ _ _ _ w (oR a vR Ha HvR)) as O.
 pose proof (AccW_eq U_leaf a R a R D w w x v x' v' O O (T_e a a H)) as HE.
-apply sim_cons; [exact (conj (S_Q _ _ _ (AWc _ _ _ _ k) HE) (conj Hp (proj1 (HE D hid _ _) Hp)))|].
+apply sim_cons; [exact (conj (cS_Q _ _ _ (AWc _ _ _ _ k) HE) (conj Hp (proj1 (HE D hid _ _) Hp)))|].
 apply sim_cons; [exact (conj (aw a Ha D w) H)|exact (sim_rst _ _ w _ _ r_ok)].
 Qed.
 
@@ -80,10 +80,10 @@ Definition KA {D} (w : D ⊑ G) x v k p l (z : CV D w x v k p l D hid) : Prop :=
   V2 r1 (EL ρ A P F tx tp R1) (EL ρ A' P' F' tx' tp' R1') (Cn D w x v k p l) z.
 Notation app2 f y r := (tApp (tApp f y) r).
 Definition Rec {D} (w : D ⊑ G) x v kx f := forall X (u : X ⊑ D) y vy (ky : vK a X (u ∘ w) y vy) q l, RR w x v kx X u y vy ky X hid q q -> { z | KA (u ∘ w) y vy ky (app2 (Rh u f) y q) l z }.
-Definition ihw {D} (w : D ⊑ G) x v kx f Hf (Z : Rec w x v kx f) X (u : X ⊑ D) y vy (ky : KO w X u y vy) Y (z : Y ⊑ X) q t (kq : KR (RR w x v kx X u y vy (ko w X u y vy ky)) Y z q t) :=
+Definition ihw {D} (w : D ⊑ G) x v kx f Hf (Z : Rec w x v kx f) X (u : X ⊑ D) y vy (ky : KO w X u y vy y vy) Y (z : Y ⊑ X) q t (kq : KR (RR w x v kx X u y vy (ko w X u y vy ky)) Y z q t q t) :=
   let k1 := vK_rst U_leaf a X (u ∘ w) Y z y vy (ae X (u ∘ w)) (ko w X u y vy ky) in
   proj1_sig (Z Y (z ∘ u) (Rh z y) (rv U_leaf a X (u ∘ w) Y z vy) k1 q (rec_rel w x v kx f f Hf X u y vy ky Y z q t kq) (RRq a vR Ha HvR w x v kx X u y vy ky Y z q t kq k1)).
-Definition ihv {D} (w : D ⊑ G) x v kx f Hf (Z : Rec w x v kx f) := fun X (u : X ⊑ D) y vy (ky : KO w X u y vy) => @pin s X (cdV (ihI D w x v kx f Hf X u y vy ky)) (ihw w x v kx f Hf Z X u y vy ky).
+Definition ihv {D} (w : D ⊑ G) x v kx f Hf (Z : Rec w x v kx f) := fun X (u : X ⊑ D) y vy (ky : KO w X u y vy y vy) => @pin s X (cdV (ihI D w x v kx f Hf X u y vy ky)) (ihw w x v kx f Hf Z X u y vy ky).
 
 (** * Neutral proofs *)
 Lemma V2_cross X (r1 r1' : env X) t t' V0 (c : bcode X V0) v : sim r1 r1' -> wf c -> V2 r1 t t' c v -> T c c (inst r1 t) v (inst r1' t') v.
@@ -115,10 +115,10 @@ Lemma NA_rst X (C : rel X) D (u : D ⊑ X) : NA C -> NA (rst u C).
 Proof. intros H Y y p p' K; exact (H Y (y ∘ u) p p' K). Qed.
 (* [wf] is a notation which duplicates its argument, hence its universes *)
 Lemma S_wf X (r1 : env X) (C : rel X) : cand C -> ltac:(let c := constr:(cS U_leaf X C) in let _ := constr:(V2 r1 (tRel 0) (tRel 0) c) in exact (wf c)).
-Proof. intros HC; exact (S_Q _ _ _ HC (fun _ _ _ _ => iff_refl _)). Qed.
+Proof. intros HC; exact (cS_Q _ _ _ HC (fun _ _ _ _ => iff_refl _)). Qed.
 Lemma S_sim X (r1 r1' : env X) t t' (C : rel X) : sim r1 r1' -> cand C -> V2 r1 t t' (cS U_leaf X C) tt -> V2 r1' t t' (cS U_leaf X C) tt.
 Proof. intros Hs HC H; exact (V2_sim _ _ _ _ _ _ (cS U_leaf X C) tt (S_wf _ r1 _ HC) Hs H). Qed.
-Lemma S_rst X (r1 : env X) t t' (C : rel X) D (u : D ⊑ X) : okenv r1 -> cand C -> V2 r1 t t' (cS U_leaf X C) tt -> V2 (rste u r1) t t' (cS U_leaf D (rst u C)) tt.
+Lemma cS_rst X (r1 : env X) t t' (C : rel X) D (u : D ⊑ X) : okenv r1 -> cand C -> V2 r1 t t' (cS U_leaf X C) tt -> V2 (rste u r1) t t' (cS U_leaf D (rst u C)) tt.
 Proof. intros Hr HC H; exact (V2_rst _ _ _ _ _ (cS U_leaf X C) tt _ u Hr (S_wf _ r1 _ HC) H). Qed.
 Lemma S_N0 X (r1 r1' : env X) t t' (C : rel X) : sim r1 r1' -> cand C -> NA C -> V2 r1 t t' (cS U_leaf X C) tt -> Pred.N0r (inst r1 t) (inst r1 t) -> Pred.N0r (inst r1 t) (inst r1' t').
 Proof. intros Hs HC HN H N; exact (HN _ _ _ _ (proj1 (V2_cross _ _ _ _ _ _ (cS U_leaf X C) tt Hs (S_wf _ r1 _ HC) H)) N). Qed.
@@ -130,7 +130,7 @@ Context (Htx : V2 r1 tx tx' (rc w a) v) (Htp : V2 r1 tp tp' (cS U_leaf D (AW D w
 Notation cA := (cS U_leaf D (AW D w x v)).
 Lemma arg_N0 X (u : X ⊑ D) r2 r2' : Pred.N0r (inst r1 tp) (inst r1 tp) -> sim (rste u r1) r2 -> sim r2 r2' -> Pred.N0r (inst r2 tp) (inst r2' tp').
 Proof.
-intros N Hs Hs2; pose proof (S_rst _ _ _ _ _ _ u (proj1 H) (AWc _ _ _ _ kx) Htp) as K; pose proof (cand_rst _ _ u _ (AWc _ _ _ _ kx)) as Hc; pose proof (NA_rst _ _ _ u (AW_NA D w x v)) as HN.
+intros N Hs Hs2; pose proof (cS_rst _ _ _ _ _ _ u (proj1 H) (AWc _ _ _ _ kx) Htp) as K; pose proof (cand_rst _ _ u _ (AWc _ _ _ _ kx)) as Hc; pose proof (NA_rst _ _ _ u (AW_NA D w x v)) as HN.
 assert (N1 : Pred.N0r (inst (rste u r1) tp) (inst (rste u r1) tp)) by (rewrite inst_rst; exact (N0_Rh _ _ u _ _ N)).
 pose proof (S_N0 _ _ _ _ _ _ Hs Hc HN (V2_l _ _ _ _ _ _ _ K) N1) as N2; pose proof (Pred.N0_trans _ _ _ (Pred.N0_sym _ _ N2) N2) as N3.
 exact (S_N0 _ _ _ _ _ _ Hs2 Hc HN (S_sim _ _ _ _ _ _ Hs Hc K) N3).
@@ -190,8 +190,8 @@ Lemma IW_c D (w : D ⊑ G) x v (kx : vK a D w x v) (r1 : env D) ρ tx : At w r1 
 Proof. intros H Hx; exact (proj1 (inv_LR sA a vR Ha HvR D w x v kx r1 _ _ _ (At_OK _ _ _ _ H) Hx)). Qed.
 Definition Arg {D} (w : D ⊑ G) x v (r1 : env D) tx tx' f tf tf' := V2 r1 tx tx' (rc w a) v /\ T (rc w a) (rc w a) x v (inst r1 tx) v /\ V2 r1 tf tf' (cS U_leaf D (IW D w x v)) tt /\ IW D w x v D hid f (inst r1 tf).
 Lemma ihP_LR D (w : D ⊑ G) x v kx f Hf (r1 : env D) ρ tx tf : At w r1 ρ -> Vx a D w r1 tx x v -> Vf D w r1 tf x v f ->
-  wf (ihP D w x v kx f Hf) /\ LR s D r1 (accIhTy (ren_term ρ A) (ren_term ρ R1) (ren_term (up2 ρ) P) tx tf) _ (pc s (ihP D w x v kx f Hf)) /\
-  forall X (u : X ⊑ D) y vy (ky : KO w X u y vy), wf (ihI D w x v kx f Hf X u y vy ky).
+  wS (ihP D w x v kx f Hf) /\ LR s D r1 (accIhTy (ren_term ρ A) (ren_term ρ R1) (ren_term (up2 ρ) P) tx tf) _ (pc s (ihP D w x v kx f Hf)) /\
+  forall X (u : X ⊑ D) y vy (ky : KO w X u y vy y vy), wS (ihI D w x v kx f Hf X u y vy ky).
 Proof.
 intros H Hx HF1; destruct (ih_LR sA a vR Ha HvR s Cn D w x v kx f Hf r1 _ _ _ _ _ (At_OK _ _ _ _ H) (At_PK _ _ _ _ _ HPK H) Hx HF1) as (I1&I2&I3).
 exact (conj I1 (conj I2 (fun X u y vy ky => proj1 (I3 X u y vy ky)))).
@@ -200,21 +200,21 @@ Lemma Arg_Vf D (w : D ⊑ G) x v r1 tx tx' f tf tf' : Arg w x v r1 tx tx' f tf t
 Proof. intros (_&_&H&E); exact (conj (V2_l _ _ _ _ _ _ _ H) E). Qed.
 Lemma Arg_Vx D (w : D ⊑ G) x v r1 tx tx' f tf tf' : Arg w x v r1 tx tx' f tf tf' -> Vx a D w r1 tx x v.
 Proof. intros (H&E&_); exact (conj (V2_l _ _ _ _ _ _ _ H) E). Qed.
-Lemma ihP_SC D (w : D ⊑ G) x v kx f Hf : s = prop -> SC hid (rc w a) (fun X (u : X ⊑ D) y vy (ky : KO w X u y vy) => pc s (ihI D w x v kx f Hf X u y vy ky)).
-Proof. intros e X u y vy ky _; exact (pc_isS _ _ _ _ e). Qed.
-Lemma ihI_SC D (w : D ⊑ G) x v kx f Hf X (u : X ⊑ D) y vy (ky : KO w X u y vy) : s = prop -> SC hid (cS U_leaf X (RR w x v kx X u y vy (ko _ _ _ _ _ ky))) (fun Y (z : Y ⊑ X) q t (kq : KR (RR w x v kx X u y vy (ko _ _ _ _ _ ky)) Y z q t) =>
+Lemma ihP_SC D (w : D ⊑ G) x v kx f Hf : s = prop -> SC hid (rc w a) (fun X (u : X ⊑ D) y vy (ky : KO w X u y vy y vy) => pc s (ihI D w x v kx f Hf X u y vy ky)).
+Proof. intros e X u y vy ky _; exact (pc_pl _ _ _ _ e). Qed.
+Lemma ihI_SC D (w : D ⊑ G) x v kx f Hf X (u : X ⊑ D) y vy (ky : KO w X u y vy y vy) : s = prop -> SC hid (cS U_leaf X (RR w x v kx X u y vy (ko _ _ _ _ _ ky))) (fun Y (z : Y ⊑ X) q t (kq : KR (RR w x v kx X u y vy (ko _ _ _ _ _ ky)) Y z q t q t) =>
     Cn Y (z ∘ u ∘ w) (Rh z y) (rv U_leaf a X (u ∘ w) Y z vy) (vK_rst U_leaf a X (u ∘ w) Y z y vy (ae X (u ∘ w)) (ko _ _ _ _ _ ky)) (app2 (Rh (z ∘ u) f) (Rh z y) q) (rec_rel w x v kx f f Hf X u y vy ky Y z q t kq)).
 Proof. intros e Y z q t kq _; exact (Cn_S _ _ _ _ _ _ _ e). Qed.
 Lemma ih_V2 D (w : D ⊑ G) x v kx f Hf (Z : Rec w x v kx f) (r1 : env D) ρ tx tx' tf tf' : At w r1 ρ -> Arg w x v r1 tx tx' f tf tf' ->
   V2 r1 (IH ρ A P F R1 tx tf) (IH ρ A' P' F' R1' tx' tf') (pc s (ihP D w x v kx f Hf)) (pin s (ihv w x v kx f Hf Z)).
 Proof.
 intros H HA; pose proof (Arg_Vx _ _ _ _ _ _ _ _ _ _ HA) as Hx; pose proof (Arg_Vf _ _ _ _ _ _ _ _ _ _ HA) as HF1; destruct HA as (Htx&Ex&Htf&Ef); destruct (ihP_LR _ _ _ _ kx f Hf _ _ _ _ H Hx HF1) as (I1&_&I3).
-rewrite !IH_eq; refine (in_V2 hid (rc w a) (fun X (u : X ⊑ D) y vy (ky : KO w X u y vy) => pc s (ihI D w x v kx f Hf X u y vy ky)) s I1 (ihP_SC _ w x v kx f Hf) r1 _ _ (ihv w x v kx f Hf Z) _).
-refine (ll_V2 D r1 D hid _ (rc w a) _ _ (fun X (u : X ⊑ D) y vy (ky : KO w X u y vy) => pc s (ihI D w x v kx f Hf X u y vy ky)) (ihv w x v kx f Hf Z) _ _ _ _ I1 (proj1 H) _).
+rewrite !IH_eq; refine (in_V2 hid (rc w a) (fun X (u : X ⊑ D) y vy (ky : KO w X u y vy y vy) => pc s (ihI D w x v kx f Hf X u y vy ky)) s I1 (ihP_SC _ w x v kx f Hf) r1 _ _ (ihv w x v kx f Hf Z) _).
+refine (ll_V2 D r1 D hid _ (rc w a) _ _ (fun X (u : X ⊑ D) y vy (ky : KO w X u y vy y vy) => pc s (ihI D w x v kx f Hf X u y vy ky)) (ihv w x v kx f Hf Z) _ _ _ _ I1 (proj1 H) _).
 intros X u y vy ky Hy; pose proof (At_wk _ _ _ _ _ u _ H Hy) as H2; pose proof (proj1 H2) as Hr2.
-refine (in_V2 hid (cS U_leaf X (RR w x v kx X u y vy (ko _ _ _ _ _ ky))) (fun Y (z : Y ⊑ X) q t (kq : KR (RR w x v kx X u y vy (ko _ _ _ _ _ ky)) Y z q t) =>
+refine (in_V2 hid (cS U_leaf X (RR w x v kx X u y vy (ko _ _ _ _ _ ky))) (fun Y (z : Y ⊑ X) q t (kq : KR (RR w x v kx X u y vy (ko _ _ _ _ _ ky)) Y z q t q t) =>
     Cn Y (z ∘ u ∘ w) (Rh z y) (rv U_leaf a X (u ∘ w) Y z vy) (vK_rst U_leaf a X (u ∘ w) Y z y vy (ae X (u ∘ w)) (ko _ _ _ _ _ ky)) (app2 (Rh (z ∘ u) f) (Rh z y) q) (rec_rel w x v kx f f Hf X u y vy ky Y z q t kq)) s (I3 X u y vy ky) (ihI_SC _ w x v kx f Hf X u y vy ky) _ _ _ (ihw w x v kx f Hf Z X u y vy ky) _).
-refine (ll_V2 X _ X hid _ (cS U_leaf X (RR w x v kx X u y vy (ko _ _ _ _ _ ky))) _ _ (fun Y (z : Y ⊑ X) q t (kq : KR (RR w x v kx X u y vy (ko _ _ _ _ _ ky)) Y z q t) =>
+refine (ll_V2 X _ X hid _ (cS U_leaf X (RR w x v kx X u y vy (ko _ _ _ _ _ ky))) _ _ (fun Y (z : Y ⊑ X) q t (kq : KR (RR w x v kx X u y vy (ko _ _ _ _ _ ky)) Y z q t q t) =>
     Cn Y (z ∘ u ∘ w) (Rh z y) (rv U_leaf a X (u ∘ w) Y z vy) (vK_rst U_leaf a X (u ∘ w) Y z y vy (ae X (u ∘ w)) (ko _ _ _ _ _ ky)) (app2 (Rh (z ∘ u) f) (Rh z y) q) (rec_rel w x v kx f f Hf X u y vy ky Y z q t kq)) (ihw w x v kx f Hf Z X u y vy ky) _ _ _ _ (I3 X u y vy ky) Hr2 _).
 intros Y z q t kq Hq; pose proof (At_wk _ _ _ _ _ z _ H2 Hq) as H3.
 pose proof (Vx_wk a Ha _ _ _ _ _ _ _ z _ Hr2 (Vx_0 a vR Ha HvR D w r1 X u y vy (proj1 H) ky) Hq) as [Y1 Y2].
@@ -226,7 +226,7 @@ Definition rcan {D} (w : D ⊑ G) x v f (r1 : env D) : env D := cons (Ent f (cS 
 Definition ihb {D} (w : D ⊑ G) x v f := inst (rcan w x v f (rste w r)) (IH (fun n => S (S n)) A P F R1 (tRel 1) (tRel 0)).
 Lemma rcan_At D (w : D ⊑ G) x v (kx : vK a D w x v) f r1 ρ : cand (IW D w x v) -> IW D w x v D hid f f -> At w r1 ρ -> At w (rcan w x v f r1) (fun n => S (S (ρ n))).
 Proof.
-intros HC Hf H; apply At_ext; [apply At_ext; [exact H|exact (okx _ _ _ _ kx)]|exact (conj (S_Q _ _ _ HC (fun _ _ _ _ => iff_refl _)) (conj Hf Hf))].
+intros HC Hf H; apply At_ext; [apply At_ext; [exact H|exact (okx _ _ _ _ kx)]|exact (conj (cS_Q _ _ _ HC (fun _ _ _ _ => iff_refl _)) (conj Hf Hf))].
 Qed.
 Lemma sh2_inst D (r1 : env D) e e' t : inst (cons e (cons e' r1)) (shf (shf t)) = inst r1 t. Proof. rewrite !inst_x; reflexivity. Qed.
 Lemma ihb_T D (w : D ⊑ G) x v kx f Hf (Z : Rec w x v kx f) (r1 : env D) ρ tx tx' tf tf' : At w r1 ρ -> Arg w x v r1 tx tx' f tf tf' ->
@@ -280,19 +280,19 @@ exact (conj (Q_rst _ _ _ _ _ _ hid Hc) (T_rhid _ _ _ _ _ _ _ (e_l _ _ _ Hc K))).
 Qed.
 
 (* the branch *)
-Definition brFb D (w : D ⊑ G) x v kx Y (z : Y ⊑ D) f t (kf : KR (IW D w x v) Y z f t) :=
+Definition brFb D (w : D ⊑ G) x v kx Y (z : Y ⊑ D) f t (kf : KR (IW D w x v) Y z f t f t) :=
   brI Y (z ∘ w) (Rh z x) (rv U_leaf a D w Y z v) (ivk w x v kx Y z) f (KR_IW a vR D w x v Y z f t kf) (proj2 (KR_i _ _ _ _ _ kf)).
-Lemma br_ok : wf brP /\ forall D (w : D ⊑ G) x v (kx : okE (Ent x (rc w a) v)), wf (brF D w x v (proj1 (kv a Ha D w x v) kx)) /\
-  forall Y (z : Y ⊑ D) f t (kf : KR (IW D w x v) Y z f t), wf (brFb D w x v (proj1 (kv a Ha D w x v) kx) Y z f t kf).
+Lemma br_ok : wS brP /\ forall D (w : D ⊑ G) x v (kx : okE (Ent x (rc w a) v)), wS (brF D w x v (proj1 (kv a Ha D w x v) kx)) /\
+  forall Y (z : Y ⊑ D) f t (kf : KR (IW D w x v) Y z f t f t), wS (brFb D w x v (proj1 (kv a Ha D w x v) kx) Y z f t kf).
 Proof. destruct (br_LR sA a vR Ha HvR s Cn r A R1 P Hok HPK) as (Hb&_&K); exact (conj Hb K). Qed.
-Lemma brP_SC : s = prop -> SC hid a (fun D (w : D ⊑ G) x v (kx : okE (Ent x (rc w a) v)) => pc s (brF D w x v (proj1 (kv a Ha D w x v) kx))).
-Proof. intros e D w x v kx _; exact (pc_isS _ _ _ _ e). Qed.
+Lemma brP_SC : s = prop -> SC hid a (fun D (w : D ⊑ G) x v (kx : KE a D w x v x v) => pc s (brF D w x v (proj1 (kv a Ha D w x v) kx))).
+Proof. intros e D w x v kx _; exact (pc_pl _ _ _ _ e). Qed.
 Definition vF0 := pout s brP vF.
 Lemma F_out D (w : D ⊑ G) r1 ρ : At w r1 ρ -> V2 r1 (ren_term ρ F) (ren_term ρ F') (rc w brP) (res brP w vF0).
 Proof.
 intros [Hr H]; pose proof (proj1 br_ok) as Hc.
-pose proof (out_V2 hid a (fun D (w : D ⊑ G) x v (kx : okE (Ent x (rc w a) v)) => pc s (brF D w x v (proj1 (kv a Ha D w x v) kx))) s brP_SC r _ _ _ HF) as K.
-exact (V2_ren _ _ _ _ _ _ _ _ w ρ _ _ _ _ r_ok Hr Hc H K (EQ_rst _ _ _ _ _ _ _ _ w (EQ_refl _ _ _ _ Hc (proj1 (proj2 (proj1 K)))))).
+pose proof (out_V2 hid a (fun D (w : D ⊑ G) x v (kx : KE a D w x v x v) => pc s (brF D w x v (proj1 (kv a Ha D w x v) kx))) s Hc brP_SC r _ _ _ HF) as K.
+exact (V2_ren _ _ _ _ _ _ _ _ w ρ _ _ _ _ r_ok Hr (S_Q _ _ _ _ _ _ Hc) H K (EQ_rst _ _ _ _ _ _ _ _ w (EQ_refl _ _ _ _ (S_Q _ _ _ _ _ _ Hc) (proj1 (proj2 (proj1 K)))))).
 Qed.
 
 (* reduction *)
@@ -317,7 +317,7 @@ intros Hp Z.
 pose (kx := okx _ _ _ _ k); pose (k' := proj1 (kv a Ha D w x v) kx).
 assert (Hf : IW D w x v D hid f f) by exact (AccW_inv _ _ _ _ _ _ _ _ _ _ _ _ _ l Hp Hp).
 pose proof (IWc _ _ _ _ k) as HC.
-assert (kf : KR (IW D w x v) D hid f tt) by exact (conj (S_Q _ _ _ HC (fun _ _ _ _ => iff_refl _)) (conj Hf Hf)).
+assert (kf : KR (IW D w x v) D hid f tt f tt) by exact (conj (cS_Q _ _ _ HC (fun _ _ _ _ => iff_refl _)) (conj Hf Hf)).
 pose (x0 := Rh (@hid D) x); pose (v0 := rv U_leaf a D w D hid v); pose (k0 := ivk w x v k' D hid : vK a D w x0 v0).
 pose (Hf0 := KR_IW a vR D w x v D hid f tt kf : IW D w x0 v0 D hid f f); pose (Hc0 := proj2 (KR_i _ _ _ _ _ kf) : cv f f).
 assert (ex : x0 = x) by exact (Rh_id _ _); assert (ev : v0 = v) by exact (rv_id _ _ a _ w v).
@@ -333,15 +333,15 @@ pose (val := cst HQ (pout s (brFb D w x v k' D hid f tt kf) (pout s (brF D w x v
 exists val.
 assert (HB : KB w x v k p l f val).
 { intros r1 ρ tx tx' tf tf' Hat HA; pose proof (proj1 Hat) as Hr2; pose proof HA as (X2&Ex2&V0&E1); pose proof (Arg_tr _ _ _ _ _ _ _ _ _ _ _ _ ex ev HA) as HA0.
-pose proof (Q_rst _ _ _ _ _ _ w (proj1 br_ok)) as W0; destruct (proj2 br_ok D w x v kx) as [W1 W2']; pose proof (W2' D hid f tt kf) as W2.
-pose proof (app_V2 D _ _ _ tx tx' G w _ a _ _ (fun D (w : D ⊑ G) x v (kx : okE (Ent x (rc w a) v)) => pc s (brF D w x v (proj1 (kv a Ha D w x v) kx))) _ v x Hr2 W0 (F_out _ w _ _ Hat) X2 Ex2 kx) as A1.
-pose proof (out_V2 hid (cS U_leaf D (IW D w x v)) (fun Y (z : Y ⊑ D) f t (kf : KR (IW D w x v) Y z f t) => pc s (brFb D w x v k' Y z f t kf)) s (fun e _ _ _ _ _ _ => pc_isS _ _ _ _ e) _ _ _ _ A1) as A1'.
-pose proof (app_V2 D _ _ _ tf tf' D hid _ (cS U_leaf D (IW D w x v)) _ _ (fun Y (z : Y ⊑ D) f t (kf : KR (IW D w x v) Y z f t) => pc s (brFb D w x v k' Y z f t kf)) _ tt f Hr2 W1 A1' V0 (conj E1 E1) kf) as A2.
-pose proof (out_V2 hid (pc s (ihP D w x0 v0 k0 f Hf0)) (fun Z (q : Z ⊑ D) ih vih (_ : okE (Ent ih (rc q (pc s (ihP D w x0 v0 k0 f Hf0))) vih)) =>
-    Cn Z (q ∘ w) (Rh q x0) (rv U_leaf a D w Z q v0) (ivk w x0 v0 k0 Z q) (itr (Rh q f)) (itr_ok a vR D w x0 v0 f Z q Hf0 Hc0)) s (fun e _ _ _ _ _ _ => Cn_S _ _ _ _ _ _ _ e) _ _ _ _ A2) as A2'.
+pose proof (S_rst _ _ _ _ _ _ _ w (proj1 br_ok)) as W0; destruct (proj2 br_ok D w x v kx) as [W1 W2']; pose proof (W2' D hid f tt kf) as W2.
+pose proof (app_V2 D _ _ _ tx tx' G w _ a _ _ (fun D (w : D ⊑ G) x v (kx : KE a D w x v x v) => pc s (brF D w x v (proj1 (kv a Ha D w x v) kx))) _ v x Hr2 W0 (F_out _ w _ _ Hat) X2 Ex2 kx) as A1.
+pose proof (out_V2 hid (cS U_leaf D (IW D w x v)) (fun Y (z : Y ⊑ D) f t (kf : KR (IW D w x v) Y z f t f t) => pc s (brFb D w x v k' Y z f t kf)) s W1 (fun e _ _ _ _ _ _ => pc_pl _ _ _ _ e) _ _ _ _ A1) as A1'.
+pose proof (app_V2 D _ _ _ tf tf' D hid _ (cS U_leaf D (IW D w x v)) _ _ (fun Y (z : Y ⊑ D) f t (kf : KR (IW D w x v) Y z f t f t) => pc s (brFb D w x v k' Y z f t kf)) _ tt f Hr2 W1 A1' V0 (conj E1 E1) kf) as A2.
+pose proof (out_V2 hid (pc s (ihP D w x0 v0 k0 f Hf0)) (fun Z (q : Z ⊑ D) ih vih (_ : KE (pc s (ihP D w x0 v0 k0 f Hf0)) Z q ih vih ih vih) =>
+    Cn Z (q ∘ w) (Rh q x0) (rv U_leaf a D w Z q v0) (ivk w x0 v0 k0 Z q) (itr (Rh q f)) (itr_ok a vR D w x0 v0 f Z q Hf0 Hc0)) s W2 (fun e _ _ _ _ _ _ => Cn_S _ _ _ _ _ _ _ e) _ _ _ _ A2) as A2'.
 pose proof (ih_V2 _ _ _ _ _ _ Hf0 Z0 _ _ _ _ _ _ Hat HA0) as B; pose proof (ihb_T _ _ _ _ _ _ Hf0 Z0 _ _ _ _ _ _ Hat HA0) as TB.
 pose proof (LR_wf _ _ _ _ _ _ (proj1 (proj2 (ihP_LR _ _ _ _ k0 f Hf0 _ _ _ _ Hat (Arg_Vx _ _ _ _ _ _ _ _ _ _ HA0) (Arg_Vf _ _ _ _ _ _ _ _ _ _ HA0))))) as Wi.
-pose proof (app_V2 D _ _ _ _ _ D hid _ (pc s (ihP D w x0 v0 k0 f Hf0)) _ _ (fun Z (q : Z ⊑ D) ih vih (_ : okE (Ent ih (rc q (pc s (ihP D w x0 v0 k0 f Hf0))) vih)) =>
+pose proof (app_V2 D _ _ _ _ _ D hid _ (pc s (ihP D w x0 v0 k0 f Hf0)) _ _ (fun Z (q : Z ⊑ D) ih vih (_ : KE (pc s (ihP D w x0 v0 k0 f Hf0)) Z q ih vih ih vih) =>
     Cn Z (q ∘ w) (Rh q x0) (rv U_leaf a D w Z q v0) (ivk w x0 v0 k0 Z q) (itr (Rh q f)) (itr_ok a vR D w x0 v0 f Z q Hf0 Hc0)) _ _ _ Hr2 W2 A2' (V2_rhid _ _ _ _ _ _ _ Hr2 Wi B) (T_rhid _ _ _ _ _ _ _ TB) kih) as A3.
 exact (V2_cst _ _ _ _ _ _ _ _ _ HQ Hr2 A3). }
 split; [|exact HB].

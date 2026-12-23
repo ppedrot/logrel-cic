@@ -5,8 +5,9 @@ of CIC with a single universe `U`, an impredicative `PROP : U` and, more
 importantly, an accessibility predicate in `PROP` which can be eliminated into
 any type, as `Acc` in Rocq. Instead of general inductive types it has a fixed
 set of them: natural numbers, the empty type, dependent pairs, equality (in
-`PROP`, also eliminated into any type) and accessibility. There is no
-cumulativity. We prove normalization, consistency and canonicity for it.
+`PROP`, also eliminated into any type) and accessibility. `PROP` is included in
+`U`: if `A : PROP` then `A : U`, without coercion. We prove normalization, consistency and
+canonicity for it.
 
 This repository has been heavily slopped from its original CoqHott/logrel-coq
 implementation and is not meant to reflect the good practices of Rocq
@@ -52,6 +53,11 @@ of smaller types. We separate the two parts instead. (This describes `Codes.v` a
 - Impredicativity is in `cT`: a value of `X : PROP` is *any* relation, and a candidate when it is
   valid. It is not required to come from a type. These relations are in `Prop`, so quantifying over
   all of them gives a relation in `Prop` again.
+- Cumulativity is in the equivalence of codes. A proposition has two possible codes: a product seen as a
+  small type, `cP a f`, and the bare relation, `cS P`. A code is *propositional* (`pl`) when it is `cS`, or a product whose
+  codomains are propositional. Two such codes are equivalent as soon as they have the same relation on terms (`Mq`),
+  whatever their domains; the values are then irrelevant. Other products are compared componentwise. This is the semantic
+  counterpart of `↑(Πx : A. B) ≡ Πx : A. ↑B`, for an implicit coercion `↑` from `PROP` to `U`.
 - Predicativity is in `cL`: the construction is done twice, first without leaves (small codes), then
   with one leaf for `U`, whose values are small codes. `El` maps small codes to large ones.
 
@@ -68,6 +74,8 @@ predicate in `Prop`, that is, the graph of a partial function from types to code
   type `PROP`, which closes the loop.
 - As a graph need not be functional, irrelevance (`irr`) is a theorem: two codes of the same type are
   equivalent. It is what makes the relation usable.
+- Cumulativity is a constructor (`lrCum`): a type of sort `prop` has the same code at sort `set`. So `forall x : A, B`,
+  with `B : PROP`, has both a collapsed code and the code of a product at sort `set`, and `irr_sort` says that they are equivalent.
 
 The fundamental lemma then says that a well-typed type has a code, and a well-typed term a value which
 relates it to itself, in all valid environments.
@@ -115,7 +123,9 @@ candidates, and products a function space. The interpretation proper comes next.
   by their values), casts, and the relation between the values of two codes.
   - The codomain of a product and its elements take a proof that their argument is
     valid. Validity is defined after codes, so a product stores an arbitrary
-    predicate `K` instead, and equivalence of codes (`Ks`) forces it to be validity.
+    relation `K` instead, and equivalence of codes (`Ks`) forces it to be the relation on arguments, hence validity on the diagonal.
+  - `Eq` identifies propositional codes with the same relation; `srl` is its structural version, which compares products
+    componentwise. They define the same relation on elements (`Se`).
   - The value of a pair (`sgv`) is a presheaf of first components, and a second component. The type
     of the latter depends on a term for the first projection, which the value does not determine:
     it is defined on any representative, among those allowed by a predicate (`gR`) stored in the value.
@@ -154,9 +164,8 @@ candidates, and products a function space. The interpretation proper comes next.
   - `substitution`, `substitution_VAL`, `application`.
   - `reflect`, `VAL_var`: neutral terms, hence variables, are valid.
 - `theories/Irr.v`: irrelevance.
-  - `irr`, `irr_sim`: two codes of the same type are equivalent. `irr_sort` also
-    shows that the sort of a type is unique. This is needed as neither terms nor typing
-    judgements mention it.
+  - `irr`, `irr_sim`: two codes of the same type are equivalent. `irr_sort`: this
+    holds even when the type is taken at two different sorts, which cumulativity allows.
   - `SH`, `LR_sh`: the candidates bound by reduction can be shrunk. Two derivations
     that choose different ones are compared at their intersection.
   - `lrPi_free`, `substitution_iff`.
@@ -196,6 +205,7 @@ candidates, and products a function space. The interpretation proper comes next.
     (`KA`), as the branch is only defined on valid values.
   - `KB`, `tm_accBeta`: it is also the value of the reduct.
 - `theories/Typing.v`: declarative typing and conversion, with `PROP : U`.
+  - `tmCum`, `cqCum`: cumulativity, for types and for their conversion.
   - Judgements do not mention the sort of types, and contexts (`ctx`) are lists of types. The rules
     which restrict a sort have premises of the form `A : tSort s`.
   - Products in `U` need a small domain (`tmProdSet`), those in `PROP` accept any
@@ -208,9 +218,9 @@ candidates, and products a function space. The interpretation proper comes next.
     are small.
   - `typing_closed`: well-typed terms are well scoped.
 - `theories/Fund.v`: `fundamental`, the fundamental lemma.
-  - Semantic contexts do assign a sort to each variable. The lemma holds for all assignments that make the
-    context valid (`STy`, `STm`), and gives a sort for the type. The sorts given by the premises of a
-    rule for the same type are equal by `hs_uniq`, a consequence of `irr_sort`.
+  - Everything is interpreted at sort `set` (`lift`, `STy`, `STm`), which contains all types by cumulativity. The rules
+    about proofs need the sort `prop`: `tm_at` goes back to it, by `irr_sort`.
+  - `tm_cum`: the rule of cumulativity.
 - `theories/Main.v`: its consequences.
   - `norm_tm`, `norm_ty`: well-typed terms and types have a deep normal form, at
     both sorts; `conv_tm`, `conv_ty`: convertible ones have equal normal forms, up
@@ -224,7 +234,8 @@ candidates, and products a function space. The interpretation proper comes next.
   - `canonicity_sig`: a closed element of `tSig A B` reduces to a `tPair`.
 - `theories/FundTest.v`: the polymorphic identity on `PROP`, applied to its own
   type; `False` in `PROP` eliminated into `U`; an induction on
-  `tNat` with a motive in `PROP`; a proposition quantifying over `U`; an accessibility
+  `tNat` with a motive in `PROP`; a proposition quantifying over `U`, also as an element of `U`; the identity on `U`
+  applied to that on `PROP`, by cumulativity; an accessibility
   proof for the empty order on `tNat`, eliminated into `tNat`, then into `PROP` with a motive that
   depends on the proof; a variable eliminated into `tNat`;
   a cast between equal types of `U`; an elimination of equality with a motive that depends
@@ -247,7 +258,8 @@ candidates, and products a function space. The interpretation proper comes next.
   `LR.v` and `Subst.v` address this.
 - In `Pred.v`, `set_pi` only allows products in `U` whose domain is in `U`, not in `PROP`: candidates are
   arbitrary there, so they do not tell that a type is a proposition. `LR.v` has both cases.
-- In `LR.v` there is no cumulativity: a type of sort `prop` is not one of sort `set`.
+- Cumulativity is only at universes: `A : PROP` gives `A : U`, but `PROP` is not a subtype of `U` under products, so a
+  function `f : A -> PROP` has to be eta-expanded to be one in `A -> U`.
 
 ## License
 

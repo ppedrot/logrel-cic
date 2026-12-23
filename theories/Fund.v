@@ -69,7 +69,7 @@ Proof.
 refine {| tmc := fun G r Hr => @mkPt G _ (cc (tyc eB G (bnd (tyc eA) Hr G hid (inst r a) (av ea Hr)) (bnd_VE HA Hr hid (av_ok ea Hr)))) (fv ef Hr G hid (inst r a) (av ea Hr) (av_ok ea Hr)) |}; intros G r Hr.
 pose proof (av_V2 _ _ ea _ _ Hr) as V; pose proof (fn_V2 HA HB Hr _ _ _ _ _ (proj1 (tm_ok ef _ _ Hr)) (proj2 (tm_ok ef _ _ Hr))) as F.
 split; [exact (inst_LR HA HB Hr _ _ (proj1 V) (av_ok ea Hr))|].
-exact (app_V2 _ _ _ _ _ _ _ hid _ (cc (tyc eA G r Hr)) _ _ (fun D w b v (k : okE (Ex b (tyc eA G r Hr) w v)) => cc (tyc eB D (bnd (tyc eA) Hr D w b v) (bnd_VE HA Hr w k))) _ _ _
+exact (app_V2 _ _ _ _ _ _ _ hid _ (cc (tyc eA G r Hr)) _ _ (fun D w b v (k : KX b (tyc eA G r Hr) w v) => cc (tyc eB D (bnd (tyc eA) Hr D w b v) (bnd_VE HA Hr w k))) _ _ _
   (proj1 Hr) (proj1 (Pi_ok HA _ HB _ _ Hr)) F V (proj1 (proj2 (proj1 V))) (av_ok ea Hr)).
 Defined.
 Definition tm_eta {f} A1 (ef : ETm Γ s f f (tProd A B)) : ETm Γ s (tLambda A1 (tApp (shf f) (tRel 0))) f (tProd A B).
@@ -99,7 +99,7 @@ intros G r Hr; pose proof (ty_ok (ty_empty Γ s) _ _ Hr) as H; destruct s; exact
 Defined.
 Definition tm_prod_set {Γ sA A C B D} (eA : ETm Γ set A C (tSort sA)) (eB : ETm (Γ ,, A @ sA) set B D (tSort set)) : ETm Γ set (tProd A B) (tProd C D) (tSort set).
 Proof.
-refine (tm_code set (fun G r Hr => mkU (cP no_leaf G G hid _ (Uc (sm sA (smf eA G r Hr))) _ _ (fun X w b v (k : okE (Ex b (tyc (univ_ty eA) G r Hr) w v)) =>
+refine (tm_code set (fun G r Hr => mkU (cP no_leaf G G hid _ (Uc (sm sA (smf eA G r Hr))) _ _ (fun X w b v (k : KX b (tyc (univ_ty eA) G r Hr) w v) =>
   Uc (sm set (smf eB X (bnd (tyc (univ_ty eA)) Hr X w b v) (bnd_VE (fun G r H => proj1 (ty_ok (univ_ty eA) G r H)) Hr w k)))))) _).
 intros G r Hr; exact (ty_ok (ty_pi (univ_ty eA) (univ_ty eB)) _ _ Hr).
 Defined.
@@ -112,7 +112,7 @@ Defined.
 
 Definition tm_sig_set {Γ sA sB A C B D} (eA : ETm Γ set A C (tSort sA)) (eB : ETm (Γ ,, A @ sA) set B D (tSort sB)) : ETm Γ set (tSig A B) (tSig C D) (tSort set).
 Proof.
-refine (tm_code set (fun G r Hr => mkU (cG no_leaf G G hid _ (Uc (sm sA (smf eA G r Hr))) _ _ (fun X w b v (k : okE (Ex b (tyc (univ_ty eA) G r Hr) w v)) =>
+refine (tm_code set (fun G r Hr => mkU (cG no_leaf G G hid _ (Uc (sm sA (smf eA G r Hr))) _ _ (fun X w b v (k : KX b (tyc (univ_ty eA) G r Hr) w v) =>
   Uc (sm sB (smf eB X (bnd (tyc (univ_ty eA)) Hr X w b v) (bnd_VE (fun G r H => proj1 (ty_ok (univ_ty eA) G r H)) Hr w k)))))) _).
 intros G r Hr; exact (ty_ok (ty_sig (univ_ty eA) (univ_ty eB)) _ _ Hr).
 Defined.
@@ -151,101 +151,71 @@ pose proof (proj1 (ty_ok e _ _ Hr)) as HA; pose proof (Q_rst _ _ _ _ _ _ u (LR_w
 Defined.
 
 (** * Sorts *)
-(* Judgements do not mention sorts. Semantically, a context is given with a sort for each of its types; it is written
-   [Δ], and [er Δ] is the context without them. In a valid one, a type has at most one sort. *)
-Fixpoint er (Δ : context) : ctx := match Δ with nil => nil | Datatypes.cons d Δ => cext (er Δ) (decl_type d) end.
+(* By cumulativity, a type of sort [prop] is also one of sort [set], with the same code. The judgements, which do not mention sorts,
+   are interpreted at sort [set]; the rules which need the sort [prop] go back to it by irrelevance across sorts, [irr_sort]. *)
+Definition ty_set {Γ s A B} (e : ETy Γ s A B) : ETy Γ set A B.
+Proof. refine {| tyc := tyc e |}; intros G r Hr; destruct (ty_ok e _ _ Hr) as (H1&H2&H3); destruct s; [exact (conj H1 (conj H2 H3))|exact (conj (lrCum _ _ _ _ _ H1) (conj (lrCum _ _ _ _ _ H2) H3))]. Defined.
+Definition tm_set {Γ s t u A} (e : ETm Γ s t u A) : ETm Γ set t u A.
+Proof. refine {| tmc := tmc e |}; intros G r Hr; destruct (tm_ok e _ _ Hr) as [H1 H2]; split; [destruct s; [exact H1|exact (lrCum _ _ _ _ _ H1)]|exact H2]. Defined.
+(* the rule of cumulativity: the code of a proposition is a small code *)
+Definition tm_cum {Γ s A B} (e : ETm Γ set A B (tSort s)) : ETm Γ set A B (tSort set) :=
+  tm_code set (fun G r Hr => sm s (smf e G r Hr)) (fun G r Hr => ty_ok (ty_set (univ_ty e)) G r Hr).
 Definition hs Δ s A : Prop := forall G (r : env G), VE Δ r -> exists V (c : bcode G V), LR s G r A _ c.
-Lemma hs_uniq {Δ s s' A} : IdE Δ -> hs Δ s A -> hs Δ s' A -> s = s'.
-Proof. intros (G&r&Hr&_) H H'; destruct (H _ _ Hr) as (V&c&K), (H' _ _ Hr) as (V'&c'&K'); exact (proj1 (irr_sort _ _ _ _ _ _ _ _ _ (proj1 Hr) K K')). Qed.
 Lemma hs_l {Δ s A B} (e : ETy Δ s A B) : hs Δ s A. Proof. intros G r Hr; eexists _, _; exact (proj1 (ty_ok e _ _ Hr)). Qed.
-Lemma hs_r {Δ s A B} (e : ETy Δ s A B) : hs Δ s B. Proof. intros G r Hr; eexists _, _; exact (proj1 (proj2 (ty_ok e _ _ Hr))). Qed.
-Lemma hs_t {Δ s t u A} (e : ETm Δ s t u A) : hs Δ s A. Proof. intros G r Hr; eexists _, _; exact (proj1 (tm_ok e _ _ Hr)). Qed.
-(* the types of the premises of eliminators *)
-Lemma hs_succ {Δ s P P'} (eP : ETy (Δ ,, tNat @ set) s P P') : hs Δ s (elimSuccHypTy P).
-Proof. intros G r Hr; eexists _, _; exact (proj2 (Pi_ok (HN Δ) _ (Hpi eP) _ _ Hr)). Qed.
-Lemma hs_rel {Δ sA A A'} (eA : ETy Δ sA A A') : hs Δ set (accRelTy A).
-Proof. intros G r Hr; eexists _, _; exact (cR_LR _ _ _ _ _ _ (proj1 Hr) (proj1 (ty_ok eA _ _ Hr))). Qed.
 Lemma hs_inv {Δ sA A A' R R' x x'} (eA : ETy Δ sA A A') (eR : ETm Δ set R R' (accRelTy A)) (ex : ETm Δ sA x x' A) : hs Δ prop (accInvTy A R x).
 Proof. intros G r Hr; eexists _, _; exact (proj2 (inv_ok eA eR ex Hr)). Qed.
-Lemma hs_br {Δ sA s A A' R R' P P'} (eA : ETy Δ sA A A') (eR : ETm Δ set R R' (accRelTy A)) (eP : ETy (Δ ,, A @ sA ,, accMotTy A R @ prop) s P P') : hs Δ s (elimAccHypTy A R P).
-Proof. intros G r Hr; eexists _, _; exact (br_ty eA eR eP Hr). Qed.
-Lemma hs_rfl {Δ sA s A A' x x' P P'} (eA : ETy Δ sA A A') (ex : ETm Δ sA x x' A) (eP : ETy (Δ ,, A @ sA ,, idMotTy A x @ prop) s P P') : hs Δ s P[(tRefl A x) .: x..].
-Proof. intros G r Hr; eexists _, _; exact (J_LR eA ex eP Hr (tm_l ex) (tm_refl (ty_l eA) (tm_l ex))). Qed.
-Lemma hs_sub {Δ sA s A A' B B' a a'} (eA : ETy Δ sA A A') (eB : ETy (Δ ,, A @ sA) s B B') (ea : ETm Δ sA a a' A) : hs Δ s B[a..].
-Proof. exact (hs_l (ty_subst eA eB ea)). Qed.
+(* a type of two sorts has the same elements at both *)
+Definition tm_at {Δ s s' t u A} (h : hs Δ s' A) (e : ETm Δ s t u A) : ETm Δ s' t u A.
+Proof.
+refine {| tmc := tmc e |}; intros G r Hr; destruct (tm_ok e _ _ Hr) as [H1 H2]; split; [|exact H2]; destruct (h _ _ Hr) as (V&c&K).
+exact (LR_Q _ _ _ _ _ _ _ _ (proj1 Hr) K (irr_sort _ _ _ _ _ _ _ _ _ (proj1 Hr) K H1)).
+Defined.
+(* the last type of a context, when it has sort [s'] *)
+Lemma VE_set {Γ A s G} {r : env G} : VE (Γ ,, A @ s) r -> VE (Γ ,, A @ set) r.
+Proof. destruct s; [exact (fun H => H)|]; intros [Hr [H1 H2]]; exact (conj Hr (conj H1 (lrCum _ _ _ _ _ H2))). Qed.
+Definition ctx_at {Γ A s B B'} s' (e : ETy (Γ ,, A @ set) s B B') : ETy (Γ ,, A @ s') s B B' :=
+  {| tyc := fun G r Hr => tyc e G r (VE_set Hr); ty_ok := fun G r Hr => ty_ok e G r (VE_set Hr) |}.
+
+(** ** Rules at sort [set] *)
+Definition s_emptyElim {Γ s P P' e e'} (eP : ETy (Γ ,, tEmpty s @ set) set P P') (ee : ETm Γ set e e' (tEmpty s)) : ETm Γ set (tEmptyElim P e) (tEmptyElim P' e') P[e..] :=
+  empty_elim (ctx_at s eP) _ _ (tm_at (hs_l (ty_empty Γ s)) ee).
+Section Acc.
+Context {Γ : context} {A A' R R' x x' : term} (eA : ETy Γ set A A') (eR : ETm Γ set R R' (accRelTy A)) (ex : ETm Γ set x x' A).
+Definition s_accIntro {f f'} (ef : ETm Γ set f f' (accInvTy A R x)) : ETm Γ set (tAccIntro A R x f) (tAccIntro A' R' x' f') (tAcc A R x) :=
+  tm_set (tm_accIntro eA eR ex _ _ _ _ _ _ (tm_at (hs_inv eA eR ex) ef)).
+Context {P P' F F' : term} (eP : ETy (Γ ,, A @ set ,, accMotTy A R @ set) set P P') (eF : ETm Γ set F F' (elimAccHypTy A R P)).
+Definition s_accElim {p p'} (ep : ETm Γ set p p' (tAcc A R x)) : ETm Γ set (tAccElim A R P F x p) (tAccElim A' R' P' F' x' p') P[p .: x..] :=
+  tm_accElim eA eR ex (ctx_at prop eP) eF (tm_at (hs_l (ty_acc eA eR ex)) ep).
+Definition s_accBeta {f} (ef : ETm Γ set f f (accInvTy A R x)) : ETm Γ set (tAccElim A R P F x (tAccIntro A R x f)) (accRed A R P F x f) P[(tAccIntro A R x f) .: x..] :=
+  tm_accBeta eA eR ex (ctx_at prop eP) eF (tm_at (hs_inv eA eR ex) ef).
+End Acc.
+Definition s_idElim {Γ A A' x x' P P' hr hr' y y' e e'} (eA : ETy Γ set A A') (ex : ETm Γ set x x' A) (eP : ETy (Γ ,, A @ set ,, idMotTy A x @ set) set P P')
+  (eh : ETm Γ set hr hr' P[(tRefl A x) .: x..]) (ey : ETm Γ set y y' A) (ee : ETm Γ set e e' (tId A x y)) : ETm Γ set (tIdElim A x P hr y e) (tIdElim A' x' P' hr' y' e') P[e .: y..] :=
+  tm_idElim eA ex (ctx_at prop eP) eh ey (tm_at (hs_l (ty_id eA ex ey)) ee).
 
 (** * Fundamental lemma *)
-(* a type has some sort for all sorts of the variables which make the context valid *)
-Definition SCx (Γ : ctx) : Type := { Δ : context & ((er Δ = Γ) * IdE Δ)%type }.
-Definition STy (Γ : ctx) A B : Type := forall Δ, er Δ = Γ -> IdE Δ -> { s & ETy Δ s A B }.
-Definition STm (Γ : ctx) t u A : Type := forall Δ, er Δ = Γ -> IdE Δ -> { s & ETm Δ s t u A }.
-Lemma in_ct_er Δ n A : in_ct (er Δ) n A -> { s & in_ctx Δ n A s }.
-Proof.
-remember (er Δ) as Γ eqn:e; intros H; revert Δ e; induction H as [Γ A|Γ A B n H IH]; intros [|[A' s'] Δ] e; try discriminate; injection e; intros; subst.
-- exists s'; constructor.
-- destruct (IH _ eq_refl) as [s K]; exists s; now constructor.
-Qed.
-(* two sorts of the same type are equal *)
-Ltac uq I H H' := let e := fresh in pose proof (hs_uniq I H H') as e; lazymatch type of e with ?x = ?x => fail | _ => subst end.
-Ltac sorts := match goal with
-| I : IdE ?D, e : ETy ?D _ ?A _, e' : ETy ?D _ ?A _ |- _ => uq I (hs_l e) (hs_l e')
-| I : IdE ?D, e : ETy ?D _ ?A _, e' : ETy ?D _ _ ?A |- _ => uq I (hs_l e) (hs_r e')
-| I : IdE ?D, e : ETy ?D _ ?A _, e' : ETm ?D _ _ _ ?A |- _ => uq I (hs_l e) (hs_t e')
-| I : IdE ?D, e : ETm ?D _ _ _ ?A, e' : ETm ?D _ _ _ ?A |- _ => uq I (hs_t e) (hs_t e')
-| I : IdE ?D, e : ETm ?D _ _ _ (tSort ?s) |- _ => uq I (hs_l (ty_sort D s)) (hs_t e)
-| I : IdE ?D, e : ETm ?D _ _ _ tNat |- _ => uq I (hs_l (ty_nat D)) (hs_t e)
-| I : IdE ?D, e : ETm ?D _ _ _ (tEmpty ?s) |- _ => uq I (hs_l (ty_empty D s)) (hs_t e)
-| I : IdE ?D, eA : ETy ?D ?sA ?A _, eB : ETy (?D ,, ?A @ ?sA) _ ?B _, e : ETm ?D _ _ _ (tProd ?A ?B) |- _ => uq I (hs_l (ty_pi (ty_l eA) (ty_l eB))) (hs_t e)
-| I : IdE ?D, eA : ETy ?D ?sA ?A _, eB : ETy (?D ,, ?A @ ?sA) _ ?B _, e : ETm ?D _ _ _ (tSig ?A ?B) |- _ => uq I (hs_l (ty_sig (ty_l eA) (ty_l eB))) (hs_t e)
-| I : IdE ?D, eA : ETy ?D ?sA ?A _, eB : ETy (?D ,, ?A @ ?sA) _ ?B _, ea : ETm ?D ?sA ?a _ ?A, e : ETm ?D _ _ _ ?B[?a..] |- _ => uq I (hs_sub eA eB ea) (hs_t e)
-| I : IdE ?D, eP : ETy (?D ,, tNat @ set) _ ?P _, e : ETm ?D _ _ _ ?P[tZero..] |- _ => uq I (hs_sub (ty_nat D) eP (tm_zero D)) (hs_t e)
-| I : IdE ?D, eP : ETy (?D ,, tNat @ set) _ ?P _, e : ETm ?D _ _ _ (elimSuccHypTy ?P) |- _ => uq I (hs_succ eP) (hs_t e)
-| I : IdE ?D, eA : ETy ?D _ ?A _, e : ETm ?D _ _ _ (accRelTy ?A) |- _ => uq I (hs_rel eA) (hs_t e)
-| I : IdE ?D, eA : ETy ?D ?sA ?A _, eR : ETm ?D set ?R _ (accRelTy ?A), ex : ETm ?D ?sA ?x _ ?A, e : ETm ?D _ _ _ (tAcc ?A ?R ?x) |- _ => uq I (hs_l (ty_acc eA eR ex)) (hs_t e)
-| I : IdE ?D, eA : ETy ?D ?sA ?A _, eR : ETm ?D set ?R _ (accRelTy ?A), ex : ETm ?D ?sA ?x _ ?A, e : ETm ?D _ _ _ (accInvTy ?A ?R ?x) |- _ => uq I (hs_inv eA eR ex) (hs_t e)
-| I : IdE ?D, eA : ETy ?D ?sA ?A _, eR : ETm ?D set ?R _ (accRelTy ?A), eP : ETy (?D ,, ?A @ ?sA ,, _ @ prop) _ ?P _, e : ETm ?D _ _ _ (elimAccHypTy ?A ?R ?P) |- _ =>
-    uq I (hs_br eA eR eP) (hs_t e)
-| I : IdE ?D, eA : ETy ?D ?sA ?A _, ex : ETm ?D ?sA ?x _ ?A, ey : ETm ?D ?sA ?y _ ?A, e : ETm ?D _ _ _ (tId ?A ?x ?y) |- _ => uq I (hs_l (ty_id eA ex ey)) (hs_t e)
-| I : IdE ?D, eA : ETy ?D ?sA ?A _, ex : ETm ?D ?sA ?x _ ?A, eP : ETy (?D ,, ?A @ ?sA ,, _ @ prop) _ ?P _, e : ETm ?D _ _ _ ?P[(tRefl ?A ?x) .: ?x..] |- _ =>
-    uq I (hs_rfl eA ex eP) (hs_t e)
-end.
-(* the semantic judgement given by a premise, once the last type of its context has a sort *)
-Ltac open D I := match goal with
-| X : STy ?G _ _ |- _ => unify G (er D); destruct (X D eq_refl I) as [? ?]; clear X
-| X : STm ?G _ _ _ |- _ => unify G (er D); destruct (X D eq_refl I) as [? ?]; clear X
-end.
-Ltac prem := match goal with
-| I : IdE ?D |- _ => progress (repeat open D I)
-| I : IdE ?D, X : STy (cext (er ?D) tNat) _ _ |- _ => pose proof (id_cons I (ty_nat D)); open (D ,, tNat @ set) (id_cons I (ty_nat D))
-| I : IdE ?D, X : STy (cext (er ?D) (tEmpty ?s)) _ _ |- _ => open (D ,, tEmpty s @ s) (id_cons I (ty_empty D s))
-| I : IdE ?D, e : ETy ?D ?s ?A _, X : STy (cext (er ?D) ?A) _ _ |- _ => pose proof (id_cons I (ty_l e))
-| I : IdE ?D, e : ETy ?D ?s ?A _, X : STm (cext (er ?D) ?A) _ _ _ |- _ => pose proof (id_cons I (ty_l e))
-| I : IdE ?D, e : ETm ?D set ?A ?B (tSort ?s), X : STm (cext (er ?D) ?A) _ _ _ |- _ => pose proof (id_cons I (ty_l (univ_ty e)))
-| I : IdE ?D, eA : ETy ?D _ ?A _, eR : ETm ?D set ?R _ (accRelTy ?A), X : STy (cext (cext (er ?D) ?A) (accMotTy ?A ?R)) _ _ |- _ =>
-    pose proof (id_cons (id_cons I (ty_l eA)) (ty_l (AccRules.eI eA eR)))
-| I : IdE ?D, eA : ETy ?D ?sA ?A _, ex : ETm ?D ?sA ?x _ ?A, X : STy (cext (cext (er ?D) ?A) (idMotTy ?A ?x)) _ _ |- _ =>
-    pose proof (id_cons (id_cons I (ty_l eA)) (ty_l (Id.eI eA ex)))
-end.
-(* the common premises of the rules of accessibility *)
-Ltac accr k := match goal with eA : ETy ?G ?sA ?A _, eR : ETm ?G set _ _ (accRelTy ?A), ex : ETm ?G ?sA _ _ ?A |- _ => k eA eR ex end.
+Fixpoint lift (Γ : ctx) : context := match Γ with nil => ε | Datatypes.cons A Γ => lift Γ ,, A @ set end.
+Definition SCx (Γ : ctx) : Type := IdE (lift Γ).
+Definition STy (Γ : ctx) A B : Type := ETy (lift Γ) set A B.
+Definition STm (Γ : ctx) t u A : Type := ETm (lift Γ) set t u A.
+Lemma in_ct_lift Γ n A : in_ct Γ n A -> in_ctx (lift Γ) n A set.
+Proof. induction 1; cbn; now constructor. Qed.
 Theorem fundamental : (forall Γ, [ ⊢ Γ ] -> SCx Γ) * ((forall Γ A, [ Γ ⊢ A ] -> STy Γ A A) * ((forall Γ t A, [ Γ ⊢ t : A ] -> STm Γ t t A) *
   ((forall Γ A B, [ Γ ⊢ A ≡ B ] -> STy Γ A B) * (forall Γ t u A, [ Γ ⊢ t ≡ u : A ] -> STm Γ t u A)))).
 Proof.
-apply (typing_r SCx (fun Γ A => STy Γ A A) (fun Γ t A => STm Γ t t A) STy STm); intros.
-1: exists nil; split; [reflexivity|exact id_nil].
-1: match goal with X : SCx _, X' : STy _ _ _ |- _ => destruct X as (Δ&<-&I); destruct (X' Δ eq_refl I) as [s eA]; exists (Δ ,, A @ s); split; [reflexivity|exact (id_cons I eA)] end.
-all: intros Δ ? I; subst; repeat (first [progress (repeat sorts)|prem]).
-all: try match goal with H : in_ct _ _ _ |- _ => destruct (in_ct_er _ _ _ H) end; eexists.
+apply (typing_r SCx (fun Γ A => STy Γ A A) (fun Γ t A => STm Γ t t A) STy STm); intros; unfold SCx, STy, STm in *; cbn [lift cext] in *.
+- exact id_nil.
+- eapply id_cons; eassumption.
 - apply ty_sort.
 - apply ty_nat.
-- apply ty_empty.
+- exact (ty_set (ty_empty _ _)).
 - eapply ty_pi; eassumption.
 - eapply ty_sig; eassumption.
-- eapply univ_ty; eassumption.
-- apply tm_var; eassumption.
+- eapply ty_set, univ_ty; eassumption.
+- apply tm_var, in_ct_lift; assumption.
 - apply tm_prop.
 - apply tm_nat.
-- eapply tm_prod_set; eassumption.
+- eapply tm_prod_set; [eapply tm_cum|]; eassumption.
 - eapply tm_prod_prop; eassumption.
 - eapply tm_lam; eassumption.
 - eapply tm_app; eassumption.
@@ -253,27 +223,28 @@ all: try match goal with H : in_ct _ _ _ |- _ => destruct (in_ct_er _ _ _ H) end
 - now apply tm_succ.
 - eapply elim_tm; eassumption.
 - apply tm_empty.
-- eapply empty_elim; eassumption.
+- eapply s_emptyElim; eassumption.
 - eapply tm_acc; eassumption.
-- accr ltac:(fun eA eR ex => match goal with ef : ETm _ prop _ _ (accInvTy _ _ _) |- _ => exact (tm_accIntro eA eR ex _ _ _ _ _ _ ef) end).
-- accr ltac:(fun eA eR ex => match goal with eP : ETy (_ ,, _ @ _ ,, _ @ prop) _ _ _, eF : ETm _ _ _ _ (elimAccHypTy _ _ _), ep : ETm _ prop _ _ (tAcc _ _ _) |- _ => exact (tm_accElim eA eR ex eP eF ep) end).
+- eapply s_accIntro; eassumption.
+- eapply s_accElim; eassumption.
 - eapply tm_id; eassumption.
-- eapply tm_refl; eassumption.
-- eapply tm_idElim; eassumption.
-- eapply tm_sig_set; eassumption.
+- eapply tm_set, tm_refl; eassumption.
+- eapply s_idElim; eassumption.
+- eapply tm_sig_set; eapply tm_cum; eassumption.
 - eapply tm_pair; eassumption.
 - eapply tm_fst; eassumption.
 - eapply tm_snd; eassumption.
 - eapply tm_conv; eassumption.
+- eapply tm_cum; eassumption.
 - eapply ty_pi; eassumption.
 - eapply ty_sig; eassumption.
 - eassumption.
-- eapply univ_ty; eassumption.
+- eapply ty_set, univ_ty; eassumption.
 - eapply ty_sym; eassumption.
 - eapply ty_trans; eassumption.
 - eapply tm_beta; eassumption.
 - eapply tm_eta; eassumption.
-- eapply tm_prod_set; eassumption.
+- eapply tm_prod_set; [eapply tm_cum|]; eassumption.
 - eapply tm_prod_prop; eassumption.
 - eapply tm_app; eassumption.
 - eapply tm_lam; eassumption.
@@ -281,16 +252,16 @@ all: try match goal with H : in_ct _ _ _ |- _ => destruct (in_ct_er _ _ _ H) end
 - eapply elim_tm; eassumption.
 - eapply elim_zero; eassumption.
 - eapply elim_succ; eassumption.
-- eapply empty_elim; eassumption.
+- eapply s_emptyElim; eassumption.
 - eapply tm_acc; eassumption.
-- accr ltac:(fun eA eR ex => match goal with ef : ETm _ prop _ _ (accInvTy _ _ _) |- _ => exact (tm_accIntro eA eR ex _ _ _ _ _ _ ef) end).
-- accr ltac:(fun eA eR ex => match goal with eP : ETy (_ ,, _ @ _ ,, _ @ prop) _ _ _, eF : ETm _ _ _ _ (elimAccHypTy _ _ _), ep : ETm _ prop _ _ (tAcc _ _ _) |- _ => exact (tm_accElim eA eR ex eP eF ep) end).
-- accr ltac:(fun eA eR ex => match goal with eP : ETy (_ ,, _ @ _ ,, _ @ prop) _ _ _, eF : ETm _ _ _ _ (elimAccHypTy _ _ _), ef : ETm _ prop _ _ (accInvTy _ _ _) |- _ => exact (tm_accBeta eA eR ex eP eF ef) end).
+- eapply s_accIntro; eassumption.
+- eapply s_accElim; eassumption.
+- eapply s_accBeta; eassumption.
 - eapply tm_id; eassumption.
-- eapply tm_refl; eassumption.
-- eapply tm_idElim; eassumption.
+- eapply tm_set, tm_refl; eassumption.
+- eapply s_idElim; eassumption.
 - eapply tm_idBeta; eassumption.
-- eapply tm_sig_set; eassumption.
+- eapply tm_sig_set; eapply tm_cum; eassumption.
 - match goal with eA : ETy ?G ?sA ?A _, eB : ETy (?G ,, ?A @ ?sA) _ ?B _ |- ETm _ _ _ _ (tSig ?A ?B) => eapply (tm_pair eA eB); eassumption end.
 - eapply tm_fst; eassumption.
 - eapply tm_snd; eassumption.
@@ -301,5 +272,6 @@ all: try match goal with H : in_ct _ _ _ |- _ => destruct (in_ct_er _ _ _ H) end
 - eapply tm_conv; eassumption.
 - eapply tm_sym; eassumption.
 - eapply tm_trans; eassumption.
+- eapply tm_cum; eassumption.
 Qed.
 Print Assumptions fundamental.

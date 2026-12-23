@@ -16,11 +16,12 @@ Proof. intros H; exact (q_trans _ _ _ _ (Q_hid _ _ c (q_l _ _ _ H)) H). Qed.
 (* the principle for one variable *)
 Definition DS G {V0} (d : bcode G V0) : Prop := forall (r : env G) u v, okenv r -> VAL G r u _ d v -> STB r u d v ->
   forall t V (c : bcode G V) g, VAL G (cons (Ent (inst r u) d v) (rste hid r)) t _ c g -> VAL G r t[u..] _ c g.
-(* it holds at the domain of all products to which a restriction of the code is equivalent, hereditarily in codomains and components *)
+(* it holds at the domain of all products to which a restriction of the code is equivalent, hereditarily in codomains and components. Nothing
+   is needed for propositions, whose elements are all valid: the domains of equivalent products of propositions are unrelated *)
 Inductive HS : forall G V, bcode G V -> Prop := HSi G V (c : bcode G V) :
-  (forall X (w : X ⊑ G) G0 (w0 : X ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v), bcode D (Vf D w b v k)),
-     Q (rc w c) (cPi X G0 w0 a f) -> DS X (rc w0 a) /\ forall b v k, okE (Ent b (rc w0 a) v) -> HS X _ (f X w0 b v k)) ->
-  (forall X (w : X ⊑ G) G0 (w0 : X ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v), bcode D (Vf D w b v k)),
+  (forall X (w : X ⊑ G) G0 (w0 : X ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v b v), bcode D (Vf D w b v k)),
+     Q (rc w c) (cPi X G0 w0 a f) -> plh (cPi X G0 w0 a f) \/ DS X (rc w0 a) /\ forall b v k, okE (Ent b (rc w0 a) v) -> HS X _ (f X w0 b v k)) ->
+  (forall X (w : X ⊑ G) G0 (w0 : X ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v b v), bcode D (Vf D w b v k)),
      Q (rc w c) (cSg X G0 w0 a f) -> HS X _ (rc w0 a) /\ forall b v k, okE (Ent b (rc w0 a) v) -> HS X _ (f X w0 b v k)) -> HS G V c.
 Lemma HS_Q G V (c : bcode G V) V' (c' : bcode G V') : HS G V c -> Q c c' -> HS G V' c'.
 Proof.
@@ -28,14 +29,20 @@ destruct 1 as [G V c H Hg]; intros Hc; constructor; [intros X w G0 w0 Va a Ka Vf
 - exact (H X w G0 w0 Va a Ka Vf f (q_trans _ _ _ _ (Q_rst _ _ _ _ _ _ w Hc) HP)).
 - exact (Hg X w G0 w0 Va a Ka Vf f (q_trans _ _ _ _ (Q_rst _ _ _ _ _ _ w Hc) HP)).
 Qed.
-Lemma HS_pi G G0 (w0 : G ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v), bcode D (Vf D w b v k)) :
-  wf (cPi G G0 w0 a f) -> HS G _ (cPi G G0 w0 a f) -> DS G (rc w0 a) /\ forall b v k, okE (Ent b (rc w0 a) v) -> HS G _ (f G w0 b v k).
+Lemma HS_pi G G0 (w0 : G ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v b v), bcode D (Vf D w b v k)) :
+  wf (cPi G G0 w0 a f) -> HS G _ (cPi G G0 w0 a f) -> plh (cPi G G0 w0 a f) \/ DS G (rc w0 a) /\ forall b v k, okE (Ent b (rc w0 a) v) -> HS G _ (f G w0 b v k).
 Proof.
-assert (K : forall V (c : bcode G V), HS G V c -> Q c (cPi G G0 w0 a f) -> DS G (rc w0 a) /\ forall b v k, okE (Ent b (rc w0 a) v) -> HS G _ (f G w0 b v k)).
+assert (K : forall V (c : bcode G V), HS G V c -> Q c (cPi G G0 w0 a f) -> plh (cPi G G0 w0 a f) \/ DS G (rc w0 a) /\ forall b v k, okE (Ent b (rc w0 a) v) -> HS G _ (f G w0 b v k)).
 { destruct 1 as [G V c H _]; intros HP; exact (H G hid G0 w0 Va a Ka Vf f (q_trans _ _ _ _ (Q_hid _ _ c (q_l _ _ _ HP)) HP)). }
 intros Hc H; exact (K _ _ H Hc).
 Qed.
-Lemma HS_sg G G0 (w0 : G ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v), bcode D (Vf D w b v k)) :
+Lemma pl_rc G V (c : bcode G V) D (w : D ⊑ G) : plh c -> plh (rc w c).
+Proof. intros H; pose proof (pl_rst U_leaf c _ hid D w H) as K; destruct c; exact K. Qed.
+Lemma pl_HS G V (c : bcode G V) : plh c -> HS G V c.
+Proof.
+intros H; constructor; [intros X w G0 w0 Va a Ka Vf f HP; left|intros X w G0 w0 Va a Ka Vf f HP; exfalso]; exact (pl_Q _ _ _ _ _ HP (pl_rc _ _ _ _ w H)).
+Qed.
+Lemma HS_sg G G0 (w0 : G ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v b v), bcode D (Vf D w b v k)) :
   wf (cSg G G0 w0 a f) -> HS G _ (cSg G G0 w0 a f) -> HS G _ (rc w0 a) /\ forall b v k, okE (Ent b (rc w0 a) v) -> HS G _ (f G w0 b v k).
 Proof.
 assert (K : forall V (c : bcode G V), HS G V c -> Q c (cSg G G0 w0 a f) -> HS G _ (rc w0 a) /\ forall b v k, okE (Ent b (rc w0 a) v) -> HS G _ (f G w0 b v k)).
@@ -144,7 +151,7 @@ pose proof (proj1 (Hr n)) as Hc; pose proof (EQ_hidl _ _ _ _ _ _ _ _ (EQ_refl _ 
 Qed.
 
 (** * The main induction *)
-Lemma apply_val G (r : env G) t u G0 (w0 : G ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v), bcode D (Vf D w b v k)) g v :
+Lemma apply_val G (r : env G) t u G0 (w0 : G ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v b v), bcode D (Vf D w b v k)) g v :
   DS G (rc w0 a) -> okenv r -> wf (rc w0 a) -> VAL G r t _ (cPi G G0 w0 a f) g -> VAL G r u _ (rc w0 a) v -> STB r u (rc w0 a) v ->
   forall k, VAL G r (tApp t u) _ (f G w0 (inst r u) v k) (g G hid (inst r u) v k).
 Proof.
@@ -181,21 +188,23 @@ apply LR_mut.
   rewrite !(SUB_inst _ _ _ _ _ H); exact He.
 - intros so G r A C V c HN IH HC σ r' Hr Hr' H; destruct (IH σ r' Hr Hr' H) as [K|[_ K]]; [exact (lrNeP _ _ _ _ C _ _ K HC)|].
   exact (LR_Q _ _ _ _ _ _ _ _ Hr' (VAL_inv _ _ _ _ _ _ K) HC).
+- intros G r A V c _ IH σ r' Hr Hr' H; apply lrCum; exact (IH _ _ Hr Hr' H).
 - intros G r A l S V c HN IH HC σ r' Hr Hr' H; destruct (IH σ r' Hr Hr' H) as [K|[_ K]]; [exact (lrNeU _ _ _ l S _ _ K HC)|].
   exact (LR_Q _ _ _ _ _ _ _ _ Hr' (VAL_inv _ _ _ _ _ _ K) HC).
 - intros G r n V c v Hv σ r' Hr Hr' H; cbn; destruct (H n) as [H1 [(m&H2&H3)|(H2&H3&_)]].
   + left; rewrite H2; constructor; exact (EQ_tm _ _ _ _ _ _ _ _ _ _ _ Hv (proj1 H3) (proj2 H3)).
   + right; split; [exact (HS_Q _ _ _ _ _ H2 (proj1 Hv))|].
     refine (VAL_sim _ _ _ _ _ _ _ _ _ _ Hr' _ H3); rewrite H1; exact Hv.
-- intros G r n u G0 w0 Va a Ka Vf f g v k V c v' HN0 IHn _ IHu Hu Hv σ r' Hr Hr' H.
-  destruct (NE_ok _ _ _ _ _ _ HN0 Hr) as [Hs _]; pose proof ((pi_dom _ _ _ _ _ _ Hs) G hid) as Ha; change (wf (rc w0 a)) in Ha.
+- intros G r n u G0 w0 Va a Ka Vf f g v k V c v' Hs HN0 IHn _ IHu Hu Hv σ r' Hr Hr' H.
+  pose proof ((pi_dom _ _ _ _ _ _ Hs) G hid) as Ha; change (wf (rc w0 a)) in Ha.
   pose proof (STB_sub _ _ _ _ _ _ _ _ Hr Hr' H Ha Hu) as Hu'; specialize (IHu _ _ Hr Hr' H).
   assert (HI : exists k', EQ (inst r' (subst_term σ (tApp n u))) (f G w0 (inst r' (subst_term σ u)) v k') (g G hid (inst r' (subst_term σ u)) v k') c v').
   { rewrite !(SUB_inst _ _ _ _ _ H); exists k; exact Hv. }
   destruct HI as [k' He].
   destruct (IHn _ _ Hr Hr' H) as [K|[HH K]].
-  + left; exact (neApp G r' _ _ G0 w0 _ a _ _ f g v k' _ c v' K IHu Hu' He).
-  + right; destruct (HS_pi _ _ _ _ _ _ _ _ Hs HH) as [HD HC].
+  + left; exact (neApp G r' _ _ G0 w0 _ a _ _ f g v k' _ c v' Hs K IHu Hu' He).
+  + right; destruct (HS_pi _ _ _ _ _ _ _ _ (S_Q _ _ _ _ _ _ Hs) HH) as [HP|[HD HC]].
+    { assert (Hp : plh c) by exact (pl_Q _ _ _ _ _ (proj1 Hv) (HP G hid (inst r u) v k)); split; [exact (pl_HS _ _ _ Hp)|exact (VAL_pl _ _ _ Hp _ _ _)]. }
     split; [exact (HS_Q _ _ _ _ _ (HC _ v k (conj Ha (proj1 Hu))) (proj1 Hv))|].
     exact (VAL_sim _ _ _ _ _ _ _ _ _ _ Hr' He (apply_val G r' _ _ G0 w0 _ a _ _ f g v HD Hr' Ha K IHu Hu' k')).
 - intros s G r P a b n V0 c0 V c v Hn HL IH Hc He σ r' Hr Hr' H; left.
@@ -245,7 +254,7 @@ apply LR_mut.
   + exact Hs.
   + exact (STB_sub _ _ _ _ _ _ (cSg G G0 w0 a f) g Hr Hr' H Hs Hu).
   + exact (IH1 _ _ Hr Hr' H).
-  + refine (eq_ind_r (fun z => forall (k : Ka G w0 z (g1 g G hid)) (q : gR g G hid z), VAL G r' (tSnd (subst_term σ u)) _ (f G w0 z (g1 g G hid) k) (g2 g G hid z k q)) _ (SUB_inst _ _ _ _ (tFst u) H)).
+  + refine (eq_ind_r (fun z => forall (k : Ka G w0 z (g1 g G hid) z (g1 g G hid)) (q : gR g G hid z), VAL G r' (tSnd (subst_term σ u)) _ (f G w0 z (g1 g G hid) k) (g2 g G hid z k q)) _ (SUB_inst _ _ _ _ (tFst u) H)).
     intros k q; exact (IH2 k q _ _ Hr Hr' H).
 Qed.
 
@@ -260,9 +269,9 @@ intros [|n]; [exact (SUB_one _ _ _ _ _ _ Hr Hh Hu Hs 0)|split; [symmetry; apply 
 Qed.
 (* the content of [HS], without assuming that the code itself is well-formed *)
 Definition HB G V (c : bcode G V) : Prop :=
-  (forall X (w : X ⊑ G) G0 (w0 : X ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v), bcode D (Vf D w b v k)),
-    Q (rc w c) (cPi X G0 w0 a f) -> DS X (rc w0 a) /\ forall b v k, okE (Ent b (rc w0 a) v) -> HS X _ (f X w0 b v k)) /\
-  (forall X (w : X ⊑ G) G0 (w0 : X ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v), bcode D (Vf D w b v k)),
+  (forall X (w : X ⊑ G) G0 (w0 : X ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v b v), bcode D (Vf D w b v k)),
+    Q (rc w c) (cPi X G0 w0 a f) -> plh (cPi X G0 w0 a f) \/ DS X (rc w0 a) /\ forall b v k, okE (Ent b (rc w0 a) v) -> HS X _ (f X w0 b v k)) /\
+  (forall X (w : X ⊑ G) G0 (w0 : X ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v b v), bcode D (Vf D w b v k)),
     Q (rc w c) (cSg X G0 w0 a f) -> HS X _ (rc w0 a) /\ forall b v k, okE (Ent b (rc w0 a) v) -> HS X _ (f X w0 b v k)).
 Lemma HB_HS G V (c : bcode G V) : HB G V c -> forall X (w : X ⊑ G) V' (c' : bcode X V'), Q (rc w c) c' -> HS X V' c'.
 Proof.
@@ -274,17 +283,18 @@ Qed.
 Lemma HB_all G V (c : bcode G V) : HB G V c.
 Proof.
 induction c as [G P|G|G so|G l|G G0 w0 Va a IHa Ka Vf f IHf|G G0 w0 Va a IHa Ka Vf f IHf]; (split; [intros X w G1 w1 Va1 a1 Ka1 Vf1 f1 H|intros X w G1 w1 Va1 a1 Ka1 Vf1 f1 H]); try (destruct H; fail).
-- change (Q (cPi X G0 (w ∘ w0) a f) (cPi X G1 w1 a1 f1)) in H.
+- left; exact (proj1 (proj2 H)).
+- destruct H as [H|H]; [left; exact (proj1 (proj2 H))|right]; change (Sq (cPi X G0 (w ∘ w0) a f) (cPi X G1 w1 a1 f1)) in H.
   pose proof ((pi_dom _ _ _ _ _ _ H) X hid) as Ha; change (Q (rc (w ∘ w0) a) (rc w1 a1)) in Ha.
   split; [exact (HS_DS _ _ _ (q_r _ _ _ Ha) (HB_HS _ _ _ IHa _ _ _ _ Ha))|]; intros b v k [_ Hb].
   destruct (e_from _ _ _ Ha Hb) as [v0 Hv].
-  pose proof (proj2 (pi_K _ _ _ (q_l _ _ _ H) X hid _ _) (conj (q_l _ _ _ Ha) (e_l _ _ _ Ha Hv))) as k0.
+  pose proof (proj2 (pi_K _ _ _ (S_l _ _ _ _ _ _ H) X hid _ _) (conj (q_l _ _ _ Ha) (e_l _ _ _ Ha Hv))) as k0.
   exact (HB_HS _ _ _ (IHf X (w ∘ w0) b v0 k0) _ hid _ _ (Q_hidl _ _ _ _ _ (app_Q _ _ _ _ _ _ _ _ _ _ H Hv k0 k))).
 - change (Q (cSg X G0 (w ∘ w0) a f) (cSg X G1 w1 a1 f1)) in H; apply sg_P in H.
   pose proof ((pi_dom _ _ _ _ _ _ H) X hid) as Ha; change (Q (rc (w ∘ w0) a) (rc w1 a1)) in Ha.
   split; [exact (HB_HS _ _ _ IHa _ _ _ _ Ha)|]; intros b v k [_ Hb].
   destruct (e_from _ _ _ Ha Hb) as [v0 Hv].
-  pose proof (proj2 (pi_K _ _ _ (q_l _ _ _ H) X hid _ _) (conj (q_l _ _ _ Ha) (e_l _ _ _ Ha Hv))) as k0.
+  pose proof (proj2 (pi_K _ _ _ (S_l _ _ _ _ _ _ H) X hid _ _) (conj (q_l _ _ _ Ha) (e_l _ _ _ Ha Hv))) as k0.
   exact (HB_HS _ _ _ (IHf X (w ∘ w0) b v0 k0) _ hid _ _ (Q_hidl _ _ _ _ _ (app_Q _ _ _ _ _ _ _ _ _ _ H Hv k0 k))).
 Qed.
 Corollary HS_wf G V (c : bcode G V) : wf c -> HS G V c.
@@ -304,8 +314,8 @@ intros Hr Hd Hu Hs H; refine (proj2 (proj2 substitution_all) _ _ _ _ _ _ H (u..)
 apply sim_cons; [exact (conj Hd (proj1 Hs))|exact Hr].
 Qed.
 (** application of reducible terms *)
-Theorem application G (r : env G) t u G0 (w0 : G ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v), bcode D (Vf D w b v k)) g v :
-  okenv r -> wf (cPi G G0 w0 a f) -> VAL G r t _ (cPi G G0 w0 a f) g -> STB r t (cPi G G0 w0 a f) g -> VAL G r u _ (rc w0 a) v -> STB r u (rc w0 a) v ->
+Theorem application G (r : env G) t u G0 (w0 : G ⊑ G0) Va (a : bcode G0 Va) (Ka : KT Va) Vf (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v b v), bcode D (Vf D w b v k)) g v :
+  okenv r -> Sq (cPi G G0 w0 a f) (cPi G G0 w0 a f) -> VAL G r t _ (cPi G G0 w0 a f) g -> STB r t (cPi G G0 w0 a f) g -> VAL G r u _ (rc w0 a) v -> STB r u (rc w0 a) v ->
   forall k, VAL G r (tApp t u) _ (f G w0 (inst r u) v k) (g G hid (inst r u) v k) /\ STB r (tApp t u) (f G w0 (inst r u) v k) (g G hid (inst r u) v k).
 Proof.
 intros Hr Hc Ht Hts Hu Hs k; pose proof ((pi_dom _ _ _ _ _ _ Hc) G hid) as Ha; change (wf (rc w0 a)) in Ha.
@@ -317,21 +327,23 @@ Qed.
 Lemma reflect_all G V (c : bcode G V) : forall X (w : X ⊑ G) V' (c' : bcode X V'), Q (rc w c) c' ->
   forall (r : env X) t v, okenv r -> NE X r t _ c' v -> VAL X r t _ c' v.
 Proof.
-induction c as [G P|G|G so|G l|G G0 w0 Va a IHa Ka Vf f IHf|G G0 w0 Va a IHa Ka Vf f IHf]; intros X w V' c' Hc r t v Hr HN; destruct c' as [X P'|X|X so'|X l'|X G0' w0' Va' a' Ka' Vf' f'|X G0' w0' Va' a' Ka' Vf' f']; try (destruct Hc; fail); try constructor.
+induction c as [G P|G|G so|G l|G G0 w0 Va a IHa Ka Vf f IHf|G G0 w0 Va a IHa Ka Vf f IHf]; intros X w V' c' Hc r t v Hr HN; destruct c' as [X P'|X|X so'|X l'|X G0' w0' Va' a' Ka' Vf' f'|X G0' w0' Va' a' Ka' Vf' f']; try (destruct Hc; fail);
+  [constructor|apply VAL_pl; exact (proj1 (proj2 Hc))|constructor|constructor|constructor|constructor| |constructor].
 - destruct (NE_ok _ _ _ _ _ _ HN Hr) as [_ [(_&H&_) _]]; apply (lrNeP _ _ _ _ v); [exact HN|].
   exact (conj (cand_rst _ _ hid _ H) (conj (cand_rst _ _ hid _ H) (fun Y u t t' => conj (fun k => k) (fun k => k)))).
 - destruct (NE_ok _ _ _ _ _ _ HN Hr) as [_ [(_&H) _]]; apply (lrNeU _ _ _ l' v); [exact HN|]; apply El_iff; exact H.
-- intros D y b x k Hb; destruct (NE_ok _ _ _ _ _ _ HN Hr) as [Hs [Ht _]].
-  change (Q (cPi X G0 (w ∘ w0) a f) (cPi X G0' w0' a' f')) in Hc.
+- destruct Hc as [Hc|Hc]; [apply VAL_pl; exact (proj1 (proj2 Hc))|constructor].
+  intros D y b x k Hb; destruct (NE_ok _ _ _ _ _ _ HN Hr) as [Hwf [Ht _]].
+  change (Sq (cPi X G0 (w ∘ w0) a f) (cPi X G0' w0' a' f')) in Hc; pose proof (S_r _ _ _ _ _ _ Hc) as Hs.
   pose proof ((pi_dom _ _ _ _ _ _ Hc) D y) as Ha; destruct (e_from _ _ _ Ha (proj2 Hb)) as [x0 Hx].
-  pose proof (proj2 (pi_K _ _ _ (q_l _ _ _ Hc) D y _ _) (conj (q_l _ _ _ Ha) (e_l _ _ _ Ha Hx))) as k0.
+  pose proof (proj2 (pi_K _ _ _ (S_l _ _ _ _ _ _ Hc) D y _ _) (conj (q_l _ _ _ Ha) (e_l _ _ _ Ha Hx))) as k0.
   set (e := Ent b (rc (y ∘ w0') a') x); assert (Ho : okenv (cons e (rste y r))) by (apply sim_cons; [exact Hb|now apply sim_rst]).
   apply (IHf D (y ∘ w ∘ w0) b x0 k0 _ hid _ _ (Q_hidl _ _ _ _ _ (pi_Q _ _ _ _ _ _ D y _ _ _ _ Hc Hx k0 k))); [exact Ho|].
-  refine (neApp D (cons e (rste y r)) _ (tRel 0) G0' (y ∘ w0') _ a' _ _ f' (res (cPi X G0' w0' a' f') y v) x k _ _ _ _ _ (STB_var _ (cons e (rste y r)) 0 Ho) _).
+  refine (neApp D (cons e (rste y r)) _ (tRel 0) G0' (y ∘ w0') _ a' _ _ f' (res (cPi X G0' w0' a' f') y v) x k _ _ _ (S_rst _ _ _ _ _ _ _ y Hs) _ _ (STB_var _ (cons e (rste y r)) 0 Ho) _).
   + refine (proj1 (proj2 renaming) _ _ _ _ _ _ HN _ y shift _ _ _ _ Hr Ho (REN_shift _ _ y e _ Hr) _).
-    exact (EQ_rst _ _ _ _ _ _ _ _ y (EQ_refl _ _ _ _ Hs Ht)).
+    exact (EQ_rst _ _ _ _ _ _ _ _ y (EQ_refl _ _ _ _ Hwf Ht)).
   + apply (IHa D (y ∘ w ∘ w0) _ _ Ha _ _ _ Ho); constructor; exact Hb.
-  + pose proof (pi_Q _ _ _ _ _ _ D y _ _ _ _ Hs (proj2 Hb) k k) as K1; pose proof (pi_T _ _ _ _ _ _ _ _ _ _ D y _ _ _ _ Ht (proj2 Hb) k k) as K2.
+  + pose proof (pi_Q _ _ _ _ _ _ D y _ _ _ _ Hs (proj2 Hb) k k) as K1; pose proof (pi_T _ _ _ _ _ _ Hs _ _ _ _ D y _ _ _ _ Ht (proj2 Hb) k k) as K2.
     rewrite inst_eta; exact (conj K1 K2).
 - exact (proj1 (NE_ok _ _ _ _ _ _ HN Hr)).
 - exact (proj2 (NE_ok _ _ _ _ _ _ HN Hr)).
@@ -341,7 +353,7 @@ induction c as [G P|G|G so|G l|G G0 w0 Va a IHa Ka Vf f IHf|G G0 w0 Va a IHa Ka 
 - intros k q; destruct (NE_ok _ _ _ _ _ _ HN Hr) as [Hs [Ht _]]; change (Q (cSg X G0 (w ∘ w0) a f) (cSg X G0' w0' a' f')) in Hc.
   pose proof ((pi_dom _ _ _ _ _ _ (sg_P Hc)) X hid) as Ha; change (Q (rc (w ∘ w0) a) (rc w0' a')) in Ha.
   pose proof (sg_A _ _ _ _ _ _ Ht) as HA; destruct (e_from _ _ _ Ha HA) as [x0 Hx].
-  pose proof (proj2 (pi_K _ _ _ (q_l _ _ _ (sg_P Hc)) X hid _ _) (conj (q_l _ _ _ Ha) (e_l _ _ _ Ha Hx))) as k0.
+  pose proof (proj2 (pi_K _ _ _ (S_l _ _ _ _ _ _ (sg_P Hc)) X hid _ _) (conj (q_l _ _ _ Ha) (e_l _ _ _ Ha Hx))) as k0.
   refine (IHf X (w ∘ w0) _ x0 k0 _ hid _ _ (Q_hidl _ _ _ _ _ (app_Q _ _ _ _ _ _ _ _ _ _ (sg_P Hc) Hx k0 k)) _ _ _ Hr _).
   exact (neSnd X r t G0' w0' _ a' _ _ f' v k q _ _ _ HN (sg_B _ _ _ _ _ _ Hs Ht HA HA k q k q)).
 Qed.

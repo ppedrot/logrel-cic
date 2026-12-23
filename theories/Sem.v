@@ -66,6 +66,14 @@ Corollary tm_irr Γ s t A (e : ETm Γ s t t A) G (r : env G) (Hr Hr' : VE Γ r) 
 Proof. exact (tm_rel _ _ _ _ e _ _ _ Hr Hr' (proj1 Hr)). Qed.
 
 (** * Products *)
+(* the arguments of semantic products: valid ones, and their relation *)
+Definition KE {G V} (c : bcode G V) : KT V := fun D w b v b' v' => eqE (Ent b (rc w c) v) (Ent b' (rc w c) v').
+Notation KX b c w v := (KE (cc c) _ w b v b v).
+Lemma KE_ok G G0 (w0 : G ⊑ G0) V (c : bcode G0 V) : wf (rc w0 c) -> Kok w0 c (KE c).
+Proof.
+intros Hc X u b v b' v'; split; [intros [_ H]; exact (T_e c c H)|intros H; split; [|exact (T_i c c H)]].
+exact (Q_i c c (Eq_rst _ _ _ _ _ _ _ _ _ u (Q_e c c Hc))).
+Qed.
 Lemma sim_step X D G (u : X ⊑ D) (w : D ⊑ G) (r : env G) r' : okenv r -> sim (rste w r) r' -> sim (rste (u ∘ w) r) (rste u r').
 Proof. intros Hr H n; exact (eqE_trans _ _ _ _ (eqE_sym _ _ _ (rstE_comp _ _ _ u w _ (Hr n))) (eqE_rst _ _ u _ _ (H n))). Qed.
 Lemma beta_inst G (r : env G) D (w : D ⊑ G) A t e : [tApp (Rh w (inst r (tLambda A t))) (et e) ⤳* inst (cons e (rste w r)) t].
@@ -75,26 +83,26 @@ rewrite <- inst_rst; replace (inst (cons e (rste w r)) t) with ((subst_term (up_
 - unfold inst; rewrite substSubst_term; apply ext_term; intros [|n]; [reflexivity|].
   change ((shf (sub (rste w r) n))[(et e)..] = sub (rste w r) n); apply Pred.shf_one.
 Qed.
-Definition gnat {G G0} (w0 : G ⊑ G0) {Va} (a : bcode G0 Va) {Ka : KT Va} {Vf : forall D (w : D ⊑ G0) (b : term) (v : Va D w) (k : Ka D w b v) X, X ⊑ D -> Type}
-  (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v), bcode D (Vf D w b v k)) t (g : forall X (u : X ⊑ G) b (v : Va X (u ∘ w0)) (k : Ka X (u ∘ w0) b v), Vf X (u ∘ w0) b v k X hid) : Prop :=
+Definition gnat {G G0} (w0 : G ⊑ G0) {Va} (a : bcode G0 Va) {Ka : KT Va} {Vf : forall D (w : D ⊑ G0) (b : term) (v : Va D w) (k : Ka D w b v b v) X, X ⊑ D -> Type}
+  (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v b v), bcode D (Vf D w b v k)) t (g : forall X (u : X ⊑ G) b (v : Va X (u ∘ w0)) (k : Ka X (u ∘ w0) b v b v), Vf X (u ∘ w0) b v k X hid) : Prop :=
   forall X (u : X ⊑ G) b v Y (y : Y ⊑ X) k k1, okE (Ent b (rc (u ∘ w0) a) v) ->
   E (rl U_leaf (f X (u ∘ w0) b v k) _ _ (f Y (y ∘ u ∘ w0) (Rh y b) (rv U_leaf a X (u ∘ w0) Y y v) k1)) Y y hid
     (Rh y (tApp (Rh u t) b)) (rv U_leaf (f X (u ∘ w0) b v k) X hid Y y (g X u b v k)) (Rh y (tApp (Rh u t) b)) (g Y (y ∘ u) (Rh y b) (rv U_leaf a X (u ∘ w0) Y y v) k1).
 Section Intro.
-Context {G G0 : context} (w0 : G ⊑ G0) {Va} (a : bcode G0 Va) {Ka : KT Va} {Vf : forall D (w : D ⊑ G0) (b : term) (v : Va D w) (k : Ka D w b v) X, X ⊑ D -> Type}
-  (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v), bcode D (Vf D w b v k)).
-Context {G0' : context} (w0' : G ⊑ G0') {Va'} (a' : bcode G0' Va') {Ka' : KT Va'} {Vf' : forall D (w : D ⊑ G0') (b : term) (v : Va' D w) (k : Ka' D w b v) X, X ⊑ D -> Type}
-  (f' : forall D (w : D ⊑ G0') b (v : Va' D w) (k : Ka' D w b v), bcode D (Vf' D w b v k)).
+Context {G G0 : context} (w0 : G ⊑ G0) {Va} (a : bcode G0 Va) {Ka : KT Va} {Vf : forall D (w : D ⊑ G0) (b : term) (v : Va D w) (k : Ka D w b v b v) X, X ⊑ D -> Type}
+  (f : forall D (w : D ⊑ G0) b (v : Va D w) (k : Ka D w b v b v), bcode D (Vf D w b v k)).
+Context {G0' : context} (w0' : G ⊑ G0') {Va'} (a' : bcode G0' Va') {Ka' : KT Va'} {Vf' : forall D (w : D ⊑ G0') (b : term) (v : Va' D w) (k : Ka' D w b v b v) X, X ⊑ D -> Type}
+  (f' : forall D (w : D ⊑ G0') b (v : Va' D w) (k : Ka' D w b v b v), bcode D (Vf' D w b v k)).
 Notation P := (cPi G G0 w0 a f). Notation P' := (cPi G G0' w0' a' f').
-Lemma pi_T_nat t g t' g' : Q P P' -> gnat w0 a f t g -> gnat w0' a' f' t' g' ->
+Lemma pi_T_nat t g t' g' : Sq P P' -> gnat w0 a f t g -> gnat w0' a' f' t' g' ->
   (forall X (u : X ⊑ G) b v b' v', T (rc (u ∘ w0) a) (rc (u ∘ w0') a') b v b' v' -> forall k k',
      T (f X (u ∘ w0) b v k) (f' X (u ∘ w0') b' v' k') (tApp (Rh u t) b) (g X u b v k) (tApp (Rh u t') b') (g' X u b' v' k')) -> T P P' t g t' g'.
 Proof.
-intros HQ Hg Hg' H X u b v b' v' Hb Y y k k1 k' k1'; cbv zeta.
+intros HQ Hg Hg' H; apply (Se U_leaf P P' _ _ _ HQ); intros X u b v b' v' Hb Y y k k1 k' k1'; cbv zeta.
 pose proof (Eq_rst _ _ _ _ _ _ _ _ _ u (proj1 HQ)) as Hu.
 assert (O : okE (Ent b (rc (u ∘ w0) a) v)) by (split; [apply (Q_i a a); exact (q_l _ _ _ Hu)|apply (T_i a a); exact (e_l _ _ _ Hu Hb)]).
 assert (O' : okE (Ent b' (rc (u ∘ w0') a') v')) by (split; [apply (Q_i a' a'); exact (q_r _ _ _ Hu)|apply (T_i a' a'); exact (e_r _ _ _ Hu Hb)]).
-pose proof (pi_fnat _ _ _ (q_l _ _ _ HQ) _ _ _ _ O Y y k k1) as N; pose proof (pi_fnat _ _ _ (q_r _ _ _ HQ) _ _ _ _ O' Y y k' k1') as N'.
+pose proof (pi_fnat _ _ _ (S_l w0 a f w0' a' f' HQ) _ _ _ _ O Y y k k1) as N; pose proof (pi_fnat _ _ _ (S_r w0 a f w0' a' f' HQ) _ _ _ _ O' Y y k' k1') as N'.
 pose proof (Hg _ _ _ _ _ y k k1 O) as K; pose proof (Hg' _ _ _ _ _ y k' k1' O') as K'; pose proof (T_i a a' (w := u ∘ w0) (w' := u ∘ w0') Hb) as Hb'.
 pose proof (Eq_rst _ _ _ _ _ _ _ _ _ y (pi_Q _ _ _ _ _ _ _ _ _ _ _ _ HQ Hb' k k')) as M.
 pose proof (E_rst _ _ _ _ _ _ _ _ _ y _ _ _ _ (pi_Q _ _ _ _ _ _ _ _ _ _ _ _ HQ Hb' k k') (H X u _ _ _ _ Hb' k k')) as L.
@@ -111,11 +119,11 @@ Proof. intros He; exact (VE_ext _ _ _ _ _ _ w _ _ b v Hr (HA _ _ Hr) He). Qed.
 Context (cb : cfam (Γ ,, A @ sA)).
 (* the codomain is only defined on valid arguments, as they extend a valid environment *)
 Definition Pi {G} {r : env G} (Hr : VE Γ r) :=
-  cPi G G hid (cc (ca G r Hr)) (fun D w b v (k : okE (Ex b (ca G r Hr) w v)) => cc (cb D (bnd Hr D w b v) (bnd_VE _ _ Hr _ w b v k))).
+  cPi G G hid (cc (ca G r Hr)) (fun D w b v (k : KX b (ca G r Hr) w v) => cc (cb D (bnd Hr D w b v) (bnd_VE _ _ Hr _ w b v k))).
 Context {B : term} (HB : LRf (Γ ,, A @ sA) s' B cb).
-Lemma Pi_ok G (r : env G) (Hr : VE Γ r) : wf (Pi Hr) /\ LR s' G r (tProd A B) _ (pc s' (Pi Hr)).
+Lemma Pi_ok G (r : env G) (Hr : VE Γ r) : Sq (Pi Hr) (Pi Hr) /\ LR s' G r (tProd A B) _ (pc s' (Pi Hr)).
 Proof.
-refine (lrPi_free s' sA G r A B G hid _ (cc (ca G r Hr)) _ _ (fun D w b v (k : okE (Ex b (ca G r Hr) w v)) => cc (cb D (bnd Hr D w b v) (bnd_VE _ _ Hr _ w b v k))) (proj1 Hr) (fun X u b v => iff_refl _) _ _).
+refine (lrPi_free s' sA G r A B G hid _ (cc (ca G r Hr)) _ _ (fun D w b v (k : KX b (ca G r Hr) w v) => cc (cb D (bnd Hr D w b v) (bnd_VE _ _ Hr _ w b v k))) (proj1 Hr) (KE_ok _ _ hid _ (cc (ca G r Hr)) (LR_wf _ _ _ _ _ _ (LR_Q _ _ _ _ _ _ _ _ (proj1 Hr) (HA _ _ Hr) (q_sym _ _ _ (Q_hid _ _ _ (LR_wf _ _ _ _ _ _ (HA _ _ Hr))))))) _ _).
 - exact (LR_Q _ _ _ _ _ _ _ _ (proj1 Hr) (HA _ _ Hr) (q_sym _ _ _ (Q_hid _ _ _ (LR_wf _ _ _ _ _ _ (HA _ _ Hr))))).
 - intros D w b v k He; exact (HB _ _ (bnd_VE _ _ Hr _ w b v k)).
 Qed.
@@ -129,15 +137,15 @@ assert (He : eqE (Ex b (ca G r Hr) (u ∘ w) v) (Ex b' (ca D r' Hr') u v')) by e
 split; [exact He|]; apply sim_cons; [exact He|exact (sim_step _ _ _ u w _ _ (proj1 Hr) Hs)].
 Qed.
 (* the code of the product is natural in the environment; the case of the identity weakening gives independence from the proof *)
-Lemma Pi_Q G (r : env G) D (w : D ⊑ G) r' (Hr : VE Γ r) (Hr' : VE Γ r') : sim (rste w r) r' -> Q (rc w (Pi Hr)) (Pi Hr').
+Lemma Pi_Q G (r : env G) D (w : D ⊑ G) r' (Hr : VE Γ r) (Hr' : VE Γ r') : sim (rste w r) r' -> Sq (rc w (Pi Hr)) (Pi Hr').
 Proof.
-intros Hs; pose proof (proj1 (Pi_ok _ _ Hr)) as H1; pose proof (proj1 (Pi_ok _ _ Hr')) as H2; pose proof (Q_rst _ _ _ _ _ _ w H1) as H1w.
+intros Hs; pose proof (proj1 (Pi_ok _ _ Hr)) as H1; pose proof (proj1 (Pi_ok _ _ Hr')) as H2; pose proof (S_rst _ _ _ _ _ _ _ w H1) as H1w.
 pose proof (fam_Q _ _ _ _ _ _ _ w _ Hr Hr' HA Hs) as Ha.
-refine (pi_Q_intro w (cc (ca G r Hr)) (fun D w b v (k : okE (Ex b (ca G r Hr) w v)) => cc (cb D (bnd Hr D w b v) (bnd_VE _ _ Hr _ w b v k)))
-  hid (cc (ca D r' Hr')) (fun X w b v (k : okE (Ex b (ca D r' Hr') w v)) => cc (cb X (bnd Hr' X w b v) (bnd_VE _ _ Hr' _ w b v k))) _ _ _ _ _ _).
+refine (pi_Q_intro w (cc (ca G r Hr)) (fun D w b v (k : KX b (ca G r Hr) w v) => cc (cb D (bnd Hr D w b v) (bnd_VE _ _ Hr _ w b v k)))
+  hid (cc (ca D r' Hr')) (fun X w b v (k : KX b (ca D r' Hr') w v) => cc (cb X (bnd Hr' X w b v) (bnd_VE _ _ Hr' _ w b v k))) _ _ _ _ _ _).
 - exact (q_trans _ _ _ _ Ha (q_sym _ _ _ (Q_hid _ _ _ (q_r _ _ _ Ha)))).
-- exact (pi_K _ _ _ H1w).
-- exact (pi_K _ _ _ H2).
+- exact (pi_Kv _ _ _ H1w).
+- exact (pi_Kv _ _ _ H2).
 - exact (pi_fnat _ _ _ H1w).
 - exact (pi_fnat _ _ _ H2).
 - intros X u b v b' v' Hb k k'; destruct (bnd_sim _ _ _ w _ Hr Hr' _ u _ _ _ _ Hs Hb) as [_ Hse].
@@ -165,7 +173,7 @@ Context {Γ : context} {sA s' : sort} {ca : cfam Γ} {A : term} (HA : LRf Γ sA 
 Notation cb := (fun G r H => mkCd (pc0 (mt G r H))).
 Context (HB : LRf (Γ ,, A @ sA) s' B cb).
 Definition lamv {G} {r : env G} (Hr : VE Γ r) := fun D (w : D ⊑ G) b (v : cV (ca G r Hr) D w) (k : okE (Ex b (ca G r Hr) w v)) => pv0 (mt D (bnd ca Hr D w b v) (bnd_VE HA Hr w k)).
-Notation fc Hr := (fun D w b v k => cc (cb D (bnd ca Hr D w b v) (bnd_VE HA Hr w k))).
+Notation fc Hr := (fun D w b v (k : KX b (ca _ _ Hr) w v) => cc (cb D (bnd ca Hr D w b v) (bnd_VE HA Hr w k))).
 Definition ok2 t u := forall G (r : env G) (H : VE (Γ ,, A @ sA) r), V2 r t u (pc0 (mt G r H)) (pv0 (mt G r H)).
 Lemma lam_gnat t G (r : env G) (Hr : VE Γ r) D (w : D ⊑ G) A1 : ok2 t t ->
   gnat w (cc (ca G r Hr)) (fc Hr) (Rh w (inst r (tLambda A1 t))) (fun X u => lamv Hr X (u ∘ w)).
@@ -200,9 +208,9 @@ intros Ht; pose (Hh := VE_rst _ _ _ _ hid Hr); pose proof (sim_rst _ _ hid _ _ (
   assert (e : (ren_term (upRen_term_term shift) t)[(tRel 0)..] = t) by (rewrite renSubst_term; rewrite <- (instId'_term t) at 2; apply ext_term; now intros [|n]).
   refine (eq_ind _ (fun z => red _ _ None z) (rBeta _ _ _ (tRel 0)) _ e).
 - split; [pose proof (lam_T t t A1 A1 _ r _ hid (rste hid r) Hr Hh Ht Ht Ht Sh) as K; rewrite Rh_id in K|].
-  + exact (e_l _ _ _ (Pi_Q HA _ HB _ _ _ hid _ Hr Hh Sh) K).
+  + exact (e_l _ _ _ (S_Q _ _ _ _ _ _ (Pi_Q HA _ HB _ _ _ hid _ Hr Hh Sh)) K).
   + intros D w r' Hs; pose (Hr' := VE_sim _ _ _ _ (VE_rst _ _ _ _ w Hr) Hs).
-    exact (mix2 _ _ (Pi_Q HA _ HB _ _ _ w _ Hr Hr' Hs) (lam_T t t A1 A1 _ r _ w r' Hr Hr' Ht Ht Ht Hs)).
+    exact (mix2 _ _ (S_Q _ _ _ _ _ _ (Pi_Q HA _ HB _ _ _ w _ Hr Hr' Hs)) (lam_T t t A1 A1 _ r _ w r' Hr Hr' Ht Ht Ht Hs)).
 Qed.
 Lemma lam_V2 t u A1 A2 G (r : env G) (Hr : VE Γ r) : ok2 t u -> V2 r (tLambda A1 t) (tLambda A2 u) (Pi HA cb Hr) (lamv Hr).
 Proof.
@@ -211,6 +219,6 @@ assert (Hu : ok2 u u) by (intros X x Hx; pose proof (LR_wf _ _ _ _ _ _ (HB _ _ H
 split; [now apply lam_Vd|split; [now apply lam_Vd|]].
 pose (Hh := VE_rst _ _ _ _ hid Hr); pose proof (sim_rst _ _ hid _ _ (proj1 Hr)) as Sh.
 pose proof (lam_T t u A1 A2 _ r _ hid (rste hid r) Hr Hh H Ht Hu Sh) as K; rewrite inst_rst, !Rh_id in K.
-exact (mix2 _ _ (Pi_Q HA _ HB _ _ _ hid _ Hr Hh Sh) K).
+exact (mix2 _ _ (S_Q _ _ _ _ _ _ (Pi_Q HA _ HB _ _ _ hid _ Hr Hh Sh)) K).
 Qed.
 End Lam.

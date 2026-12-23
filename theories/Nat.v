@@ -222,9 +222,9 @@ assert (Hr2 : okenv r2) by (apply sim_cons; [exact (okN _ _ _ _ (nr _ _ _ Hpm))|
 assert (e2 : (fun k => r2 (x2 k)) = r) by exact e.
 pose proof (tm_ok eS _ _ Hr) as [_ S2].
 pose proof (fn_V2 (HN Γ) Hpi Hr _ _ _ _ _ (proj1 (tm_ok eS _ _ Hr)) S2) as F; pose proof (proj1 (Pi_ok (HN Γ) _ Hpi _ _ Hr)) as Hc.
-assert (F2 : V2 r2 (ren_term x2 hs) (ren_term x2 hs') (Pi (HN Γ) cpi Hr) (Fs Hr)) by (apply V2_wk; [exact Hr2|exact Hc|rewrite e2; exact F]).
+assert (F2 : V2 r2 (ren_term x2 hs) (ren_term x2 hs') (Pi (HN Γ) cpi Hr) (Fs Hr)) by (apply V2_wk; [exact Hr2|exact (S_Q _ _ _ _ _ _ Hc)|rewrite e2; exact F]).
 assert (N0 : V2 r2 (tRel 0) (tRel 0) (cN U_leaf G) v0) by (destruct (VAL_var _ r2 0 Hr2) as [V1 V2]; exact (V2_N _ _ _ _ _ (conj V1 V2) (conj V1 V2) (nr _ _ _ Hpm))).
-pose proof (app_V2 G r2 _ _ (tRel 0) (tRel 0) G hid _ (cc (caN G r Hr)) _ _ (fun D w b v (k : okE (Ex b (caN G r Hr) w v)) => cc (cpi D (bnd caN Hr D w b v) (bnd_VE (HN Γ) Hr w k))) (Fs Hr) v0 (prd b)
+pose proof (app_V2 G r2 _ _ (tRel 0) (tRel 0) G hid _ (cc (caN G r Hr)) _ _ (fun D w b v (k : KX b (caN G r Hr) w v) => cc (cpi D (bnd caN Hr D w b v) (bnd_VE (HN Γ) Hr w k))) (Fs Hr) v0 (prd b)
   Hr2 Hc F2 N0 (conj eq_refl Hpm) (okN _ _ _ _ Hp)) as A1.
 pose proof (IH r2 x2 (tRel 0) (tRel 0) Hr2 e2 (proj2 (proj1 N0)) (proj2 (proj1 N0)) (nr _ _ _ Hpm) Hpm) as X.
 set (V' := bN_VE Hr (prd b) v0 Hp) in *; pose proof (Cn_wf _ _ Hr _ _ Hp) as Hc1.
@@ -233,8 +233,8 @@ assert (B : T (Cn Hr (prd b) v0 Hp) (Cn Hr (prd b) v0 Hp) (elt r P hz hs (prd b)
   pose proof (Vd_EQ _ _ _ _ _ _ _ _ _ _ Hs (proj1 X) (EQ_refl _ _ _ _ Hc1 (proj1 (proj2 (proj1 X))))) as X5.
   pose proof (Vd_rel _ _ _ _ _ _ _ _ _ _ (sim_sym _ _ _ Hs) Hc1 X5 (proj1 X)) as K; rewrite (inst_wkE _ r5) in K; change (fun k => r5 (x2 k)) with (fun k => r1 (y k)) in K; rewrite e in K; exact K. }
 pose proof (proj1 (Pi_ok HP _ H3 _ _ V')) as Hc2.
-pose proof (out_V2 hid (Cn Hr (prd b) v0 Hp) (fun D w b v (k : okE (Ex b (cb G _ V') w v)) => cc (c3 D (bnd cb V' D w b v) (bnd_VE HP V' w k))) s (Pi_SC _ _ _ _ _ _ _ _ _ HP H3 V') r2 _ _ _ A1) as A1'.
-pose proof (app_V2 G r2 _ _ _ _ G hid _ (Cn Hr (prd b) v0 Hp) _ _ (fun D w b v (k : okE (Ex b (cb G _ V') w v)) => cc (c3 D (bnd cb V' D w b v) (bnd_VE HP V' w k)))
+pose proof (out_V2 hid (Cn Hr (prd b) v0 Hp) (fun D w b v (k : KX b (cb G _ V') w v) => cc (c3 D (bnd cb V' D w b v) (bnd_VE HP V' w k))) s Hc2 (Pi_SC _ _ _ _ _ _ _ _ _ HP H3 V') r2 _ _ _ A1) as A1'.
+pose proof (app_V2 G r2 _ _ _ _ G hid _ (Cn Hr (prd b) v0 Hp) _ _ (fun D w b v (k : KX b (cb G _ V') w v) => cc (c3 D (bnd cb V' D w b v) (bnd_VE HP V' w k)))
   (pout s (Pi HP c3 V') (Fs Hr G hid (prd b) v0 (okN _ _ _ _ Hp))) x (elt r P hz hs (prd b)) Hr2 Hc2 A1' (V2_rhid _ _ _ _ _ _ _ Hr2 Hc1 X) (T_rhid _ _ _ _ _ _ _ B) (rec_ok _ _ _ _ _ _ _ IH)) as A2.
 exact (V2_cst _ _ _ _ _ _ _ _ _ (step_Q _ _ Hr b v0 Hb Hp _ x (rec_ok _ _ _ _ _ _ _ IH)) Hr2 A2).
 Qed.

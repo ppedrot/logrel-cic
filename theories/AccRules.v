@@ -8,11 +8,11 @@ Import Pred (cv, cv_sym, cv_trans).
 Lemma cR_LR G (r : env G) sA A V (a : bcode G V) : okenv r -> LR sA G r A _ a -> LR set G r (accRelTy A) _ (cRB a).
 Proof.
 intros Hr HA; pose proof (LR_wf _ _ _ _ _ _ HA) as Ha.
-refine (proj2 (lrPi_free set sA G r A (tProd (shf A) (tSort prop)) G hid _ a (fun D (w : D ⊑ G) b v => vK a D w b v) _ (fun D (w : D ⊑ G) y (vy : V D w) _ => cPi D G w a (fun X (u : X ⊑ G) x (vx : V X u) (_ : vK a X u x vx) => cT U_leaf X prop))
-  Hr (fun X u b v => iff_sym (kv a Ha X u b v)) _ _)).
+refine (proj2 (lrPi_free set sA G r A (tProd (shf A) (tSort prop)) G hid _ a (vE a) _ (fun D (w : D ⊑ G) y (vy : V D w) (_ : vE a D w y vy y vy) => cPi D G w a (fun X (u : X ⊑ G) x (vx : V X u) (_ : vE a X u x vx x vx) => cT U_leaf X prop))
+  Hr (Kok_vK G G hid _ a) _ _)).
 - exact (LR_Q _ _ _ _ _ _ _ _ Hr HA (q_sym _ _ _ (Q_hid _ _ _ Ha))).
 - intros D w y vy ky Hy; pose proof (cons_ok _ _ _ w _ Hr Hy) as Hr2.
-  refine (proj2 (lrPi_free set sA D _ (shf A) (tSort prop) G w _ a (fun D (w : D ⊑ G) b v => vK a D w b v) _ (fun X (u : X ⊑ G) x (vx : V X u) (_ : vK a X u x vx) => cT U_leaf X prop) Hr2 (fun X u b v => iff_sym (kv a Ha X (u ∘ w) b v)) _ _)).
+  refine (proj2 (lrPi_free set sA D _ (shf A) (tSort prop) G w _ a (vE a) _ (fun X (u : X ⊑ G) x (vx : V X u) (_ : vE a X u x vx x vx) => cT U_leaf X prop) Hr2 (Kok_vK D G w _ a) _ _)).
   + exact (wk_LR _ _ a _ _ hid _ _ _ w _ Hr Hy (LR_Q _ _ _ _ _ _ _ _ Hr HA (q_sym _ _ _ (Q_hid _ _ _ Ha)))).
   + intros X u x vx kx _; apply lrProp; exact eq_refl.
 Qed.
@@ -52,8 +52,8 @@ pose proof (LR_wf _ _ _ _ _ _ (cR_LR _ _ _ _ _ _ (proj1 Hr) aLR)) as HcR.
 destruct ovr_V2 as ([R1 R2]&[R1' R2']&R3), ovx_V2 as ([X1 X2]&[X1' X2']&X3).
 pose proof (okA_i _ _ _ _ _ _ _ _ aWf R2 X2) as O1; pose proof (okA_i _ _ _ _ _ _ _ _ aWf R2' X2') as O2.
 split; [|split].
-- exact (lrAcc _ _ _ _ _ _ _ _ _ _ _ _ aLR R1 R2 X1 X2 (S_Q _ _ _ aW_cand (fun _ _ _ _ => iff_refl _))).
-- exact (lrAcc _ _ _ _ _ _ _ _ _ _ _ _ aLR' R1' R2' X1' X2' (S_Q _ _ _ (okA_cand _ _ _ _ _ _ O2) (proj2 (proj2 (acc_Q _ _ _ _ _ _ _ _ _ _ _ _ _ O2 O1 aWf (e_sym _ _ _ HcR R3) (e_sym _ _ _ aWf X3)))))).
+- exact (lrAcc _ _ _ _ _ _ _ _ _ _ _ _ aLR R1 R2 X1 X2 (cS_Q _ _ _ aW_cand (fun _ _ _ _ => iff_refl _))).
+- exact (lrAcc _ _ _ _ _ _ _ _ _ _ _ _ aLR' R1' R2' X1' X2' (cS_Q _ _ _ (okA_cand _ _ _ _ _ _ O2) (proj2 (proj2 (acc_Q _ _ _ _ _ _ _ _ _ _ _ _ _ O2 O1 aWf (e_sym _ _ _ HcR R3) (e_sym _ _ _ aWf X3)))))).
 - destruct (proj2 (proj2 (ty_ok eA G r Hr))) as [K1], (escape _ _ _ HcR R3) as [K2], (escape _ _ _ aWf X3) as [K3]; constructor; now apply eqNf_tAcc.
 Qed.
 Lemma inv_ok : cand iW /\ LR prop G r (accInvTy A R x) _ (cS U_leaf G iW).
@@ -117,7 +117,7 @@ Proof.
 intros HP Y z y vy k p l r4 ρ Hr4 Hs; pose (Hp := M2 (z ∘ hid) y vy k p l); pose (HV := bnd_VE HI (M1 (z ∘ hid) y vy k) hid Hp); pose proof (HP _ _ HV) as H.
 refine (proj1 renaming _ _ _ _ _ _ H _ hid ρ _ _ _ (proj1 HV) Hr4 _ (Q_hid _ _ _ (LR_wf _ _ _ _ _ _ H))).
 intros n; refine (eqE_trans _ _ _ _ (rstE_id _ _ (proj1 HV n)) (eqE_trans _ _ _ _ _ (Hs n))); revert n.
-pose proof (I_Q Y (z ∘ hid) y vy k) as HQ; apply sim_cons; [exact (conj (S_Q _ _ _ (proj1 (proj2 HQ)) (eqr_sym _ _ _ (proj2 (proj2 HQ)))) (conj (proj1 (proj2 Hp)) l))|].
+pose proof (I_Q Y (z ∘ hid) y vy k) as HQ; apply sim_cons; [exact (conj (cS_Q _ _ _ (proj1 (proj2 HQ)) (eqr_sym _ _ _ (proj2 (proj2 HQ)))) (conj (proj1 (proj2 Hp)) l))|].
 intros n; exact (rstE_id _ _ (proj1 (M1 (z ∘ hid) y vy k) n)).
 Qed.
 Lemma HP1 : LRf (Γ ,, A @ sA ,, I @ prop) s P (tyc eP). Proof. intros X y Hy; exact (proj1 (ty_ok eP _ _ Hy)). Qed.

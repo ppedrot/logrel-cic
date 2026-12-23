@@ -36,14 +36,19 @@ Lemma rv_comp L G V (a : code L G V) D (w : D ⊑ G) X (u : X ⊑ D) Y (y : Y �
 Proof. destruct a; try reflexivity; apply Lr_comp. Qed.
 Section Rel.
 Context (L : leaf).
-Definition cRel {G V} (a : code L G V) : code L G _ :=
-  cP L G G hid _ a (vK a) _ (fun D (w : D ⊑ G) y (vy : V D w) _ => cP L D G w _ a (vK a) _ (fun X (u : X ⊑ G) x (vx : V X u) _ => cT L X prop)).
-Lemma cRel_Eq {G V} (a : code L G V) {G' V'} (a' : code L G' V') D (w : D ⊑ G) (w' : D ⊑ G') : Eq (rl L a _ _ a') D w w' -> Eq (rl L (cRel a) _ _ (cRel a')) D w w'.
+Definition cRi {G V} (a : code L G V) D (w : D ⊑ G) : code L D _ := cP L D G w _ a (vE a) _ (fun X (u : X ⊑ G) x (vx : V X u) _ => cT L X prop).
+Definition cRel {G V} (a : code L G V) : code L G _ := cP L G G hid _ a (vE a) _ (fun D (w : D ⊑ G) y (vy : V D w) _ => cRi a D w).
+(* these equivalences are structural *)
+Lemma cRi_s {G V} (a : code L G V) {G' V'} (a' : code L G' V') D (w : D ⊑ G) D' (w' : D' ⊑ G') Y (z : Y ⊑ D) (z' : Y ⊑ D') : Eq (rl L a _ _ a') Y (z ∘ w) (z' ∘ w') -> Eq (srl L (cRi a D w) _ _ (cRi a' D' w')) Y z z'.
+Proof. intros H; split; [exact H|split; [exact (Ks_v _ _ _ _ _ H)|]]; intros X u y vy y' vy' _ Z x k k1 k' k1'; repeat split. Qed.
+Lemma cRel_s {G V} (a : code L G V) {G' V'} (a' : code L G' V') D (w : D ⊑ G) (w' : D ⊑ G') : Eq (rl L a _ _ a') D w w' -> Eq (srl L (cRel a) _ _ (cRel a')) D w w'.
 Proof.
 intros H; split; [exact H|split; [exact (Ks_v _ _ _ _ _ H)|]]; intros X u y vy y' vy' _ Y z k k1 k' k1'; cbv zeta.
 assert (K : Eq (rl L a _ _ a') Y (z ∘ u ∘ w) (z ∘ u ∘ w')) by exact (Eq_rst _ _ _ _ _ _ _ _ _ (z ∘ u) H).
-repeat split; try exact K; try (apply (Ks_v _ _ _ _ _ K)).
+split; [|split; [|split]]; right; apply cRi_s; exact K.
 Qed.
+Lemma cRel_Eq {G V} (a : code L G V) {G' V'} (a' : code L G' V') D (w : D ⊑ G) (w' : D ⊑ G') : Eq (rl L a _ _ a') D w w' -> Eq (rl L (cRel a) _ _ (cRel a')) D w w'.
+Proof. intros H; right; now apply cRel_s. Qed.
 Definition ordr {G V} (a : code L G V) := forall D (w : D ⊑ G) y (vy : V D w), vK a D w y vy -> forall x (vx : V D w), vK a D w x vx -> rel D.
 Definition ord {G V} (a : code L G V) (vR : (fun D (w : D ⊑ G) => forall X (u : X ⊑ D) b (v : V X (u ∘ w)), vK a X (u ∘ w) b v -> forall Y (y : Y ⊑ X) b' (v' : V Y (y ∘ (u ∘ w))), vK a Y (y ∘ (u ∘ w)) b' v' -> rel Y) G hid) : ordr a :=
   fun D w y vy ky x vx kx => vR D w y vy ky D hid x vx kx.
@@ -54,10 +59,10 @@ Definition oeq {G V} (a : code L G V) (R : ordr a) {G' V'} (a' : code L G' V') (
 Lemma ord_oeq {G V} (a : code L G V) vR {G' V'} (a' : code L G' V') vR' D (w : D ⊑ G) (w' : D ⊑ G') t t' : Eq (rl L a _ _ a') D w w' ->
   E (rl L (cRel a) _ _ (cRel a')) D w w' t (rv L (cRel a) G hid D w vR) t' (rv L (cRel a') G' hid D w' vR') -> oeq a (ord a vR) a' (ord a' vR') D w w'.
 Proof.
-intros Ha H; split; [exact Ha|]; intros X u y vy y' vy' x vx x' vx' ky kx ky' kx' Hy Hx; pose proof (Eq_rst _ _ _ _ _ _ _ _ _ u Ha) as Hu.
+intros Ha H; apply (Se L _ _ _ _ _ (cRel_s _ _ _ _ _ Ha)) in H; split; [exact Ha|]; intros X u y vy y' vy' x vx x' vx' ky kx ky' kx' Hy Hx; pose proof (Eq_rst _ _ _ _ _ _ _ _ _ u Ha) as Hu.
 assert (Kh : forall G V (a : code L G V) (w : X ⊑ G) b v, vK a X w b v -> vK a X w (Rh (@hid X) b) (rv L a X w X hid v)).
 { intros G1 V1 a1 w1 b v K; rewrite Rh_id; destruct a1; try exact K; unfold vK in *; cbn in *; rewrite Lr_id; exact K. }
-destruct (H X u _ _ _ _ Hy X hid ky (Kh _ _ _ _ _ _ ky) ky' (Kh _ _ _ _ _ _ ky')) as [K _]; cbv zeta in K.
+destruct (H X u _ _ _ _ Hy X hid ky (Kh _ _ _ _ _ _ ky) ky' (Kh _ _ _ _ _ _ ky')) as [K _]; cbv zeta in K; apply (Se L (cRi a X (u ∘ w)) (cRi a' X (u ∘ w')) _ _ _ (cRi_s a a' X (u ∘ w) X (u ∘ w') X hid hid Hu)) in K.
 destruct (K X hid _ _ _ _ Hx X hid kx (Kh _ _ _ _ _ _ kx) kx' (Kh _ _ _ _ _ _ kx')) as [K1 _]; exact (proj2 K1).
 Qed.
 Lemma oeq_rst {G V} (a : code L G V) R {G' V'} (a' : code L G' V') R' D (w : D ⊑ G) (w' : D ⊑ G') X (u : X ⊑ D) : oeq a R a' R' D w w' -> oeq a R a' R' X (u ∘ w) (u ∘ w').
@@ -212,11 +217,11 @@ Qed.
 Lemma ord_nat {G V} (a : code L G V) vR t : Eq (rl L a _ _ a) G hid hid -> E (rl L (cRel a) _ _ (cRel a)) G hid hid t vR t vR ->
   forall X (w : X ⊑ G) y vy ky x vx kx Y (z : Y ⊑ X) k1 kx1, eqr (rst z (ord a vR X w y vy ky x vx kx)) (ord a vR Y (z ∘ w) (Rh z y) (rv L a X w Y z vy) k1 (Rh z x) (rv L a X w Y z vx) kx1).
 Proof.
-intros Ha H X w y vy ky x vx kx Y z k1 kx1; pose proof (Eq_rst _ _ _ _ _ _ _ _ _ w Ha) as Hw; pose proof (Eq_rst _ _ _ _ _ _ _ _ _ z Hw) as Hz.
+intros Ha H X w y vy ky x vx kx Y z k1 kx1; apply (Se L _ _ _ _ _ (cRel_s _ _ _ _ _ Ha)) in H; pose proof (Eq_rst _ _ _ _ _ _ _ _ _ w Ha) as Hw; pose proof (Eq_rst _ _ _ _ _ _ _ _ _ z Hw) as Hz.
 assert (kh : vK a X w (Rh hid x) (rv L a X w X hid vx)) by exact (vK_rst _ _ _ _ hid _ _ Hw kx).
-destruct (H X w _ _ _ _ ky Y z ky k1 ky k1) as (K1&K2&_&_); cbv zeta in K1, K2.
+destruct (H X w _ _ _ _ ky Y z ky k1 ky k1) as (_&K2&_&_); cbv zeta in K2; apply (Se L (cRi a X w) (cRi a Y (z ∘ w)) _ _ _ (cRi_s a a X w Y (z ∘ w) Y z hid Hz)) in K2.
 (* inside [vR X w y], from [X] to [Y] *)
-destruct (H X w _ _ _ _ ky X hid ky (vK_rst _ _ _ _ hid _ _ Hw ky) ky (vK_rst _ _ _ _ hid _ _ Hw ky)) as (K0&_); cbv zeta in K0.
+destruct (H X w _ _ _ _ ky X hid ky (vK_rst _ _ _ _ hid _ _ Hw ky) ky (vK_rst _ _ _ _ hid _ _ Hw ky)) as (K0&_); cbv zeta in K0; apply (Se L (cRi a X w) (cRi a X w) _ _ _ (cRi_s a a X w X w X hid hid Hw)) in K0.
 destruct (K0 X hid _ _ _ _ kx Y z kx kx1 kx kx1) as (_&L1&_); cbv zeta in L1.
 destruct (K2 Y hid _ _ _ _ kx1 Y hid kx1 (vK_rst _ _ _ _ hid _ _ Hz kx1) kx1 (vK_rst _ _ _ _ hid _ _ Hz kx1)) as (L2&_); cbv zeta in L2.
 exact (eqr_trans _ _ _ _ (proj2 (proj2 (proj2 L1))) (proj2 (proj2 (proj2 L2)))).

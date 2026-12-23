@@ -8,7 +8,7 @@ Theorem app_PROP G (r : env G) t g : okenv r -> VAL G r t _ (PiUX G) g -> STB r 
   exists C : rel G, VAL G r (tApp t (tSort prop)) _ (cT U_leaf G prop) C /\ STB r (tApp t (tSort prop)) (cT U_leaf G prop) C.
 Proof.
 intros Hr Ht Hs; destruct (PROP_in_U G r) as [H1 H2]; eexists.
-exact (application G r t (tSort prop) G hid _ (cL U_leaf G tt) (vK _) _ (fun D w b (S : Uval D) _ => El (Uc S)) g (mkU (cT no_leaf G prop)) Hr (PiUX_ok G) Ht Hs H1 H2 (PROP_U G)).
+exact (application G r t (tSort prop) G hid _ (cL U_leaf G tt) (vE _) _ (fun D w b (S : Uval D) _ => El (Uc S)) g (mkU (cT no_leaf G prop)) Hr (PiUX_S G) Ht Hs H1 H2 (PROP_U G)).
 Qed.
 (* hence x PROP is a type of sort PROP *)
 Corollary app_PROP_ty G (r : env G) t g : okenv r -> VAL G r t _ (PiUX G) g -> STB r t (PiUX G) g -> exists C, LR prop G r (tApp t (tSort prop)) _ (cS U_leaf G C).

@@ -64,7 +64,7 @@ Definition ty_id {Γ sA A A' y y' z z'} (eA : ETy Γ sA A A') (ey : ETm Γ sA y 
 Proof. exact {| tyc := fun G r Hr => mkCd (cS U_leaf G (iB eA Hr ey ez)); ty_ok := fun G r Hr => id_ok eA Hr ey ez |}. Defined.
 
 (* in a code without values *)
-Lemma cS_ty G (r : env G) t t' B V (c : bcode G V) v C : okenv r -> LR prop G r B _ c -> LR prop G r B _ (cS U_leaf G C) -> V2 r t t' c v -> V2 r t t' (cS U_leaf G C) tt.
+Lemma cS_ty {so} G (r : env G) t t' B V (c : bcode G V) v C : okenv r -> LR so G r B _ c -> LR so G r B _ (cS U_leaf G C) -> V2 r t t' c v -> V2 r t t' (cS U_leaf G C) tt.
 Proof.
 intros Hr H1 H2 H; pose proof (V2_cst _ _ _ _ _ _ _ _ _ (proj1 irr _ _ _ _ _ _ H1 _ _ Hr H2) Hr H) as K.
 revert K; generalize (cst (proj1 irr _ _ _ _ _ _ H1 _ _ Hr H2) v); intros []; exact (fun K => K).

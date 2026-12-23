@@ -1,12 +1,12 @@
 (* Declarative typing for the toy: products over both sorts, natural numbers and empty
    types with elimination into both sorts, accessibility, a proposition, with elimination
    into both sorts, equality, likewise, dependent pairs, with eta, and two universes, U, predicative,
-   and PROP, impredicative, with PROP : U. The rules follow LogRel.DeclarativeTyping, except that
+   and PROP, impredicative, with PROP : U, and PROP included in U. The rules follow LogRel.DeclarativeTyping, except that
    application and eta also have the formation of the product as premises, and likewise for projections. *)
 From LogRel Require Import Utils Syntax.All.
 
-(* Contexts are lists of types. No judgement mentions the sort of a type: it is determined by the type
-   (see [irr_sort]), and the fundamental lemma recovers it. In contrast, the contexts of [LogRel], written
+(* Contexts are lists of types. No judgement mentions the sort of a type. By cumulativity, all types are types of sort [set],
+   which is how the fundamental lemma interprets them. In contrast, the contexts of [LogRel], written
    [Γ ,, A @ s], assign a sort to each variable. The model uses them for valid environments. *)
 Definition ctx := list term.
 Declare Scope ctx_scope.
@@ -74,6 +74,8 @@ with wfE : ctx -> term -> term -> Type :=
 | tmFst Γ A B p : [ Γ ⊢ A ] -> [ (Γ ,, A) ⊢ B ] -> [ Γ ⊢ p : tSig A B ] -> [ Γ ⊢ tFst p : A ]
 | tmSnd Γ A B p : [ Γ ⊢ A ] -> [ (Γ ,, A) ⊢ B ] -> [ Γ ⊢ p : tSig A B ] -> [ Γ ⊢ tSnd p : B[(tFst p)..] ]
 | tmConv Γ t A B : [ Γ ⊢ t : A ] -> [ Γ ⊢ A ≡ B ] -> [ Γ ⊢ t : B ]
+(* cumulativity: a proposition is a small type *)
+| tmCum Γ A : [ Γ ⊢ A : tSort prop ] -> [ Γ ⊢ A : tSort set ]
 with cvT : ctx -> term -> term -> Type :=
 | ceProd Γ A B C D : [ Γ ⊢ A ] -> [ Γ ⊢ A ≡ B ] -> [ (Γ ,, A) ⊢ C ≡ D ] -> [ Γ ⊢ tProd A C ≡ tProd B D ]
 | ceSig Γ A A' B B' : [ Γ ⊢ A ≡ A' ] -> [ (Γ ,, A) ⊢ B ≡ B' ] -> [ Γ ⊢ tSig A B ≡ tSig A' B' ]
@@ -132,6 +134,7 @@ with cvE : ctx -> term -> term -> term -> Type :=
 | cqConv Γ t u A B : [ Γ ⊢ t ≡ u : A ] -> [ Γ ⊢ A ≡ B ] -> [ Γ ⊢ t ≡ u : B ]
 | cqSym Γ t u A : [ Γ ⊢ t ≡ u : A ] -> [ Γ ⊢ u ≡ t : A ]
 | cqTrans Γ t u v A : [ Γ ⊢ t ≡ u : A ] -> [ Γ ⊢ u ≡ v : A ] -> [ Γ ⊢ t ≡ v : A ]
+| cqCum Γ A B : [ Γ ⊢ A ≡ B : tSort prop ] -> [ Γ ⊢ A ≡ B : tSort set ]
 where "[ ⊢ Γ ]" := (wfC Γ) and "[ Γ ⊢ A ]" := (wfT Γ A) and "[ Γ ⊢ t : A ]" := (wfE Γ t A)
 and "[ Γ ⊢ A ≡ B ]" := (cvT Γ A B) and "[ Γ ⊢ t ≡ u : A ]" := (cvE Γ t u A).
 

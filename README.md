@@ -11,7 +11,8 @@ proof-irrelevance without K* (Gilbert, Cockx, Sozeau, Tabareau). There is no cum
 and, unlike on the other branches, no accessibility predicate.
 
 We prove canonicity and consistency, and that relevant terms and all types have deep normal
-forms, in any context. Proofs need not normalize: `FundTest.v` has the counterexample
+forms, in any context. Conversion is exactly equality of these normal forms, products and pairs are injective, and
+typing is preserved by reduction. Proofs need not normalize: `FundTest.v` has the counterexample
 of Abel and Coquand.
 
 This repository has been heavily slopped from its original CoqHott/logrel-coq
@@ -158,6 +159,17 @@ Codes differ in two ways:
     `tEmpty s`, at both sorts.
   - `canonicity`: a closed natural number has a numeral as deep normal form.
   - `canonicity_id`: if `tId A x y` has a closed proof, then `x` and `y` are convertible.
+- `theories/Decl.v`: declarative conversion of well-typed terms (`cT`, `cE`), renaming and substitution for typing.
+- `theories/Strong.v`: strong typing. `WT`, `WE` and `WN` are typing derivations for types, terms and neutrals, defined along weak-head reduction.
+  `soundness`: strongly typed terms with equal normal forms are convertible; `prod_inj`, `sig_inj`, `idElim_red`.
+- `theories/Presup.v`: `presup`, the boundary conditions: both sides of a conversion are well typed, and the type of a term is one.
+- `theories/Typed.v`: typed reducibility, by recursion on the existing codes (`TY` for types, `TR` for terms), with `TR_rr` (escape, neutrals)
+  and `TR_red` (expansion). It is a predicate on top of the model, which does not mention typing.
+- `theories/TypedFund.v`: `typed_all`, a second fundamental lemma: well-typed terms are strongly typed (`strong_ty`, `strong_tm`).
+  - `complete_ty`, `complete_tm`: well-typed types, or relevant terms, are convertible iff their normal forms are equal.
+  - `injectivity_prod`, `injectivity_sig`: for declarative conversion.
+- `theories/SubjRed.v`: `subject_reduction`, `subject_reduction_ty`, for weak-head and deep reduction, at both sorts;
+  `nf_tm`, `nf_ty`: normal forms are well typed, and convertible to the term they come from.
 - `theories/FundTest.v`: the polymorphic identity on `PROP`, applied to its own
   type; `False` in `PROP` eliminated into `U`; an induction on `tNat` with a motive in `PROP`; a proposition
   quantifying over `U`; a cast between equal types of `U`, which computes for any proof, even a variable;
@@ -174,8 +186,7 @@ Codes differ in two ways:
 - In `Typing.v`, application, projections and eta have the formation of the type as extra
   premises, unlike in `logrel-quote`. The equivalence with the rules without them
   is not proved.
-- No typing-level results: subject reduction, injectivity of products and
-  decidability are not addressed.
+- Decidability of conversion and of typing is not addressed.
 - There is no cumulativity: a type of sort `prop` is not one of sort `set`.
 
 ## License

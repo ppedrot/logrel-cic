@@ -12,7 +12,7 @@ and, unlike on the other branches, no accessibility predicate.
 
 We prove canonicity and consistency, and that relevant terms and all types have deep normal
 forms, in any context. Conversion is exactly equality of these normal forms, products and pairs are injective, and
-typing is preserved by reduction. Proofs need not normalize: `FundTest.v` has the counterexample
+typing is preserved by reduction. So conversion is decidable. Proofs need not normalize: `FundTest.v` has the counterexample
 of Abel and Coquand.
 
 This repository has been heavily slopped from its original CoqHott/logrel-coq
@@ -170,6 +170,10 @@ Codes differ in two ways:
   - `injectivity_prod`, `injectivity_sig`: for declarative conversion.
 - `theories/SubjRed.v`: `subject_reduction`, `subject_reduction_ty`, for weak-head and deep reduction, at both sorts;
   `nf_tm`, `nf_ty`: normal forms are well typed, and convertible to the term they come from.
+- `theories/Normalize.v`: computation of deep normal forms. `step`: one step of reduction, or a proof that there is none, by recursion on the term.
+  `nf_of`: the normal form of a term, when one exists, by recursion on the accessibility of reduction.
+- `theories/Conv.v`: `conv_dec`, `conv_ty_dec`: conversion of well-typed terms, at both sorts, and of well-typed types is decidable.
+  Relevant terms and types are compared by their normal forms; proofs are not normalized.
 - `theories/FundTest.v`: the polymorphic identity on `PROP`, applied to its own
   type; `False` in `PROP` eliminated into `U`; an induction on `tNat` with a motive in `PROP`; a proposition
   quantifying over `U`; a cast between equal types of `U`, which computes for any proof, even a variable;
@@ -186,7 +190,8 @@ Codes differ in two ways:
 - In `Typing.v`, application, projections and eta have the formation of the type as extra
   premises, unlike in `logrel-quote`. The equivalence with the rules without them
   is not proved.
-- Decidability of conversion and of typing is not addressed.
+- `Conv.v` decides the existence of a derivation (`inhabited`), without computing it.
+- Decidability of typing is not addressed.
 - There is no cumulativity: a type of sort `prop` is not one of sort `set`.
 
 ## License

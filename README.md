@@ -12,7 +12,7 @@ and, unlike on the other branches, no accessibility predicate.
 
 We prove canonicity and consistency, and that relevant terms and all types have deep normal
 forms, in any context. Conversion is exactly equality of these normal forms, products and pairs are injective, and
-typing is preserved by reduction. So conversion is decidable. Proofs need not normalize: `FundTest.v` has the counterexample
+typing is preserved by reduction. So conversion and typing are decidable. Proofs need not normalize: `FundTest.v` has the counterexample
 of Abel and Coquand.
 
 This repository has been heavily slopped from its original CoqHott/logrel-coq
@@ -174,6 +174,11 @@ Codes differ in two ways:
   `nf_of`: the normal form of a term, when one exists, by recursion on the accessibility of reduction.
 - `theories/Conv.v`: `conv_dec`, `conv_ty_dec`: conversion of well-typed terms, at both sorts, and of well-typed types is decidable.
   Relevant terms and types are compared by their normal forms; proofs are not normalized.
+- `theories/Infer.v`: decidability of typing, by inference, structurally on terms.
+  - `type_uniq`, `sort_uniq`: a term has a unique sort, and a unique type up to conversion; a type has a unique sort.
+  - `type_infer`: a term has a sort and a type, which are computed, or it has none; `sort_infer`: the same for the sort of a type.
+    `typing_dec`, `type_dec`, `ctx_dec`: typing, formation of types and formation of contexts are decidable.
+  - `convE_dec`, `convT_dec`: conversion is decidable for arbitrary terms and types, not only well-typed ones.
 - `theories/FundTest.v`: the polymorphic identity on `PROP`, applied to its own
   type; `False` in `PROP` eliminated into `U`; an induction on `tNat` with a motive in `PROP`; a proposition
   quantifying over `U`; a cast between equal types of `U`, which computes for any proof, even a variable;
@@ -190,8 +195,7 @@ Codes differ in two ways:
 - In `Typing.v`, application, projections and eta have the formation of the type as extra
   premises, unlike in `logrel-quote`. The equivalence with the rules without them
   is not proved.
-- `Conv.v` decides the existence of a derivation (`inhabited`), without computing it.
-- Decidability of typing is not addressed.
+- The decision procedures of `Conv.v` and `Infer.v` state that a derivation exists (`inhabited`), without computing it.
 - There is no cumulativity: a type of sort `prop` is not one of sort `set`.
 
 ## License

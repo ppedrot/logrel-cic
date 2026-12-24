@@ -49,5 +49,6 @@ theories/TypedFund.v
 theories/SubjRed.v
 theories/Normalize.v
 theories/Conv.v
+theories/Infer.v
 theories/LRTest.v
 theories/FundTest.v
